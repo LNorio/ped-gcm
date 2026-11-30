@@ -46,6 +46,8 @@ const ESPERADO: DadosDashboard = {
   indicadorBaseDaFaixa: 1,
   formulaDePontuacao: 'Pontos base × atingimento, sem limite.',
   observacaoParaTi: 'Prioridade alta.',
+  // F7.16: o cadastro já vem com o método "Padrão".
+  metodoDePontuacao: 'padrao',
 }
 
 describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e gravação do cadastro (RF-55, INT-04, protótipo dashModal)', () => {
@@ -336,6 +338,7 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
         indicadorBaseDaFaixa: 3,
         formulaDePontuacao: 'Soma simples.',
         observacaoParaTi: null,
+        metodoDePontuacao: 'padrao',
       })
     })
 

@@ -19,6 +19,9 @@
  * (`aria-describedby`), num texto visualmente oculto fora do link (M6).
  * F12.2 (RNF-04): na troca de rota, a aba ativa é rolada para a área visível da barra de abas.
  *
+ * F2.15: com `terminoDaSessao` (limite absoluto de 72 h atingido na renovação), mostra no topo do conteúdo
+ * um aviso persistente do tipo alerta com o horário em que a sessão termina.
+ *
  * Deve ser usado dentro de `SessaoProvider` e de um roteador. Tolera `acesso === null`
  * (sessão ainda carregando) sem quebrar: o cabeçalho fica sem os dados do usuário.
  */
@@ -26,12 +29,14 @@ import { Suspense, useCallback, useEffect, useId, useRef, type MouseEvent } from
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { CAMINHO_DA_ABA } from '../caminhos'
 import { useTituloDocumento } from '../hooks/useTituloDocumento'
+import { Aviso } from '../components/Aviso'
 import { Botao } from '../components/Botao'
 import { Etiqueta } from '../components/Etiqueta'
 import { Marca } from '../components/Marca'
 import { RegiaoStatus } from '../components/RegiaoStatus'
 import { Rodape } from '../components/Rodape'
 import { ROTULOS_ABA, type Aba } from '../sessao/permissoes'
+import { textoFimDaSessao } from '../sessao/renovacaoSessao'
 import { useSessao } from '../sessao/SessaoProvider'
 import { usePermissoes } from '../sessao/usePermissoes'
 import { ROTULOS_PERFIL } from '../types/dominio'
@@ -142,7 +147,7 @@ function BarraAbas({
 }
 
 export function LayoutPrincipal() {
-  const { acesso, filialSelecionada, selecionarFilial, sair } = useSessao()
+  const { acesso, filialSelecionada, selecionarFilial, sair, terminoDaSessao } = useSessao()
   const { abas } = usePermissoes()
   const location = useLocation()
   const principalRef = useRef<HTMLElement>(null)
@@ -227,6 +232,11 @@ export function LayoutPrincipal() {
         <BarraAbas abas={abas} onNavegar={aoNavegarPelaAba} />
 
         <main ref={principalRef} id={ID_CONTEUDO} tabIndex={-1} className="layout-principal__conteudo">
+          {terminoDaSessao ? (
+            <Aviso tipo="alerta" anunciar className="layout-principal__fim-da-sessao">
+              {textoFimDaSessao(terminoDaSessao)}
+            </Aviso>
+          ) : null}
           <Suspense key={location.pathname} fallback={<RegiaoStatus mensagem="Carregando..." />}>
             <Outlet />
           </Suspense>

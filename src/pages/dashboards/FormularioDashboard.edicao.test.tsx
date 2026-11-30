@@ -93,6 +93,8 @@ const TESTE_FILIAL_SEM_MUDANCA: DadosDashboard = {
   indicadorBaseDaFaixa: 1,
   formulaDePontuacao: 'teste indicador',
   observacaoParaTi: 'teste',
+  // F7.16: o detalhe real (anterior ao método) não traz "metodo de pontuacao"; a edição envia "padrao".
+  metodoDePontuacao: 'padrao',
   enviarTarefaTi: false,
 }
 
@@ -122,6 +124,8 @@ const SEM_MUDANCA: DadosDashboard = {
   indicadorBaseDaFaixa: 3,
   formulaDePontuacao: 'Atingimento médio ponderado pelos pontos base.',
   observacaoParaTi: 'Usar a mesma régua do PED Comercial.',
+  // F7.16: o detalhe falso não traz "metodo de pontuacao" (null); a edição envia "padrao".
+  metodoDePontuacao: 'padrao',
   enviarTarefaTi: false,
 }
 

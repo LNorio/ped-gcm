@@ -48,6 +48,8 @@ const CORPO_ESPERADO = {
   'indicador base da faixa': 1,
   'formula de pontuacao': 'Pontos base × atingimento, sem limite.',
   'observacao para ti': 'Prioridade alta.',
+  // F7.16: o cadastro já vem com o método "Padrão".
+  'metodo de pontuacao': 'padrao',
 }
 
 describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre visível (integração: /dashboards)', () => {

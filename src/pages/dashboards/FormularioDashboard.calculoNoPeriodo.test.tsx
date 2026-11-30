@@ -75,6 +75,8 @@ const ESPERADO_TRIMESTRAL: DadosDashboard = {
   indicadorBaseDaFaixa: 1,
   formulaDePontuacao: 'Soma simples.',
   observacaoParaTi: null,
+  // F7.16: o cadastro já vem com o método "Padrão".
+  metodoDePontuacao: 'padrao',
 }
 
 /**

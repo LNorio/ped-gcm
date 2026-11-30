@@ -75,6 +75,11 @@ export interface DashboardApiFalso {
   nome: string
   situacao: 'ativo' | 'inativo' | 'em_construcao' | 'em_modificacao'
   'situacao descricao': string
+  /**
+   * F7.16 (A-08, Swagger de 26/11/2026): código do método de pontuação (hoje `padrao`), texto ou `null`.
+   * Ausente nos dashboards falsos anteriores a 26/11/2026 e nas respostas reais de 05/11 e 06/11/2026.
+   */
+  'metodo de pontuacao'?: string | null
   'tarefa bitrix': TarefaBitrixDashboardApiFalsa | null
   'tipo de vinculo': 'filiais' | 'cargos' | 'colaboradores'
   /** Presente na resposta real (ex.: "Filiais"); a tela não usa. */

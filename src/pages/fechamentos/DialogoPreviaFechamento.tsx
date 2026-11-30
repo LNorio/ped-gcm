@@ -51,11 +51,21 @@ export interface DialogoPreviaFechamentoProps {
   onEncerrar: (previa: PreviaFechamento) => void
 }
 
+/**
+ * Pontuação na descrição da imagem: o número quando calculada; "Não calculada: {motivo}" quando não
+ * calculada com motivo (F7.16); "Sem pontuação" nos demais casos.
+ */
+function textoPontuacao(pontuacao: ImagemCongelada['pontuacao']): string {
+  if (pontuacao.calculada && pontuacao.valor !== null) return formatarNumero(pontuacao.valor)
+  const motivo = pontuacao.motivo?.trim()
+  if (!pontuacao.calculada && motivo) return `Não calculada: ${motivo}`
+  return 'Sem pontuação'
+}
+
 /** Descrição da opção da imagem: "{cargo} · {PED} · {pontuação}" (imagem de filial, sem o cargo). */
 function descricaoImagem(imagem: ImagemCongelada): string {
   const ped = formatarPercentual(imagem.pedPercentual) || '—'
-  const pontuacao =
-    imagem.pontuacao.calculada && imagem.pontuacao.valor !== null ? formatarNumero(imagem.pontuacao.valor) : 'Sem pontuação'
+  const pontuacao = textoPontuacao(imagem.pontuacao)
   const partes = imagem.tipo === 'filial' ? [ped, pontuacao] : [imagem.unidade.cargo ?? '—', ped, pontuacao]
   return partes.join(' · ')
 }

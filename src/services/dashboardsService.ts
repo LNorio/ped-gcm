@@ -33,6 +33,8 @@
  *   viram texto. Sem `vinculos` (ausente ou `null`), a lista fica vazia; `vinculos` fora de lista ou com
  *   item sem a chave do tipo vira `ApiError`. SUPOSIÇÃO: só o formato de filiais foi visto na API real;
  *   os de cargos e colaboradores são prováveis e precisam ser confirmados;
+ * - listagem e detalhe: `"metodo de pontuacao"` (F7.16) ausente, `null` ou texto (código fora da lista do
+ *   front é mantido); outro tipo é inválido;
  * - prévia: `{ titulo, descricao }` na raiz ou em `{ tarefa }`;
  * - histórico: lista pura ou `{ historico: [...] }`; `"tarefa bitrix"` como objeto (vira o `id`), número ou
  *   texto numérico (`"328439"`). Objeto com `id: null` (tarefa ainda na fila de envio ao Bitrix24) é
@@ -329,6 +331,7 @@ function ehDashboardApi(valor: unknown): valor is DashboardApi {
     opcional(valor.pontos, ehPontosApi) &&
     opcional(valor.alertas, (v) => ehListaDe(v, ehAlertaApi)) &&
     opcional(valor['alertas de faixas'], (v) => ehListaDe(v, ehAlertaFaixasApi)) &&
+    opcional(valor['metodo de pontuacao'], ehTexto) &&
     opcional(valor['cadastrado em'], ehTexto) &&
     opcional(valor['ultima alteracao'], ehTexto)
   )

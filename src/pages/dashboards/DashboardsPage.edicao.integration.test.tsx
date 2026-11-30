@@ -152,6 +152,8 @@ describe('F7.8 — Edição de dashboard com "Enviar tarefa à TI para realizar 
       'indicador base da faixa': 3,
       'formula de pontuacao': 'Atingimento médio ponderado pelos pontos base.',
       'observacao para ti': 'Usar a mesma régua do PED Comercial.',
+      // F7.16: o detalhe falso não traz "metodo de pontuacao" (null); a edição envia "padrao".
+      'metodo de pontuacao': 'padrao',
       'enviar tarefa ti': false,
     })
     const tabela = screen.getByRole('table', { name: 'Dashboards' })
@@ -308,6 +310,8 @@ describe('F7.8 — Edição de dashboard com "Enviar tarefa à TI para realizar 
         'indicador base da faixa': 1,
         'formula de pontuacao': 'teste indicador',
         'observacao para ti': 'teste',
+        // F7.16: o detalhe real (anterior ao método) não traz "metodo de pontuacao"; a edição envia "padrao".
+        'metodo de pontuacao': 'padrao',
         'enviar tarefa ti': false,
       })
       expect(String(puts(chamadas)[0].init?.body)).not.toContain('Filial 100')

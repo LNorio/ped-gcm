@@ -499,6 +499,8 @@ describe('F1.3 — Adaptadores da API (ida: resposta → tipo)', () => {
       nome: 'PED Comercial',
       situacao: 'ativo',
       situacaoDescricao: 'Ativo',
+      // F7.16: sem "metodo de pontuacao" na resposta, metodoDePontuacao é null.
+      metodoDePontuacao: null,
       tarefaBitrix: { id: 11, status: 'concluida', titulo: '[PED] Construir dashboard: PED Comercial' },
       tipoVinculo: 'filiais',
       itensVinculados: ['101', '201'],

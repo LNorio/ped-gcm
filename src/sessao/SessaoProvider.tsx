@@ -12,15 +12,20 @@
  * antes de a sessão autenticada aparecer, um 401 delas que chegue nesse intervalo só encerra a sessão
  * logo depois de a sessão autenticada ser exibida (o fluxo visto é o mesmo de sempre: a tela abre e
  * volta ao login com o aviso de sessão expirada).
+ *
+ * F2.15: com a sessão autenticada, roda a renovação silenciosa do token (`renovacaoSessao.ts`), que troca o
+ * token sem passar por `carregando`; quando ela atinge o limite absoluto de 72 h, expõe `terminoDaSessao`
+ * (a sessão continua até o token vencer). `sair()` revoga o token no back-end (`logout`) sem esperar.
  */
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, EVENTO_SESSAO_EXPIRADA, mensagemDeErro, mensagemPadraoPorStatus } from '../services/api'
-import { entrar as entrarServico, obterAcesso } from '../services/autenticacao'
+import { entrar as entrarServico, logout, obterAcesso } from '../services/autenticacao'
 import { limparToken, obterToken } from '../services/sessao'
 import { avisarAcessoObtido } from './acessoObtido'
 import type { Acesso, Filial } from '../types/dominio'
 import { TODAS_AS_FILIAIS } from './filial'
+import { iniciarRenovacaoSessao } from './renovacaoSessao'
 
 /**
  * - `anonimo`: sem token; exibir login.
@@ -51,6 +56,11 @@ export interface Sessao {
    * fluxo de sessão expirada); com chamadas concorrentes, vale a mais recente.
    */
   recarregarAcesso: () => Promise<void>
+  /**
+   * F2.15: "expira em" (ISO) do token quando a renovação respondeu 401 (limite absoluto de 72 h): a sessão
+   * termina nesse horário e o usuário deve entrar de novo. `null` nos demais casos.
+   */
+  terminoDaSessao: string | null
 }
 
 // Contexto e hook ficam neste arquivo por contrato dos testes (F2.1) e do `ProvedorSessaoFalso`.
@@ -62,9 +72,16 @@ interface DadosSessao {
   acesso: Acesso | null
   erro: string | null
   filialSelecionada: FilialSelecionada
+  terminoDaSessao: string | null
 }
 
-const SESSAO_ANONIMA: DadosSessao = { estado: 'anonimo', acesso: null, erro: null, filialSelecionada: null }
+const SESSAO_ANONIMA: DadosSessao = {
+  estado: 'anonimo',
+  acesso: null,
+  erro: null,
+  filialSelecionada: null,
+  terminoDaSessao: null,
+}
 
 function dadosIniciais(): DadosSessao {
   return obterToken() ? { ...SESSAO_ANONIMA, estado: 'carregando' } : SESSAO_ANONIMA
@@ -81,6 +98,7 @@ function dadosComAcesso(acesso: Acesso): DadosSessao {
     acesso,
     erro: null,
     filialSelecionada: filialInicial(acesso),
+    terminoDaSessao: null,
   }
 }
 
@@ -172,6 +190,19 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     }
   }, [dadosAoObterAcesso])
 
+  // F2.15: renovação silenciosa do token enquanto a sessão está autenticada (reinicia a cada novo login).
+  // Efeito de layout: os ouvintes de interação ficam ativos já no commit que exibe a sessão autenticada, sem
+  // perder uma interação feita antes de os efeitos passivos rodarem.
+  useLayoutEffect(() => {
+    if (dados.estado !== 'autenticado') return undefined
+    return iniciarRenovacaoSessao({
+      aoAtingirLimite: (expiraEm) => {
+        if (!montado.current) return
+        setDados((atual) => (atual.estado === 'autenticado' ? { ...atual, terminoDaSessao: expiraEm } : atual))
+      },
+    })
+  }, [dados.estado, versaoAutenticacao])
+
   // Sessão expirada sinalizada pelo cliente HTTP (401 em chamada autenticada).
   // Com a sessão já anônima (após sair ou nunca autenticada) não há o que expirar: o estado é
   // mantido e nenhuma mensagem é exibida. Em `carregando` (401 na restauração) a mensagem é exposta.
@@ -204,6 +235,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   }, [dadosAoObterAcesso])
 
   const sair = useCallback((): void => {
+    // Revoga o token no back-end sem esperar (o token é lido antes de a sessão ser limpa; nunca rejeita).
+    void logout()
     limparToken()
     // Uma expiração adiada não sobrevive ao sair: não pode derrubar o próximo login.
     autenticacaoPendente.current = false

@@ -67,6 +67,8 @@ const COMERCIAL = {
   nome: 'PED Comercial',
   situacao: 'ativo',
   situacaoDescricao: 'Ativo',
+  // F7.16: o PED Comercial falso não traz "metodo de pontuacao" (ausente → null).
+  metodoDePontuacao: null,
   tarefaBitrix: { id: 31, status: 'concluida', titulo: '[PED] Construir dashboard: PED Comercial' },
   tipoVinculo: 'filiais',
   itensVinculados: ['100', '101', '102'],
@@ -201,6 +203,7 @@ describe('F7.1 — Serviço de dashboards: listagem, detalhe, prévia, cadastro 
         nome: 'PED Mínimo',
         situacao: 'ativo',
         situacaoDescricao: '',
+        metodoDePontuacao: null,
         tarefaBitrix: null,
         tipoVinculo: 'filiais',
         itensVinculados: [],
@@ -227,6 +230,8 @@ describe('F7.1 — Serviço de dashboards: listagem, detalhe, prévia, cadastro 
           nome: 'teste',
           situacao: 'em_construcao',
           situacaoDescricao: 'Em construcao (TI)',
+          // F7.16: resposta real de 05/11/2026, anterior ao "metodo de pontuacao" (ausente → null).
+          metodoDePontuacao: null,
           tarefaBitrix: { id: null, status: 'aguardando_envio', titulo: '[PED] Construir dashboard: teste' },
           tipoVinculo: 'filiais',
           itensVinculados: ['100 - Filial 100'],
@@ -254,6 +259,8 @@ describe('F7.1 — Serviço de dashboards: listagem, detalhe, prévia, cadastro 
           nome: 'teste',
           situacao: 'em_construcao',
           situacaoDescricao: 'Em construcao (TI)',
+          // F7.16: resposta real de 06/11/2026, anterior ao "metodo de pontuacao" (ausente → null).
+          metodoDePontuacao: null,
           tarefaBitrix: { id: 328439, status: 'enviada', titulo: '[PED] Construir dashboard: teste' },
           tipoVinculo: 'filiais',
           itensVinculados: ['100 - Filial 100'],

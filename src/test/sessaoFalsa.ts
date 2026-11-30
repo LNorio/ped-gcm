@@ -36,6 +36,8 @@ export function sessaoFalsa(parcial: Partial<Sessao> = {}): Sessao {
     selecionarFilial: vi.fn(),
     // F2.1 (18/11/2026): releitura do acesso; resolve sem valor e nunca rejeita.
     recarregarAcesso: vi.fn().mockResolvedValue(undefined),
+    // F2.15 (26/11/2026): "expira em" do aviso de fim da sessão (limite de 72 h); nulo sem o aviso.
+    terminoDaSessao: null,
     ...parcial,
   }
 }

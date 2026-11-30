@@ -17,7 +17,11 @@
  * - `AVISO_DRG_API`, `progressoPorFilialComercialApi()` e `previaComercialComResumoRealApi()`: formato da
  *   prévia depois do deploy de 24/11/2026 (resposta do back-end de 25/11/2026,
  *   `docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md`, seções 2 e 4): `resumo."progresso por
- *   filial"` e o aviso único do DRG em `resumo.avisos`, repetido em `imagens[].avisos`.
+ *   filial"` e o aviso único do DRG em `resumo.avisos`, repetido em `imagens[].avisos`;
+ * - F7.16: `MOTIVO_METODO_INDISPONIVEL_API`, `MENSAGEM_ENCERRAR_METODO_INDISPONIVEL_API`,
+ *   `pontuacaoMetodoIndisponivelApi()`, `previaComercialMetodoIndisponivelApi()` e
+ *   `previaGerentesMetodoIndisponivelApi()`: prévia de um dashboard cujo método de pontuação deixou de existir
+ *   (A-08 do back-end, Swagger de produção de 26/11/2026).
  */
 import { paraFechamento } from '../services/adaptadores'
 import { obterPreviaFechamento } from '../services/fechamentosService'
@@ -28,6 +32,7 @@ import {
   previaGerentesApi,
   type FechamentoApiFalso,
   type ImagemPreviaApiFalsa,
+  type PontuacaoDaImagemApiFalsa,
   type PreviaFechamentoApiFalsa,
   type ResumoFechamentoApiFalso,
 } from './fechamentosFalsos'
@@ -143,4 +148,37 @@ export function previaComercialComResumoRealApi(progresso: unknown = progressoPo
       { ...filial102, avisos: [...filial102.avisos, AVISO_DRG_API, AVISO_LANCAMENTOS_PENDENTES_IMAGEM_API] },
     ],
   }
+}
+
+/**
+ * F7.16 — Método de pontuação do dashboard (A-08 do back-end, Swagger de produção de 26/11/2026). Quando o
+ * código gravado no dashboard deixa de existir no registro do back-end, a prévia continua `200` e a pontuação
+ * de cada imagem sai `{ calculada: false, motivo: "Metodo de pontuacao indisponivel", valor: null, faixas: null }`;
+ * o encerramento é barrado com `400` (`MENSAGEM_ENCERRAR_METODO_INDISPONIVEL_API`).
+ */
+export const MOTIVO_METODO_INDISPONIVEL_API = 'Metodo de pontuacao indisponivel'
+
+export const MENSAGEM_ENCERRAR_METODO_INDISPONIVEL_API =
+  'o metodo de pontuacao deste dashboard esta indisponivel; corrija o metodo antes de encerrar o periodo'
+
+/** Pontuação de uma imagem com o método indisponível, como o back-end a envia (com `valor` e `faixas` nulos). */
+export function pontuacaoMetodoIndisponivelApi(): PontuacaoDaImagemApiFalsa {
+  return {
+    calculada: false,
+    motivo: MOTIVO_METODO_INDISPONIVEL_API,
+    valor: null,
+    faixas: null,
+  } as unknown as PontuacaoDaImagemApiFalsa
+}
+
+/** Prévia do PED Comercial (dashboard 1) com o método de pontuação indisponível nas duas imagens (101 e 102). */
+export function previaComercialMetodoIndisponivelApi(): PreviaFechamentoApiFalsa {
+  const previa = previaComercialApi()
+  return { ...previa, imagens: previa.imagens.map((imagem) => ({ ...imagem, pontuacao: pontuacaoMetodoIndisponivelApi() })) }
+}
+
+/** Prévia do PED Gerentes (dashboard 2) com o método de pontuação indisponível nas duas imagens (Ana e Diego). */
+export function previaGerentesMetodoIndisponivelApi(): PreviaFechamentoApiFalsa {
+  const previa = previaGerentesApi()
+  return { ...previa, imagens: previa.imagens.map((imagem) => ({ ...imagem, pontuacao: pontuacaoMetodoIndisponivelApi() })) }
 }

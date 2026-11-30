@@ -21,6 +21,10 @@
  * No mensal o campo some e não é enviado; os valores escolhidos ficam guardados enquanto o formulário está
  * aberto e voltam ao escolher de novo uma periodicidade não mensal.
  *
+ * Método de pontuação (F7.16): obrigatório, da lista fixa `METODOS_PONTUACAO`; o cadastro começa em
+ * "Padrão" e a edição no método do detalhe (`null`/ausente → "Padrão"). Código fora da lista aparece como
+ * "{código} (indisponível)" e impede o envio até ser trocado. Sempre enviado em `metodoDePontuacao`.
+ *
  * As listas chegam prontas pela página; o erro da gravação (`erro`) aparece sem apagar o digitado.
  */
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -40,13 +44,16 @@ import type {
   TarefaDashboard,
 } from '../../services/dashboardsService'
 import {
+  METODOS_PONTUACAO,
   PERIODICIDADES,
+  ROTULOS_METODO_PONTUACAO,
   ROTULOS_PERIODICIDADE,
   ROTULOS_REFERENCIA,
   type DadoExterno,
   type DadosDashboard,
   type Indicador,
   type IndicadorDoDashboard,
+  type MetodoPontuacao,
   type Periodicidade,
 } from '../../types/dominio'
 import { formatarDataHora, lerDecimal } from '../../utils/formato'
@@ -84,7 +91,7 @@ export interface FormularioDashboardProps {
   onCancelar: () => void
 }
 
-type CampoFormulario = 'nome' | 'pontuacao' | 'indicadorBase' | 'formula' | 'itensVinculo' | 'indicadores'
+type CampoFormulario = 'nome' | 'metodo' | 'pontuacao' | 'indicadorBase' | 'formula' | 'itensVinculo' | 'indicadores'
 
 type ErrosFormulario = Partial<Record<CampoFormulario, string>>
 
@@ -112,6 +119,14 @@ const OPCOES_PERIODICIDADE: OpcaoSelect[] = PERIODICIDADES.map((periodicidade) =
 }))
 
 const PERIODICIDADE_PADRAO: Periodicidade = 'mensal'
+
+const OPCOES_METODO_PONTUACAO: OpcaoSelect[] = METODOS_PONTUACAO.map((metodo) => ({
+  valor: metodo,
+  rotulo: ROTULOS_METODO_PONTUACAO[metodo],
+}))
+
+const METODO_PONTUACAO_PADRAO: MetodoPontuacao = 'padrao'
+const ERRO_METODO_INDISPONIVEL = 'Escolha um método de pontuação disponível.'
 
 const DICA_PONTUACAO_CADASTRO =
   'Não pode ser alterada depois do cadastro. A soma dos pontos base dos indicadores precisa ser igual a este valor.'
@@ -199,6 +214,9 @@ export function FormularioDashboard({
 
   const [nome, setNome] = useState(dashboard?.nome ?? '')
   const [periodicidade, setPeriodicidade] = useState<string>(dashboard?.periodicidade ?? PERIODICIDADE_PADRAO)
+  // F7.16: sem método no detalhe (null ou ausente), "Padrão"; código fora da lista fica como "indisponível".
+  const [metodoInicial] = useState(() => dashboard?.metodoDePontuacao ?? METODO_PONTUACAO_PADRAO)
+  const [metodo, setMetodo] = useState<string>(metodoInicial)
   const [pontuacao, setPontuacao] = useState('')
   // Na edição, a base gravada só vale se estiver entre os indicadores vinculados (dado antigo abre vazio).
   const [indicadorBase, setIndicadorBase] = useState(() => {
@@ -229,6 +247,12 @@ export function FormularioDashboard({
   const emConstrucao = dashboard?.situacao === 'em_construcao'
   const pontuacaoMaxima = edicao ? dashboard.pontuacaoBaseMaxima : lerDecimal(pontuacao)
   const exigeCalculo = periodicidade !== 'mensal'
+
+  // Opções do método: a lista fixa e, se o detalhe trouxe código fora dela, esse código como indisponível.
+  const metodoInicialIndisponivel = !METODOS_PONTUACAO.some((item) => item === metodoInicial)
+  const opcoesMetodo: OpcaoSelect[] = metodoInicialIndisponivel
+    ? [...OPCOES_METODO_PONTUACAO, { valor: metodoInicial, rotulo: `${metodoInicial} (indisponível)` }]
+    : OPCOES_METODO_PONTUACAO
 
   // Opções do indicador base: só os indicadores vinculados, na ordem da lista.
   const opcoesIndicadorBase: OpcaoSelect[] = indicadores.map((item) => ({
@@ -308,12 +332,14 @@ export function FormularioDashboard({
   function analisar(): Analise {
     const nomeLimpo = nome.trim()
     const periodicidadeEscolhida = PERIODICIDADES.find((item) => item === periodicidade)
+    const metodoEscolhido = METODOS_PONTUACAO.find((item) => item === metodo)
     const indicadorBaseEscolhido = indicadores.find((item) => String(item.idIndicador) === indicadorBaseAtual)
     const formulaLimpa = formula.trim()
     const tipoVinculo = vinculo.tipo
 
     const novosErros: ErrosFormulario = {}
     if (nomeLimpo === '') novosErros.nome = 'Informe o nome do dashboard.'
+    if (!metodoEscolhido) novosErros.metodo = ERRO_METODO_INDISPONIVEL
     if (pontuacaoMaxima === null || pontuacaoMaxima <= 0) {
       novosErros.pontuacao = 'Informe a pontuação base máxima do dashboard (número maior que zero).'
     }
@@ -342,6 +368,7 @@ export function FormularioDashboard({
       Object.keys(novosErrosPontos).length > 0 ||
       Object.keys(novosErrosCalculo).length > 0 ||
       !periodicidadeEscolhida ||
+      !metodoEscolhido ||
       !indicadorBaseEscolhido ||
       pontuacaoMaxima === null ||
       tipoVinculo === ''
@@ -365,6 +392,7 @@ export function FormularioDashboard({
         indicadorBaseDaFaixa: indicadorBaseEscolhido.idIndicador,
         formulaDePontuacao: formulaLimpa,
         observacaoParaTi,
+        metodoDePontuacao: metodoEscolhido,
       },
       erros: novosErros,
       errosPontos: novosErrosPontos,
@@ -462,6 +490,17 @@ export function FormularioDashboard({
             setPeriodicidade(evento.target.value)
             // No mensal o campo some, e o erro do cálculo junto com ele.
             if (evento.target.value === 'mensal') setErrosCalculo({})
+          }}
+        />
+        <Select
+          rotulo="Método de pontuação"
+          obrigatorio
+          opcoes={opcoesMetodo}
+          value={metodo}
+          erro={erros.metodo}
+          onChange={(evento) => {
+            setMetodo(evento.target.value)
+            if (METODOS_PONTUACAO.some((item) => item === evento.target.value)) limparErro('metodo')
           }}
         />
         {edicao ? (

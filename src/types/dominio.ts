@@ -107,6 +107,17 @@ export const ROTULOS_SITUACAO_DASHBOARD: Readonly<Record<SituacaoDashboard, stri
   em_modificacao: 'Em modificação (TI)',
 }
 
+/**
+ * F7.16 — Métodos de pontuação do dashboard (A-08 do back-end, `"metodo de pontuacao"`). Lista fechada,
+ * registrada em código como no back-end: para acrescentar um método, inclua o código aqui e o rótulo em
+ * `ROTULOS_METODO_PONTUACAO`.
+ */
+export const METODOS_PONTUACAO = ['padrao'] as const
+export type MetodoPontuacao = (typeof METODOS_PONTUACAO)[number]
+export const ROTULOS_METODO_PONTUACAO: Readonly<Record<MetodoPontuacao, string>> = {
+  padrao: 'Padrão',
+}
+
 export const TIPOS_VINCULO = ['filiais', 'cargos', 'colaboradores'] as const
 export type TipoVinculo = (typeof TIPOS_VINCULO)[number]
 export const ROTULOS_TIPO_VINCULO: Readonly<Record<TipoVinculo, string>> = {
@@ -583,6 +594,11 @@ export interface Dashboard {
   alertas: AlertaDashboard[]
   /** F7.14: alertas de faixas; `[]` quando a API não informa. */
   alertasDeFaixas: AlertaFaixasDashboard[]
+  /**
+   * F7.16: código do método de pontuação (`"metodo de pontuacao"`); `null` quando a API não informa.
+   * Texto livre (e não `MetodoPontuacao`) para manter um código fora da lista do front, como método removido.
+   */
+  metodoDePontuacao: string | null
   cadastradoEm: DataApi | null
   ultimaAlteracao: DataApi | null
 }
@@ -733,6 +749,8 @@ export interface DadosDashboard {
   indicadorBaseDaFaixa: number
   formulaDePontuacao: string
   observacaoParaTi: string | null
+  /** F7.16: método de pontuação; ausente, a chave não é enviada (o back-end usa `padrao` no cadastro e mantém o atual na edição). */
+  metodoDePontuacao?: MetodoPontuacao
   /** Só na edição: `true` gera a tarefa de modificação para a TI. */
   enviarTarefaTi?: boolean
 }

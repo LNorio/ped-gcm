@@ -8,6 +8,7 @@ import {
   FECHAMENTO_GERENTES_API,
   FECHAMENTO_VENDEDORES_API,
   MENSAGEM_DASHBOARD_NAO_ATIVO,
+  MOTIVO_SEM_FAIXA,
   previaComercialApi,
   type PreviaFechamentoApiFalsa,
 } from '../../test/fechamentosFalsos'
@@ -51,7 +52,8 @@ const AVISO_SEM_FAIXAS = (filiais: string) =>
  *   "Imagens da filial {código}" e do campo "Buscar colaborador ou cargo", que deixaram de existir): uma
  *   opção por imagem da filial escolhida, na ordem da navegação; rótulo = colaborador (imagem de filial:
  *   "Imagem da filial"); descrição = "{cargo} · {PED} · {pontuação}" (imagem de filial, sem o cargo:
- *   "{PED} · {pontuação}"); PED "99,99%"; pontuação "8.839,12" ou "Sem pontuação"; o gatilho (botão
+ *   "{PED} · {pontuação}"); PED "99,99%"; pontuação "8.839,12", "Não calculada: {motivo}" (não calculada
+ *   com motivo — alteração de 26/11/2026, F7.16) ou "Sem pontuação" (sem motivo); o gatilho (botão
  *   combobox não editável — alteração de 17/11/2026) mostra a imagem exibida e acompanha a navegação e a
  *   troca de filial; escolher uma opção exibe aquela imagem; a busca fica dentro do dropdown aberto, no
  *   searchbox "Buscar colaborador ou cargo" (rotuloBusca), e encontra por colaborador ou cargo, sem
@@ -219,7 +221,8 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       expect(await pdfExibido(tituloPdf('102'))).toBeInTheDocument()
       await abrirImagens(user)
       expect(opcoesImagem()).toHaveLength(1)
-      expect(opcaoImagem('Imagem da filial')).toHaveTextContent('0,00% · Sem pontuação')
+      // F7.16 (26/11/2026): a 102 vem com { calculada: false, motivo } — o motivo aparece no lugar de "Sem pontuação".
+      expect(opcaoImagem('Imagem da filial')).toHaveTextContent(`0,00% · Não calculada: ${MOTIVO_SEM_FAIXA}`)
       expect(within(dialogo()).getByText('Imagem 2 de 2 · Filial 102')).toBeInTheDocument()
     })
 
@@ -271,7 +274,7 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       expect(imagem()).toHaveFocus()
     })
 
-    it('imagem de filial: rótulo "Imagem da filial" e descrição com PED e pontuação (ou "Sem pontuação")', async () => {
+    it('imagem de filial: rótulo "Imagem da filial" e descrição com PED e pontuação (ou "Não calculada: {motivo}")', async () => {
       const user = usuarioRapido()
       renderizar()
       await esperarPrevia()
@@ -286,7 +289,8 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       await user.selectOptions(filial(), '102')
       await abrirImagens(user)
       expect(opcoesImagem()).toHaveLength(1)
-      expect(opcaoImagem('Imagem da filial')).toHaveTextContent('0,00% · Sem pontuação')
+      // F7.16 (26/11/2026): a 102 vem com { calculada: false, motivo } — o motivo aparece no lugar de "Sem pontuação".
+      expect(opcaoImagem('Imagem da filial')).toHaveTextContent(`0,00% · Não calculada: ${MOTIVO_SEM_FAIXA}`)
     })
 
     it('vínculo por cargos: uma opção por colaborador da filial, na ordem da navegação, com cargo, PED e pontuação', async () => {

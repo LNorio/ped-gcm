@@ -25,6 +25,7 @@ import {
   type DadosDashboard,
   type Dashboard,
   type DashboardDoIndicador,
+  type MetodoPontuacao,
   type Faixa,
   type Fechamento,
   type Filial,
@@ -344,6 +345,8 @@ export interface DashboardApi {
   pontos?: PontosDashboardApi | null
   alertas?: AlertaDashboardApi[] | null
   'alertas de faixas'?: AlertaFaixasDashboardApi[] | null
+  /** F7.16 (A-08): código do método de pontuação, até 40 caracteres. */
+  'metodo de pontuacao'?: string | null
   'cadastrado em'?: string | null
   'ultima alteracao'?: string | null
 }
@@ -472,6 +475,8 @@ export interface CorpoDashboard {
   'indicador base da faixa': number
   'formula de pontuacao': string
   'observacao para ti': string | null
+  /** F7.16: só quando informado. */
+  'metodo de pontuacao'?: MetodoPontuacao
   'enviar tarefa ti'?: boolean
 }
 
@@ -830,6 +835,8 @@ export function paraDashboard(dashboard: DashboardApi): Dashboard {
     pontos: { soma: dashboard.pontos?.soma ?? 0, maximo: dashboard.pontos?.maximo ?? 0 },
     alertas: lista(dashboard.alertas, paraAlertaDashboard),
     alertasDeFaixas: lista(dashboard['alertas de faixas'], paraAlertaFaixasDashboard),
+    // F7.16: código fora da lista do front é mantido como veio.
+    metodoDePontuacao: dashboard['metodo de pontuacao'] ?? null,
     cadastradoEm: ouNulo(dashboard['cadastrado em']),
     ultimaAlteracao: ouNulo(dashboard['ultima alteracao']),
   }
@@ -990,6 +997,7 @@ export function paraCorpoNovoIndicador(dados: NovoIndicador): CorpoNovoIndicador
  * Corpo de `POST`/`PUT /api/ped/dashboards`. `enviar tarefa ti` só entra quando informado
  * (edição que gera tarefa de modificação para a TI). `"calculo do periodo"` (F7.15) entra em cada
  * indicador só quando a periodicidade não é `mensal` e o indicador tem o cálculo informado.
+ * `"metodo de pontuacao"` (F7.16) só entra quando informado.
  */
 export function paraCorpoDashboard(dados: DadosDashboard): CorpoDashboard {
   const corpo: CorpoDashboard = {
@@ -1011,6 +1019,7 @@ export function paraCorpoDashboard(dados: DadosDashboard): CorpoDashboard {
     'observacao para ti': dados.observacaoParaTi ?? null,
   }
 
+  if (dados.metodoDePontuacao !== undefined) corpo['metodo de pontuacao'] = dados.metodoDePontuacao
   if (dados.enviarTarefaTi !== undefined) corpo['enviar tarefa ti'] = dados.enviarTarefaTi
   return corpo
 }

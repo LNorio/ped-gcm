@@ -27,6 +27,13 @@ const ABA_DOCUMENTACAO = 'Documentação'
 const TITULO_DIARIO = 'Diário de Implementação — PED'
 const TITULO_DOCUMENTACAO = 'Documentação — PED'
 
+// Os testes que renderizam o docs/documentacao.md real (centenas de KB, cresce a cada fechamento do dia)
+// são lentos no jsdom: consultas por papel sobre um DOM desse tamanho levam segundos e, com a carga da
+// suíte completa (pre-commit), estouravam o limite padrão de 15 s. Por isso têm tempo próprio, e a espera
+// pelo painel da documentação, um limite coerente com ele.
+const TEMPO_DOCUMENTO_REAL = 60_000
+const ESPERA_DOCUMENTO_REAL = { timeout: 45_000 }
+
 const listaDeAbas = () => screen.getByRole('tablist', { name: 'Documentos do projeto' })
 const aba = (nome: string) => within(listaDeAbas()).getByRole('tab', { name: nome })
 
@@ -92,22 +99,22 @@ describe('F2.14 — Página pública /resumo (integração)', () => {
 
       await user.click(aba(ABA_DOCUMENTACAO))
 
-      const painel = await screen.findByRole('tabpanel', { name: ABA_DOCUMENTACAO })
+      const painel = await screen.findByRole('tabpanel', { name: ABA_DOCUMENTACAO }, ESPERA_DOCUMENTO_REAL)
       expect(within(painel).getByRole('heading', { name: TITULO_DOCUMENTACAO })).toBeInTheDocument()
       expect(within(painel).getByRole('heading', { name: 'Índice' })).toBeInTheDocument()
       expect(roteador.state.location.pathname).toBe('/resumo')
       expect(new URLSearchParams(roteador.state.location.search).get('aba')).toBe('documentacao')
       expect(fetchFalso).not.toHaveBeenCalled()
-    })
+    }, TEMPO_DOCUMENTO_REAL)
 
     it('/resumo?aba=documentacao (link compartilhado) abre direto a documentação', async () => {
       simularApi(fetchFalso, {})
       renderizarApp('/resumo?aba=documentacao')
 
-      const painel = await screen.findByRole('tabpanel', { name: ABA_DOCUMENTACAO })
+      const painel = await screen.findByRole('tabpanel', { name: ABA_DOCUMENTACAO }, ESPERA_DOCUMENTO_REAL)
       expect(aba(ABA_DOCUMENTACAO)).toHaveAttribute('aria-selected', 'true')
       expect(within(painel).getByRole('heading', { name: TITULO_DOCUMENTACAO })).toBeInTheDocument()
-    })
+    }, TEMPO_DOCUMENTO_REAL)
 
     it('/resumo?aba inválido abre o diário', async () => {
       simularApi(fetchFalso, {})
@@ -121,7 +128,7 @@ describe('F2.14 — Página pública /resumo (integração)', () => {
       simularApi(fetchFalso, {})
       renderizarApp('/resumo?aba=documentacao')
 
-      const painel = await screen.findByRole('tabpanel', { name: ABA_DOCUMENTACAO })
+      const painel = await screen.findByRole('tabpanel', { name: ABA_DOCUMENTACAO }, ESPERA_DOCUMENTO_REAL)
       const internos = within(painel)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href') ?? '')
@@ -132,13 +139,13 @@ describe('F2.14 — Página pública /resumo (integração)', () => {
         expect(painel.querySelectorAll(`[id="${id}"]`), `destino de ${href}`).toHaveLength(1)
         expect(document.querySelectorAll(`[id="${id}"]`), `id único de ${href}`).toHaveLength(1)
       }
-    })
+    }, TEMPO_DOCUMENTO_REAL)
 
     it('clicar num link interno do índice real não sai da página nem troca de aba', async () => {
       const user = usuarioRapido()
       simularApi(fetchFalso, {})
       const { roteador } = renderizarApp('/resumo?aba=documentacao')
-      const painel = await screen.findByRole('tabpanel', { name: ABA_DOCUMENTACAO })
+      const painel = await screen.findByRole('tabpanel', { name: ABA_DOCUMENTACAO }, ESPERA_DOCUMENTO_REAL)
       const interno = within(painel)
         .getAllByRole('link')
         .find((link) => (link.getAttribute('href') ?? '').startsWith('#'))
@@ -151,7 +158,7 @@ describe('F2.14 — Página pública /resumo (integração)', () => {
       expect(aba(ABA_DOCUMENTACAO)).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByRole('heading', { level: 1, name: TITULO_PAGINA })).toBeInTheDocument()
       expect(fetchFalso).not.toHaveBeenCalled()
-    })
+    }, TEMPO_DOCUMENTO_REAL)
 
     it.each([
       [ABA_DIARIO, 'diario'],
@@ -160,7 +167,7 @@ describe('F2.14 — Página pública /resumo (integração)', () => {
       simularApi(fetchFalso, {})
       renderizarApp(`/resumo?aba=${valor}`)
 
-      const painel = await screen.findByRole('tabpanel', { name: nome })
+      const painel = await screen.findByRole('tabpanel', { name: nome }, ESPERA_DOCUMENTO_REAL)
       for (const link of Array.from(painel.querySelectorAll('a[href]'))) {
         const href = link.getAttribute('href') ?? ''
         if (href.startsWith('#')) continue
@@ -169,7 +176,7 @@ describe('F2.14 — Página pública /resumo (integração)', () => {
         expect(link.getAttribute('rel')?.split(/\s+/)).toEqual(expect.arrayContaining(['noopener', 'noreferrer']))
       }
       expect(painel.querySelector('script')).toBeNull()
-    })
+    }, TEMPO_DOCUMENTO_REAL)
   })
 
   describe('com sessão', () => {

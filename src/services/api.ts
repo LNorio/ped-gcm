@@ -5,7 +5,10 @@
  * - `apiFetch` pede JSON; `apiFetchArquivo` baixa arquivos (Blob). Serializa corpos objeto como JSON.
  * - Envia `Authorization: Bearer <token>` quando há token na sessão (`sessao.ts`).
  * - Converte respostas de erro e falhas de rede em `ApiError` com mensagem em pt-BR.
- * - Em 401 de requisição autenticada, dispara `EVENTO_SESSAO_EXPIRADA` em `window`.
+ * - Em 401 de requisição autenticada, dispara `EVENTO_SESSAO_EXPIRADA` em `window` (exceto com
+ *   `notificarSessaoExpirada: false`).
+ * - F2.15: se o 401 chegar depois de o token da sessão ter sido trocado pela renovação silenciosa, a
+ *   requisição é repetida uma única vez com o token novo, em vez de encerrar a sessão.
  */
 
 import { obterToken } from './sessao'
@@ -27,6 +30,11 @@ export interface ApiOpcoes {
   query?: Record<string, ValorQuery>
   headers?: Record<string, string>
   signal?: AbortSignal
+  /**
+   * Em 401 de requisição autenticada, dispara `EVENTO_SESSAO_EXPIRADA` (encerra a sessão). Padrão `true`;
+   * `false` em chamadas cujo 401 não encerra a sessão (F2.15: `POST /renovar-token` e `POST /logout`).
+   */
+  notificarSessaoExpirada?: boolean
 }
 
 const MENSAGENS_POR_STATUS: Readonly<Record<number, string>> = {
@@ -176,36 +184,52 @@ function notificarSessaoExpirada(): void {
   window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
 }
 
-/**
- * Executa a requisição (URL base, query, Bearer, corpo, `signal`) e devolve a resposta 2xx.
- * Lança `ApiError` em respostas de erro (status >= 400) e em falhas de rede (status 0); em 401 de
- * requisição autenticada, dispara `EVENTO_SESSAO_EXPIRADA`. Base de `apiFetch` e `apiFetchArquivo`.
- */
-async function executarRequisicao(caminho: string, opcoes: ApiOpcoes, aceitar: string): Promise<Response> {
-  const { method = 'GET', body, query, headers: cabecalhosExtras, signal } = opcoes
+/** Envia a requisição com o token informado (ou sem `Authorization`, se `null`). */
+async function enviar(url: string, opcoes: ApiOpcoes, aceitar: string, token: string | null): Promise<Response> {
+  const { method = 'GET', body, headers: cabecalhosExtras, signal } = opcoes
 
   const headers = new Headers(cabecalhosExtras)
   headers.set('Accept', aceitar)
-
-  const token = obterToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
   const corpo = montarCorpo(body, headers)
-  const url = montarUrl(caminho, query)
 
-  let response: Response
   try {
-    response = await fetch(url, { method, headers, body: corpo, signal })
+    return await fetch(url, { method, headers, body: corpo, signal })
   } catch (erro) {
     if (erro instanceof DOMException && erro.name === 'AbortError') throw erro
     throw new ApiError(0, MENSAGEM_SEM_CONEXAO, erro)
+  }
+}
+
+/**
+ * Executa a requisição (URL base, query, Bearer, corpo, `signal`) e devolve a resposta 2xx.
+ * Lança `ApiError` em respostas de erro (status >= 400) e em falhas de rede (status 0); em 401 de
+ * requisição autenticada, dispara `EVENTO_SESSAO_EXPIRADA` (salvo `notificarSessaoExpirada: false`).
+ * F2.15: um 401 recebido com um token que, nesse meio-tempo, foi trocado por outro (renovação silenciosa)
+ * é repetido uma única vez com o token novo. Base de `apiFetch` e `apiFetchArquivo`.
+ */
+async function executarRequisicao(caminho: string, opcoes: ApiOpcoes, aceitar: string): Promise<Response> {
+  const url = montarUrl(caminho, opcoes.query)
+
+  // O token é lido de forma síncrona, no momento da chamada (ex.: o logout usa o token de antes de limpar).
+  let token = obterToken()
+  let response = await enviar(url, opcoes, aceitar, token)
+
+  if (response.status === 401 && token) {
+    const atual = obterToken()
+    if (atual && atual !== token) {
+      token = atual
+      response = await enviar(url, opcoes, aceitar, token)
+    }
   }
 
   if (!response.ok) {
     const dados = await lerCorpoErro(response)
     const mensagem = extrairMensagem(dados, response.status)
-    if (response.status === 401 && token) notificarSessaoExpirada()
-    // Nunca repete a requisição (ex.: 429): cada reenvio conta como nova tentativa no back-end.
+    if (response.status === 401 && token && opcoes.notificarSessaoExpirada !== false) notificarSessaoExpirada()
+    // Fora a troca de token acima, nunca repete a requisição (ex.: 429): cada reenvio conta como nova
+    // tentativa no back-end.
     throw new ApiError(response.status, mensagem, dados, extrairTentarNovamenteEm(dados, response))
   }
 
