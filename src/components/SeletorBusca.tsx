@@ -1,8 +1,9 @@
 /**
- * Dropdown com busca usado no formulário de dashboard (F7.5 e F7.6) e nos vínculos de tipo (F3.4), no padrão dd / dd-btn / dd-panel /
- * dd-opt do protótipo (dashModal): botão com `aria-expanded` e `aria-haspopup`, painel com a busca
- * (opcional) e a lista de opções (nome + subtexto). Opções desabilitadas ficam visíveis, com
- * `aria-disabled`. Uma opção de ação pode abrir a lista (ex.: "Selecionar todas as filiais (N)").
+ * Dropdown com busca usado no formulário de dashboard (F7.5 e F7.6), nos vínculos de tipo (F3.4) e na
+ * composição do indicador (F6.4), no padrão dd / dd-btn / dd-panel / dd-opt do protótipo (dashModal):
+ * botão com `aria-expanded` e `aria-haspopup`, painel com a busca (opcional) e a lista de opções
+ * (nome + subtexto). Opções desabilitadas ficam visíveis, com `aria-disabled`. Uma opção de ação pode
+ * abrir a lista (ex.: "Selecionar todas as filiais (N)").
  *
  * Aberto, o painel fecha (como qualquer lista suspensa) com clique fora do componente (botão + painel)
  * e com Esc — este devolve o foco ao botão e não se propaga, para não fechar o `Dialogo` em volta.
@@ -14,13 +15,23 @@
  * Foco (F12.1, A4): a opção escolhida some da lista, então o foco vai para a busca (painel aberto e com
  * busca) ou para o botão (sem busca, ou quando o painel fecha), nunca para o `<body>`. `refBotao` dá
  * acesso ao botão, para quem usa o seletor devolver o foco a ele (ex.: ao remover o último item).
+ *
+ * Teclado (F12.9, M12): padrão `listbox`/`option` com foco itinerante. O botão aberto aponta para a lista
+ * por `aria-controls`. Com o foco na busca (ou no botão aberto, sem busca), ↓ leva o foco à primeira opção
+ * habilitada (a `acaoInicial` conta como a primeira); ↓/↑ movem entre as opções habilitadas, sem dar a
+ * volta (↑ na primeira volta à busca, quando há); Enter na opção a escolhe, sem enviar o formulário.
+ *
+ * Os ids das opções podem ser texto (padrão) ou número (F1.22): `SeletorBusca<number>` entrega a
+ * `onEscolher` o id numérico, sem conversão.
  */
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from 'react'
+import { useFocoPendente } from '../hooks/useFocoPendente'
+import { moverFocoNaLista } from '../utils/focoLista'
 import { Campo } from './Campo'
 import './SeletorBusca.css'
 
-export interface OpcaoSeletor {
-  id: string
+export interface OpcaoSeletor<Id extends string | number = string> {
+  id: Id
   nome: string
   subtexto?: string | null
   desabilitada?: boolean
@@ -33,7 +44,7 @@ export interface AcaoSeletor {
   onEscolher: () => void
 }
 
-export interface SeletorBuscaProps {
+export interface SeletorBuscaProps<Id extends string | number = string> {
   textoBotao: string
   aberto: boolean
   onAlternar: () => void
@@ -43,17 +54,17 @@ export interface SeletorBuscaProps {
   onFechar?: () => void
   /** Rótulo (oculto) da busca; sem ele, o painel não tem busca. */
   rotuloBusca?: string
-  /** Placeholder da busca; o padrão é "{rotuloBusca}...". */
+  /** Placeholder da busca; o padrão é "{rotuloBusca}…". */
   placeholderBusca?: string
   busca?: string
   onBusca?: (texto: string) => void
   rotuloLista: string
-  opcoes: OpcaoSeletor[]
+  opcoes: OpcaoSeletor<Id>[]
   /** Ação exibida antes das opções; `null` ou ausente quando não há. */
   acaoInicial?: AcaoSeletor | null
   /** Mensagem exibida abaixo da lista (sem opções); `null` quando não há. */
   mensagemVazia: string | null
-  onEscolher: (id: string) => void
+  onEscolher: (id: Id) => void
   /** Ref do botão que abre o painel (para devolver o foco a ele). */
   refBotao?: RefObject<HTMLButtonElement | null>
 }
@@ -93,7 +104,7 @@ export const ICONE_REMOVER = (
   </svg>
 )
 
-export function SeletorBusca({
+export function SeletorBusca<Id extends string | number = string>({
   textoBotao,
   aberto,
   onAlternar,
@@ -108,13 +119,16 @@ export function SeletorBusca({
   mensagemVazia,
   onEscolher,
   refBotao,
-}: SeletorBuscaProps) {
+}: SeletorBuscaProps<Id>) {
   const raizRef = useRef<HTMLDivElement>(null)
   const botaoInternoRef = useRef<HTMLButtonElement>(null)
   const botaoRef = refBotao ?? botaoInternoRef
   const buscaRef = useRef<HTMLInputElement>(null)
+  const listaRef = useRef<HTMLDivElement>(null)
+  const idLista = useId()
   // Depois de escolher, o foco é conferido de novo na renderização seguinte (o painel pode ter fechado).
-  const focoPendenteRef = useRef(false)
+  const focoPendente = useFocoPendente()
+  const { cancelar: cancelarFoco } = focoPendente
   // Callback mais recente para os listeners do documento, sem reinscrevê-los a cada renderização.
   const fecharRef = useRef<() => void>(onFechar ?? onAlternar)
   useEffect(() => {
@@ -130,7 +144,7 @@ export function SeletorBusca({
       if (fechado) return
       if (evento.target instanceof Node && raizRef.current?.contains(evento.target)) return
       fechado = true
-      focoPendenteRef.current = false
+      cancelarFoco()
       fecharRef.current()
     }
     document.addEventListener('pointerdown', aoPressionar)
@@ -139,34 +153,38 @@ export function SeletorBusca({
       document.removeEventListener('pointerdown', aoPressionar)
       document.removeEventListener('mousedown', aoPressionar)
     }
-  }, [aberto])
+  }, [aberto, cancelarFoco])
 
   // Esc (na busca, numa opção ou no botão) fecha só o painel e devolve o foco ao botão.
+  // ↓/↑ (F12.9, M12) movem o foco entre as opções habilitadas.
   function aoPressionarTecla(evento: KeyboardEvent<HTMLDivElement>) {
-    if (!aberto || evento.key !== 'Escape') return
+    if (!aberto) return
+    if (evento.key === 'ArrowDown' || evento.key === 'ArrowUp') {
+      evento.preventDefault()
+      const passo = evento.key === 'ArrowDown' ? 1 : -1
+      const naLista = listaRef.current?.contains(document.activeElement) ?? false
+      // ↑ fora da lista não ativa nada; ↑ na primeira opção volta à busca, quando há.
+      if (!naLista && passo === -1) return
+      if (!moverFocoNaLista(listaRef.current, passo) && passo === -1) buscaRef.current?.focus()
+      return
+    }
+    if (evento.key !== 'Escape') return
     evento.preventDefault()
     evento.stopPropagation()
-    focoPendenteRef.current = false
+    cancelarFoco()
     botaoRef.current?.focus()
     fecharRef.current()
   }
 
   // Foco depois de escolher: a busca, se o painel continua aberto e tem busca; senão, o botão.
-  function focarAposEscolher() {
-    const alvo = buscaRef.current?.isConnected ? buscaRef.current : botaoRef.current
-    alvo?.focus()
+  function alvoAposEscolher() {
+    return buscaRef.current?.isConnected ? buscaRef.current : botaoRef.current
   }
-
-  useEffect(() => {
-    if (!focoPendenteRef.current) return
-    focoPendenteRef.current = false
-    focarAposEscolher()
-  })
 
   function aoEscolher(escolher: () => void) {
     escolher()
-    focoPendenteRef.current = true
-    focarAposEscolher()
+    focoPendente.agendar(alvoAposEscolher)
+    alvoAposEscolher()?.focus()
   }
 
   // Enter na busca não dispara o envio implícito do formulário em volta.
@@ -182,6 +200,7 @@ export function SeletorBusca({
         className="seletor-busca__botao foco-anel"
         aria-expanded={aberto}
         aria-haspopup="listbox"
+        aria-controls={aberto ? idLista : undefined}
         onClick={onAlternar}
       >
         <span>{textoBotao}</span>
@@ -196,7 +215,7 @@ export function SeletorBusca({
                 rotuloOculto
                 type="search"
                 autoComplete="off"
-                placeholder={placeholderBusca ?? `${rotuloBusca}...`}
+                placeholder={placeholderBusca ?? `${rotuloBusca}…`}
                 ref={buscaRef}
                 value={busca}
                 onChange={(evento) => onBusca?.(evento.target.value)}
@@ -204,7 +223,7 @@ export function SeletorBusca({
               />
             </div>
           ) : null}
-          <div role="listbox" aria-label={rotuloLista} className="seletor-busca__opcoes">
+          <div ref={listaRef} id={idLista} role="listbox" aria-label={rotuloLista} className="seletor-busca__opcoes">
             {acaoInicial ? (
               <button
                 type="button"

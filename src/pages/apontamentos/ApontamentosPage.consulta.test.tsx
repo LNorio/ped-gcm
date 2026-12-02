@@ -86,16 +86,16 @@ describe('F4.2 — ApontamentosPage: EstadoCarga e lista durante reconsultas', (
   }
 
   describe('EstadoCarga', () => {
-    it('a página usa EstadoCarga com a mensagem "Carregando apontamentos..." e o estado da consulta', async () => {
+    it('a página usa EstadoCarga com a mensagem "Carregando apontamentos…" e o estado da consulta', async () => {
       simularApi(fetchFalso, { [`GET ${ROTA}`]: (_init, url) => respostaJson(filtrarApontamentosApi(apontamentosApi(), url)) })
       renderizar()
 
       expect(propsDoEstadoCarga()).toContainEqual(
-        expect.objectContaining({ carregando: true, mensagemCarregando: 'Carregando apontamentos...', erro: null }),
+        expect.objectContaining({ carregando: true, mensagemCarregando: 'Carregando apontamentos…', erro: null }),
       )
       await screen.findByRole('table', { name: 'Apontamentos' })
       expect(ultimasPropsDoEstadoCarga()).toEqual(
-        expect.objectContaining({ carregando: false, mensagemCarregando: 'Carregando apontamentos...', erro: null }),
+        expect.objectContaining({ carregando: false, mensagemCarregando: 'Carregando apontamentos…', erro: null }),
       )
     })
 
@@ -142,13 +142,13 @@ describe('F4.2 — ApontamentosPage: EstadoCarga e lista durante reconsultas', (
 
       await user.click(opcaoSituacao('Inativos'))
 
-      expect(await screen.findByText('Carregando apontamentos...')).toBeInTheDocument()
+      expect(await screen.findByText('Carregando apontamentos…')).toBeInTheDocument()
       expect(screen.getByRole('table', { name: 'Apontamentos' })).toBeInTheDocument()
       expect(nomesListados()).toEqual([...NOMES_APONTAMENTOS])
 
       liberar()
       await waitFor(() => expect(nomesListados()).toEqual(['Conciliação bancária concluída', 'Relatório mensal entregue']))
-      expect(screen.queryByText('Carregando apontamentos...')).not.toBeInTheDocument()
+      expect(screen.queryByText('Carregando apontamentos…')).not.toBeInTheDocument()
     })
 
     it('exclusão concluída com o GET de um tipo pendente: ao final, a tabela mostra a lista do filtro novo (recarga automática)', async () => {

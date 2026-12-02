@@ -4,8 +4,10 @@
  * Lista os dashboards filtrados pela API (busca e situação) e reúne as ações conforme a matriz de
  * permissões (`usePermissoes().podeAcao`):
  * - cadastro ("Novo dashboard") e edição ("Editar") no mesmo diálogo largo com o `FormularioDashboard`.
- *   Ao abrir, carrega em paralelo as cinco listas do formulário (indicadores, dados externos, filiais,
- *   cargos e colaboradores); na edição, carrega também o detalhe e as tarefas do dashboard;
+ *   Ao abrir, carrega em paralelo as listas do formulário (indicadores, dados externos, filiais, cargos,
+ *   colaboradores e, F7.16, métodos de pontuação — se esta falhar, usa a lista alternativa, sem erro);
+ *   na edição, carrega também o detalhe e as tarefas do dashboard. F7.17: o formulário recebe
+ *   `podeRemoverVinculoFiliais` (`podeAcao('remover-vinculo-filiais')`);
  * - pesos dos indicadores (na própria tabela) e histórico de modificações (`DialogoHistoricoDashboard`);
  * - "Preencher apontamentos" abre `/preenchimento?dashboard={id}`;
  * - desativar/ativar e excluir (`useAcoesSituacaoExclusao`) e concluir construção/modificação
@@ -36,13 +38,14 @@ import {
   listarCargosVinculo,
   listarColaboradoresVinculo,
   listarFiliaisVinculo,
+  listarMetodosPontuacao,
   listarTarefasDashboard,
   obterDashboard,
   obterPreviaTarefa,
 } from '../../services/dashboardsService'
 import { listarIndicadores } from '../../services/indicadoresService'
 import { usePermissoes } from '../../sessao/usePermissoes'
-import type { DadosDashboard, Dashboard } from '../../types/dominio'
+import { METODOS_PONTUACAO_ALTERNATIVOS, type DadosDashboard, type Dashboard } from '../../types/dominio'
 import { fraseTarefaGravada } from '../../utils/tarefaBitrix'
 import { DialogoConcluirDashboard } from './DialogoConcluirDashboard'
 import { DialogoExcluirDashboard } from './DialogoExcluirDashboard'
@@ -96,14 +99,16 @@ function textoAlertaFaixas(quantidade: number): string {
 type ModoFormulario = { modo: 'cadastro' } | { modo: 'edicao'; dashboard: Dashboard }
 
 async function carregarListasFormulario(): Promise<ListasFormularioDashboard> {
-  const [indicadores, dadosExternos, filiais, cargos, colaboradores] = await Promise.all([
+  const [indicadores, dadosExternos, filiais, cargos, colaboradores, metodosPontuacao] = await Promise.all([
     listarIndicadores(),
     listarDadosExternos(),
     listarFiliaisVinculo(),
     listarCargosVinculo(),
     listarColaboradoresVinculo(),
+    // F7.16: falha (rede, 404 antes do deploy, 500, resposta inválida) usa a lista alternativa, sem erro das listas.
+    listarMetodosPontuacao().catch(() => METODOS_PONTUACAO_ALTERNATIVOS),
   ])
-  return { indicadores: indicadores.indicadores, dadosExternos, filiais, cargos, colaboradores }
+  return { indicadores: indicadores.indicadores, dadosExternos, filiais, cargos, colaboradores, metodosPontuacao }
 }
 
 export function DashboardsPage() {
@@ -305,13 +310,14 @@ export function DashboardsPage() {
       erro: erroSalvar,
       onSalvar: (dados: DadosDashboard) => void salvar(dados),
       onCancelar: fecharFormulario,
+      podeRemoverVinculoFiliais: podeAcao('remover-vinculo-filiais'),
     }
     if (formulario.modo === 'cadastro') return <FormularioDashboard key="cadastro" {...comum} />
     if (detalhe === null) {
       return (
         <EstadoCarga
           carregando={carregandoDetalhe}
-          mensagemCarregando="Carregando dashboard..."
+          mensagemCarregando="Carregando dashboard…"
           erro={erroDetalhe}
           onTentarNovamente={() => void carregarDetalhe(formulario.dashboard.id)}
         />
@@ -329,7 +335,7 @@ export function DashboardsPage() {
 
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando dashboards..."
+        mensagemCarregando="Carregando dashboards…"
         erro={erro}
         onTentarNovamente={() => void recarregar()}
       />

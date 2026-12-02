@@ -77,7 +77,7 @@ describe('F3.4 — Cadastro de tipo personalizado (integração: /tipos com Admi
     await user.click(screen.getByRole('button', { name: 'Novo tipo' }))
     const dialogo = screen.getByRole('dialog', { name: TITULO })
     await within(dialogo).findByRole('button', { name: 'Selecionar grupo' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários…')).not.toBeInTheDocument())
     return dialogo
   }
 

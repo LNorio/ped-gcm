@@ -80,7 +80,7 @@ describe('F7.6 — Dashboard com indicadores de meta via API (integração: /das
     await screen.findByRole('table', { name: 'Dashboards' })
     await user.click(screen.getByRole('button', { name: 'Novo dashboard' }))
     const dialogo = screen.getByRole('dialog', { name: 'Novo dashboard' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário…')).not.toBeInTheDocument())
     return dialogo
   }
 
@@ -115,7 +115,7 @@ describe('F7.6 — Dashboard com indicadores de meta via API (integração: /das
     await colar(user, d.getByRole('textbox', { name: 'Nome do dashboard' }), 'PED Supervisores')
     await user.selectOptions(d.getByRole('combobox', { name: 'Periodicidade de lançamento' }), 'Semestral')
     await user.type(d.getByRole('textbox', { name: 'Pontuação base máxima' }), '100')
-    await user.click(d.getByRole('button', { name: 'Tipo de vínculo do dashboard' }))
+    await user.click(d.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
     await user.click(
       within(d.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', {
         name: (n) => n.startsWith('Colaboradores específicos'),

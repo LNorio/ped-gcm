@@ -118,6 +118,23 @@ export const ROTULOS_METODO_PONTUACAO: Readonly<Record<MetodoPontuacao, string>>
   padrao: 'Padrão',
 }
 
+/** F7.16 (30/11/2026): item de `GET /api/ped/metodos-pontuacao`; só os `disponivel: true` são oferecidos no formulário. */
+export interface OpcaoMetodoPontuacao {
+  codigo: string
+  nome: string
+  disponivel: boolean
+}
+
+/**
+ * F7.16 (30/11/2026): lista alternativa, no formato da API, usada quando `GET /api/ped/metodos-pontuacao` falha
+ * (rede, 404 antes do deploy, resposta inválida). Montada a partir de `METODOS_PONTUACAO` e `ROTULOS_METODO_PONTUACAO`.
+ */
+export const METODOS_PONTUACAO_ALTERNATIVOS: readonly OpcaoMetodoPontuacao[] = METODOS_PONTUACAO.map((codigo) => ({
+  codigo,
+  nome: ROTULOS_METODO_PONTUACAO[codigo],
+  disponivel: true,
+}))
+
 export const TIPOS_VINCULO = ['filiais', 'cargos', 'colaboradores'] as const
 export type TipoVinculo = (typeof TIPOS_VINCULO)[number]
 export const ROTULOS_TIPO_VINCULO: Readonly<Record<TipoVinculo, string>> = {
@@ -599,6 +616,8 @@ export interface Dashboard {
    * Texto livre (e não `MetodoPontuacao`) para manter um código fora da lista do front, como método removido.
    */
   metodoDePontuacao: string | null
+  /** F7.17 (D-5): `true` quando a prévia, as imagens e os PDFs do dashboard são só do admin (o front só lê o campo). */
+  acessoRestrito: boolean
   cadastradoEm: DataApi | null
   ultimaAlteracao: DataApi | null
 }
@@ -672,6 +691,8 @@ export interface Fechamento {
   /** Códigos das filiais sem tabela de faixas; vazio quando a API manda só a contagem. */
   unidadesSemTabelaDeFaixas: string[]
   quantidadeUnidadesSemTabelaDeFaixas: number
+  /** F7.17 (D-5): `true` quando o dashboard é restrito ao admin (só o admin recebe essas linhas). */
+  acessoRestrito: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -749,8 +770,11 @@ export interface DadosDashboard {
   indicadorBaseDaFaixa: number
   formulaDePontuacao: string
   observacaoParaTi: string | null
-  /** F7.16: método de pontuação; ausente, a chave não é enviada (o back-end usa `padrao` no cadastro e mantém o atual na edição). */
-  metodoDePontuacao?: MetodoPontuacao
+  /**
+   * F7.16: código do método de pontuação (vindo de `GET /api/ped/metodos-pontuacao` ou da lista alternativa); ausente,
+   * a chave não é enviada (o back-end usa `padrao` no cadastro e mantém o atual na edição).
+   */
+  metodoDePontuacao?: string
   /** Só na edição: `true` gera a tarefa de modificação para a TI. */
   enviarTarefaTi?: boolean
 }

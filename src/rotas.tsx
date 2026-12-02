@@ -110,7 +110,7 @@ export function RotaProtegida({ children }: { children: ReactNode }) {
 
   switch (estado) {
     case 'carregando':
-      return <RegiaoStatus mensagem="Carregando..." />
+      return <RegiaoStatus mensagem="Carregando…" />
     case 'anonimo':
       return <Navigate to={CAMINHOS.login} replace />
     case 'sem-acesso':
@@ -128,7 +128,7 @@ export function RotaProtegida({ children }: { children: ReactNode }) {
  */
 function RotaLogin() {
   const { estado } = useSessao()
-  if (estado === 'carregando') return <RegiaoStatus mensagem="Carregando..." />
+  if (estado === 'carregando') return <RegiaoStatus mensagem="Carregando…" />
   if (estado === 'autenticado') return <Navigate to={CAMINHOS.inicio} replace />
   if (estado === 'sem-acesso') return <Navigate to={CAMINHOS.semAcesso} replace />
   return <LoginPage />
@@ -149,7 +149,7 @@ export const rotas: RouteObject[] = [
   {
     path: CAMINHO_BACKEND,
     element: (
-      <Suspense fallback={<RegiaoStatus mensagem="Carregando..." />}>
+      <Suspense fallback={<RegiaoStatus mensagem="Carregando…" />}>
         <BackendPage />
       </Suspense>
     ),
@@ -158,7 +158,7 @@ export const rotas: RouteObject[] = [
   {
     path: CAMINHO_RESUMO,
     element: (
-      <Suspense fallback={<RegiaoStatus mensagem="Carregando..." />}>
+      <Suspense fallback={<RegiaoStatus mensagem="Carregando…" />}>
         <ResumoPage />
       </Suspense>
     ),

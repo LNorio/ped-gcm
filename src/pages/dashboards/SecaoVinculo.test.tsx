@@ -7,9 +7,15 @@ import { type Usuario, usuarioRapido } from '../../test/usuario'
 import type { VinculoFormulario } from './regrasDashboard'
 import { SecaoVinculo } from './SecaoVinculo'
 
-const FILIAL_SEM_COLABORADOR = 'identificada como “Filial (sem colaborador vinculado)”.'
+const AVISO_RESTRITO = 'A prévia, as imagens e os PDFs deste dashboard ficam visíveis só para administradores.'
 const OPCAO_TODAS = 'Selecionar todas as filiais'
 
+/**
+ * RF-50 alterado em 30/11/2026 (D-5, decisão do negócio): o vínculo por filiais gera **uma imagem por filial,
+ * sem colaborador** (como o back-end já faz). O subtexto passa a "Gera uma imagem por filial, sem colaborador",
+ * a lista de filiais não mostra mais a quantidade de colaboradores, o resumo conta uma imagem por filial
+ * escolhida ("(uma por filial)") e um aviso informa que a prévia, as imagens e os PDFs ficam só para administradores.
+ */
 describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de imagens (RF-50, INT-02, protótipo dashModal)', () => {
   /** Mantém o valor em estado, como o formulário faz, e registra cada mudança. */
   function Controlado({ inicial, onChange }: { inicial: VinculoFormulario; onChange: (valor: VinculoFormulario) => void }) {
@@ -34,7 +40,7 @@ describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de im
     return { onChange }
   }
 
-  const botaoTipo = () => screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' })
+  const botaoTipo = () => screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ })
   const listaTipos = () => screen.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })
   const opcao = (lista: HTMLElement, rotulo: string) => within(lista).getByRole('option', { name: (nome) => nome.startsWith(rotulo) })
   const listaAtual = (nome: string) => screen.getByRole('listbox', { name: nome })
@@ -83,7 +89,7 @@ describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de im
 
       expect(botaoTipo()).toHaveAttribute('aria-expanded', 'true')
       expect(within(listaTipos()).getAllByRole('option')).toHaveLength(3)
-      expect(opcao(listaTipos(), 'Filiais')).toHaveTextContent('Gera imagens só para as filiais escolhidas')
+      expect(opcao(listaTipos(), 'Filiais')).toHaveTextContent('Gera uma imagem por filial, sem colaborador')
       expect(opcao(listaTipos(), 'Cargos de colaboradores')).toHaveTextContent('Gera imagens para todas as filiais')
       expect(opcao(listaTipos(), 'Colaboradores específicos')).toHaveTextContent('Gera imagens para as filiais dos colaboradores escolhidos')
       expect(opcao(listaTipos(), 'Cargos de colaboradores')).toHaveAttribute('aria-selected', 'true')
@@ -134,7 +140,7 @@ describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de im
   })
 
   describe('filiais', () => {
-    it('"Selecionar filial" abre a lista "Filiais vinculadas", sem busca, com "{código} - {nome}" e a quantidade de colaboradores', async () => {
+    it('"Selecionar filial" abre a lista "Filiais vinculadas", sem busca, com "{código} - {nome}" e sem a quantidade de colaboradores', async () => {
       const user = usuarioRapido()
       renderizar({ tipo: 'filiais', itens: [] })
 
@@ -144,8 +150,9 @@ describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de im
       expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
       expect(screen.queryByLabelText(/^Buscar/)).not.toBeInTheDocument()
       expect(textosOpcoes(lista)).toEqual(comecamCom(['100 - MATRIZ', '101 - CAMPO GRANDE', '102 - DOURADOS', '103 - TRÊS LAGOAS']))
-      expect(opcao(lista, '100 - MATRIZ')).toHaveTextContent('2 colaboradores')
-      expect(opcao(lista, '103 - TRÊS LAGOAS')).toHaveTextContent('Sem colaborador vinculado')
+      expect(opcao(lista, '100 - MATRIZ')).toHaveTextContent(/^100 - MATRIZ$/)
+      expect(opcao(lista, '103 - TRÊS LAGOAS')).toHaveTextContent(/^103 - TRÊS LAGOAS$/)
+      expect(within(lista).queryByText(/colaborador/i)).not.toBeInTheDocument()
     })
 
     it('o painel começa com a opção "Selecionar todas as filiais (N)", com "Adiciona todas as filiais de uma vez"', async () => {
@@ -220,20 +227,34 @@ describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de im
       expect(textosEscolhidos('Filiais escolhidas')).toEqual(comecamCom(['101 - CAMPO GRANDE']))
     })
 
-    it('resumo: "No encerramento serão geradas N imagens (uma por colaborador) nas filiais …", com a filial sem colaborador explicada (RF-50)', () => {
+    it('filiais escolhidas não mostram quantidade de colaboradores nem "Sem colaborador vinculado"', () => {
+      renderizar({ tipo: 'filiais', itens: ['100', '103'] })
+
+      expect(textosEscolhidos('Filiais escolhidas')).toEqual(['100 - MATRIZ', '103 - TRÊS LAGOAS'])
+      expect(screen.queryByText(/sem colaborador vinculado/i)).not.toBeInTheDocument()
+    })
+
+    it('resumo: uma imagem por filial escolhida — "No encerramento serão geradas N imagens (uma por filial) nas filiais …" (RF-50)', () => {
       renderizar({ tipo: 'filiais', itens: ['103', '101'] })
 
-      expect(screen.getByText('No encerramento serão geradas 3 imagens (uma por colaborador) nas filiais 101, 103.')).toBeInTheDocument()
-      expect(screen.getByText(`A filial 103 não tem colaborador vinculado e gera uma única imagem, ${FILIAL_SEM_COLABORADOR}`)).toBeInTheDocument()
+      expect(screen.getByText('No encerramento serão geradas 2 imagens (uma por filial) nas filiais 101, 103.')).toBeInTheDocument()
+      expect(screen.queryByText(/uma por colaborador/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Filial \(sem colaborador vinculado\)/)).not.toBeInTheDocument()
+    })
+
+    it('resumo conta uma imagem por filial mesmo quando a filial tem vários colaboradores (100 e 101 têm 2 cada)', () => {
+      renderizar({ tipo: 'filiais', itens: ['100', '101', '102', '103'] })
+
+      expect(screen.getByText('No encerramento serão geradas 4 imagens (uma por filial) nas filiais 100, 101, 102, 103.')).toBeInTheDocument()
     })
 
     it('resumo no singular para uma imagem em uma filial', () => {
       renderizar({ tipo: 'filiais', itens: ['103'] })
 
-      expect(screen.getByText('No encerramento será gerada 1 imagem (uma por colaborador) na filial 103.')).toBeInTheDocument()
+      expect(screen.getByText('No encerramento será gerada 1 imagem (uma por filial) na filial 103.')).toBeInTheDocument()
     })
 
-    it('resumo com várias filiais sem colaborador fica no plural', () => {
+    it('filial sem nenhum colaborador também gera a sua imagem, sem frase de "sem colaborador"', () => {
       const filiais = [...FILIAIS_VINCULO, { codigo: '104', nome: 'CORUMBÁ' }]
       render(
         <SecaoVinculo
@@ -245,10 +266,26 @@ describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de im
         />,
       )
 
-      expect(screen.getByText('No encerramento serão geradas 2 imagens (uma por colaborador) nas filiais 103, 104.')).toBeInTheDocument()
-      expect(
-        screen.getByText(`As filiais 103, 104 não têm colaborador vinculado e cada uma gera uma única imagem, ${FILIAL_SEM_COLABORADOR}`),
-      ).toBeInTheDocument()
+      expect(screen.getByText('No encerramento serão geradas 2 imagens (uma por filial) nas filiais 103, 104.')).toBeInTheDocument()
+      expect(screen.queryByText(/não têm? colaborador vinculado/)).not.toBeInTheDocument()
+    })
+
+    it('com o vínculo Filiais, avisa que a prévia, as imagens e os PDFs ficam visíveis só para administradores (D-5)', () => {
+      renderizar({ tipo: 'filiais', itens: [] })
+
+      expect(screen.getByText(AVISO_RESTRITO)).toBeInTheDocument()
+    })
+
+    it('o aviso de acesso restrito não aparece nos vínculos por cargos e por colaboradores', async () => {
+      const user = usuarioRapido()
+      renderizar({ tipo: 'cargos', itens: ['Vendedor'] })
+      expect(screen.queryByText(AVISO_RESTRITO)).not.toBeInTheDocument()
+
+      await escolherTipo(user, 'Colaboradores específicos')
+      expect(screen.queryByText(AVISO_RESTRITO)).not.toBeInTheDocument()
+
+      await escolherTipo(user, 'Filiais')
+      expect(screen.getByText(AVISO_RESTRITO)).toBeInTheDocument()
     })
 
     it('sem itens escolhidos não há resumo', () => {
@@ -259,13 +296,13 @@ describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de im
   })
 
   describe('cargos', () => {
-    it('"Selecionar cargo de colaboradores" abre a busca "Buscar cargo" ("Buscar cargo...") e a lista "Cargos vinculados"; não há "Selecionar todas"', async () => {
+    it('"Selecionar cargo de colaboradores" abre a busca "Buscar cargo" ("Buscar cargo…") e a lista "Cargos vinculados"; não há "Selecionar todas"', async () => {
       const user = usuarioRapido()
       renderizar({ tipo: 'cargos', itens: [] })
 
       const lista = await abrir(user, 'Selecionar cargo de colaboradores', 'Cargos vinculados')
 
-      expect(screen.getByLabelText('Buscar cargo')).toHaveAttribute('placeholder', 'Buscar cargo...')
+      expect(screen.getByLabelText('Buscar cargo')).toHaveAttribute('placeholder', 'Buscar cargo…')
       expect(textosOpcoes(lista)).toEqual(comecamCom(['Gerente de Loja', 'Supervisor Comercial', 'Vendedor']))
       expect(opcao(lista, 'Vendedor')).toHaveTextContent('3 colaboradores')
       expect(opcao(lista, 'Supervisor Comercial')).toHaveTextContent('1 colaborador')
@@ -325,13 +362,13 @@ describe('F7.5 — SecaoVinculo: filiais, cargos ou colaboradores e resumo de im
   })
 
   describe('colaboradores específicos', () => {
-    it('"Selecionar colaborador" abre a busca "Buscar colaborador" ("Buscar por nome, cargo ou filial...") e a lista "Colaboradores vinculados"', async () => {
+    it('"Selecionar colaborador" abre a busca "Buscar colaborador" ("Buscar por nome, cargo ou filial…") e a lista "Colaboradores vinculados"', async () => {
       const user = usuarioRapido()
       renderizar({ tipo: 'colaboradores', itens: [] })
 
       const lista = await abrir(user, 'Selecionar colaborador', 'Colaboradores vinculados')
 
-      expect(screen.getByLabelText('Buscar colaborador')).toHaveAttribute('placeholder', 'Buscar por nome, cargo ou filial...')
+      expect(screen.getByLabelText('Buscar colaborador')).toHaveAttribute('placeholder', 'Buscar por nome, cargo ou filial…')
       expect(textosOpcoes(lista)).toEqual(comecamCom(['Ana Souza', 'Bruno Lima', 'Carla Dias', 'Diego Rocha', 'Elisa Prado', 'Fábio Nunes']))
       expect(opcao(lista, 'Ana Souza')).toHaveTextContent('Gerente de Loja · Filial 100')
     })

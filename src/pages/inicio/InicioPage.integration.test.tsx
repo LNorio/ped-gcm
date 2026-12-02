@@ -4,7 +4,7 @@
  * A página Início (`src/pages/inicio/InicioPage.tsx`, rota `/`) mantém sempre o título `<h1>` "Início" e
  * consulta `GET /api/ped/inicio` (via `useInicio`/`obterInicio`) com a filial do cabeçalho: "Todas as
  * filiais" → sem `filial`; uma filial → `?filial={código}`. Trocar a filial consulta de novo. Durante a
- * carga, "Carregando o Início..." é anunciado (região de status); em erro, a mensagem aparece em
+ * carga, "Carregando o Início…" é anunciado (região de status); em erro, a mensagem aparece em
  * `role="alert"` com o botão "Tentar novamente", que consulta de novo.
  *
  * A rota é carregada sob demanda: os testes esperam a tela com `findBy*`/`waitFor` (timeout padrão do
@@ -19,7 +19,7 @@ import { renderizarApp } from '../../test/renderizarApp'
 import { usuarioRapido } from '../../test/usuario'
 
 const ROTA = '/api/ped/inicio'
-const CARREGANDO = 'Carregando o Início...'
+const CARREGANDO = 'Carregando o Início…'
 const MENSAGEM_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre novamente.'
 
 describe('F11.1 — Tela Início (integração: GET /api/ped/inicio pela filial do cabeçalho)', () => {
@@ -115,7 +115,7 @@ describe('F11.1 — Tela Início (integração: GET /api/ped/inicio pela filial 
   })
 
   describe('carregamento e erros', () => {
-    it('enquanto a API não responde, anuncia "Carregando o Início..."; ao responder, o anúncio some', async () => {
+    it('enquanto a API não responde, anuncia "Carregando o Início…"; ao responder, o anúncio some', async () => {
       const resposta = adiado<Response>()
       simularApi(fetchFalso, rotasDoInicio('admin', { [`GET ${ROTA}`]: () => resposta.promessa }))
 

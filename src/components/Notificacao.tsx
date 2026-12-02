@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { ATRIBUTO_FORA_DO_INERT } from './Dialogo'
 import './Notificacao.css'
 
 export type TipoNotificacao = 'sucesso' | 'erro' | 'info'
 
 export interface NotificacaoProps {
-  /** Texto exibido. Com `null`, nada é renderizado e nenhum temporizador é agendado. */
+  /** Texto exibido. Com `null`, a região fica vazia e nenhum temporizador é agendado. */
   mensagem: string | null
   /** `sucesso` é o padrão. */
   tipo?: TipoNotificacao
@@ -18,6 +20,10 @@ export interface NotificacaoProps {
  * Notificação temporária ("toast") fixa no canto da tela, anunciada por leitores
  * de tela (`role="status"`). O temporizador reinicia sempre que a mensagem muda e é
  * cancelado ao desmontar.
+ *
+ * A região `role="status"` existe desde a montagem (vazia sem mensagem) e o texto entra nela,
+ * para o leitor de tela anunciá-lo (F12.8, M8). Fica num portal próprio no `<body>`, marcado para
+ * não receber o `inert` do `Dialogo`: a notificação mostrada com um diálogo aberto continua anunciada.
  */
 export function Notificacao({ mensagem, tipo = 'sucesso', duracaoMs = 3000, onFechar }: NotificacaoProps) {
   // Guarda a callback mais recente sem reiniciar o temporizador quando o pai
@@ -39,11 +45,13 @@ export function Notificacao({ mensagem, tipo = 'sucesso', duracaoMs = 3000, onFe
     }
   }, [mensagem, duracaoMs])
 
-  if (mensagem === null) return null
+  const classes = mensagem === null ? 'notificacao-regiao' : `notificacao-regiao notificacao notificacao--${tipo}`
+  const atributos = { [ATRIBUTO_FORA_DO_INERT]: '' }
 
-  return (
-    <div role="status" className={`notificacao notificacao--${tipo}`}>
+  return createPortal(
+    <div role="status" className={classes} {...atributos}>
       {mensagem}
-    </div>
+    </div>,
+    document.body,
   )
 }

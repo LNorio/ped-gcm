@@ -250,7 +250,7 @@ export function FaixasPage() {
       <>
         <EstadoCarga
           carregando={carregandoDashboards}
-          mensagemCarregando="Carregando dashboards..."
+          mensagemCarregando="Carregando dashboards…"
           erro={erroDashboards}
           onTentarNovamente={() => void carregarDashboards()}
         />
@@ -290,7 +290,7 @@ export function FaixasPage() {
 
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando tabelas de faixas..."
+        mensagemCarregando="Carregando tabelas de faixas…"
         erro={erro}
         onTentarNovamente={() => void recarregar()}
       />

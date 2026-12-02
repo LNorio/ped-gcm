@@ -19,7 +19,7 @@ test('Tipos: cadastrar um tipo envia o POST com nome e grupo e a lista recarrega
   await page.getByRole('button', { name: 'Novo tipo' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Novo tipo de apontamento' })
   await expect(dialogo.getByRole('button', { name: 'Selecionar grupo' })).toBeVisible()
-  await expect(dialogo.getByText('Carregando grupos e usuários...')).toHaveCount(0)
+  await expect(dialogo.getByText('Carregando grupos e usuários…')).toHaveCount(0)
 
   await dialogo.getByRole('textbox', { name: 'Nome do tipo' }).fill('Compras')
   const grupos = dialogo.getByRole('group', { name: 'Grupos vinculados' })
@@ -108,7 +108,7 @@ test('Dashboards: com o formulário válido, Enter na busca "Buscar indicador" n
 
   await page.getByRole('button', { name: 'Novo dashboard' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Novo dashboard' })
-  await expect(dialogo.getByText('Carregando dados do formulário...')).toHaveCount(0)
+  await expect(dialogo.getByText('Carregando dados do formulário…')).toHaveCount(0)
 
   async function escolher(escopo: ReturnType<Page['locator']>, botao: string, lista: string, item: string) {
     const gatilho = escopo.getByRole('button', { name: botao })

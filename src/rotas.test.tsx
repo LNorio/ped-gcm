@@ -98,10 +98,10 @@ describe('F2.3 — Rotas e layout principal (rotas)', () => {
       expect(screen.queryByText('Área protegida')).not.toBeInTheDocument()
     })
 
-    it('enquanto carrega mostra a região de status "Carregando..." e não renderiza o conteúdo', () => {
+    it('enquanto carrega mostra a região de status "Carregando…" e não renderiza o conteúdo', () => {
       renderizarProtegida({ estado: 'carregando', acesso: null })
 
-      expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
+      expect(screen.getByRole('status')).toHaveTextContent('Carregando…')
       expect(screen.queryByText('Área protegida')).not.toBeInTheDocument()
       expect(screen.queryByText('Página de login')).not.toBeInTheDocument()
     })
@@ -140,10 +140,10 @@ describe('F2.3 — Rotas e layout principal (rotas)', () => {
       expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
     })
 
-    it('/login enquanto a sessão salva é restaurada ("carregando") mostra "Carregando..." em vez do formulário', () => {
+    it('/login enquanto a sessão salva é restaurada ("carregando") mostra "Carregando…" em vez do formulário', () => {
       renderizarRotas('/login', { estado: 'carregando', acesso: null })
 
-      expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
+      expect(screen.getByRole('status')).toHaveTextContent('Carregando…')
       expect(screen.queryByRole('heading', { name: 'Programa de Excelência em Distribuição' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument()
     })

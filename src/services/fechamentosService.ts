@@ -172,7 +172,9 @@ function paraLinhaFechamento(item: unknown): Fechamento {
     !ehUmDe(PERIODICIDADES, item.periodicidade) ||
     !ehTexto(item['periodo atual']) ||
     !ehUmDe(SITUACOES_PERIODO, item['situacao do periodo']) ||
-    !(ausente(item.progresso) || ehObjeto(item.progresso))
+    !(ausente(item.progresso) || ehObjeto(item.progresso)) ||
+    // F7.17 (D-5): "acesso restrito" ausente, null ou booleano.
+    !(ausente(item['acesso restrito']) || typeof item['acesso restrito'] === 'boolean')
   ) {
     throw respostaInvalida()
   }
@@ -191,6 +193,7 @@ function paraLinhaFechamento(item: unknown): Fechamento {
     progresso: { preenchidos: contagem(progresso.preenchidos), total: contagem(progresso.total) },
     'indicadores com problema': contagemOuListaDaLinha(item['indicadores com problema'], nomeDoIndicador),
     'unidades sem tabela de faixas': contagemOuListaDaLinha(item['unidades sem tabela de faixas'], codigoObrigatorio),
+    'acesso restrito': item['acesso restrito'] === true,
   }
   return paraFechamento(linha)
 }

@@ -25,7 +25,6 @@ import {
   type DadosDashboard,
   type Dashboard,
   type DashboardDoIndicador,
-  type MetodoPontuacao,
   type Faixa,
   type Fechamento,
   type Filial,
@@ -347,6 +346,8 @@ export interface DashboardApi {
   'alertas de faixas'?: AlertaFaixasDashboardApi[] | null
   /** F7.16 (A-08): código do método de pontuação, até 40 caracteres. */
   'metodo de pontuacao'?: string | null
+  /** F7.17 (D-5): dashboard restrito ao admin; ausente em respostas anteriores a 30/11/2026. */
+  'acesso restrito'?: boolean | null
   'cadastrado em'?: string | null
   'ultima alteracao'?: string | null
 }
@@ -412,6 +413,8 @@ export interface FechamentoApi {
   'indicadores com problema'?: number | string[] | null
   /** Contagem (formato real) ou lista de códigos de filial (formato antigo). */
   'unidades sem tabela de faixas'?: number | Array<string | number> | null
+  /** F7.17 (D-5): dashboard restrito ao admin; ausente em respostas anteriores a 30/11/2026. */
+  'acesso restrito'?: boolean | null
 }
 
 // ---------------------------------------------------------------------------
@@ -476,7 +479,7 @@ export interface CorpoDashboard {
   'formula de pontuacao': string
   'observacao para ti': string | null
   /** F7.16: só quando informado. */
-  'metodo de pontuacao'?: MetodoPontuacao
+  'metodo de pontuacao'?: string
   'enviar tarefa ti'?: boolean
 }
 
@@ -837,6 +840,8 @@ export function paraDashboard(dashboard: DashboardApi): Dashboard {
     alertasDeFaixas: lista(dashboard['alertas de faixas'], paraAlertaFaixasDashboard),
     // F7.16: código fora da lista do front é mantido como veio.
     metodoDePontuacao: dashboard['metodo de pontuacao'] ?? null,
+    // F7.17: o front não calcula a restrição pelo vínculo, só lê o campo.
+    acessoRestrito: dashboard['acesso restrito'] === true,
     cadastradoEm: ouNulo(dashboard['cadastrado em']),
     ultimaAlteracao: ouNulo(dashboard['ultima alteracao']),
   }
@@ -906,6 +911,7 @@ export function paraFechamento(fechamento: FechamentoApi): Fechamento {
     quantidadeIndicadoresComProblema: indicadores.quantidade,
     unidadesSemTabelaDeFaixas: semFaixas.itens,
     quantidadeUnidadesSemTabelaDeFaixas: semFaixas.quantidade,
+    acessoRestrito: fechamento['acesso restrito'] === true,
   }
 }
 

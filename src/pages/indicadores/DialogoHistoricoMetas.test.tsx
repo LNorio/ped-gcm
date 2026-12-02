@@ -64,7 +64,7 @@ describe('F6.8 — DialogoHistoricoMetas (histórico de alterações de meta —
 
     expect(dialogo()).toHaveTextContent('Faturamento líquido mensal')
     expect(within(dialogo()).getByText('Todas as filiais')).toBeInTheDocument()
-    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando histórico...')
+    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando histórico…')
 
     await waitFor(() => expect(tabela()).toBeInTheDocument())
     expect(gets(chamadas)).toHaveLength(1)

@@ -103,7 +103,7 @@ function ConteudoHistorico({ indicador, filial, nomeFilial, mesDeReferencia }: C
       </dl>
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando histórico..."
+        mensagemCarregando="Carregando histórico…"
         erro={erro}
         onTentarNovamente={() => setTentativa((atual) => atual + 1)}
       />

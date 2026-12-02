@@ -21,9 +21,14 @@
  * No mensal o campo some e não é enviado; os valores escolhidos ficam guardados enquanto o formulário está
  * aberto e voltam ao escolher de novo uma periodicidade não mensal.
  *
- * Método de pontuação (F7.16): obrigatório, da lista fixa `METODOS_PONTUACAO`; o cadastro começa em
- * "Padrão" e a edição no método do detalhe (`null`/ausente → "Padrão"). Código fora da lista aparece como
- * "{código} (indisponível)" e impede o envio até ser trocado. Sempre enviado em `metodoDePontuacao`.
+ * Método de pontuação (F7.16): obrigatório, dos métodos com `disponivel: true` de `listas.metodosPontuacao`
+ * (`GET /api/ped/metodos-pontuacao`; sem ela ou sem nenhum disponível, `METODOS_PONTUACAO_ALTERNATIVOS`), com o `nome` como rótulo e o
+ * `codigo` como valor. O cadastro começa em "padrao" (quando está na lista) e a edição no método do detalhe
+ * (`null`/ausente → "padrao"). Código fora dos disponíveis aparece como "{código} (indisponível)" e impede o
+ * envio até ser trocado. Sempre enviado em `metodoDePontuacao`.
+ *
+ * Vínculo Filiais (F7.17, D-5): com `podeRemoverVinculoFiliais` `false`, a edição de um dashboard salvo por
+ * filiais não deixa trocar para outro vínculo (só o admin tira o dashboard do vínculo Filiais).
  *
  * As listas chegam prontas pela página; o erro da gravação (`erro`) aparece sem apagar o digitado.
  */
@@ -44,16 +49,15 @@ import type {
   TarefaDashboard,
 } from '../../services/dashboardsService'
 import {
-  METODOS_PONTUACAO,
+  METODOS_PONTUACAO_ALTERNATIVOS,
   PERIODICIDADES,
-  ROTULOS_METODO_PONTUACAO,
   ROTULOS_PERIODICIDADE,
   ROTULOS_REFERENCIA,
   type DadoExterno,
   type DadosDashboard,
   type Indicador,
   type IndicadorDoDashboard,
-  type MetodoPontuacao,
+  type OpcaoMetodoPontuacao,
   type Periodicidade,
 } from '../../types/dominio'
 import { formatarDataHora, lerDecimal } from '../../utils/formato'
@@ -71,6 +75,8 @@ export interface ListasFormularioDashboard {
   filiais: FilialVinculo[]
   cargos: CargoVinculo[]
   colaboradores: ColaboradorVinculo[]
+  /** F7.16: métodos de `GET /api/ped/metodos-pontuacao`; ausente → `METODOS_PONTUACAO_ALTERNATIVOS`. */
+  metodosPontuacao?: readonly OpcaoMetodoPontuacao[]
 }
 
 export interface FormularioDashboardProps {
@@ -89,6 +95,11 @@ export interface FormularioDashboardProps {
   erro: string | null
   onSalvar: (dados: DadosDashboard) => void
   onCancelar: () => void
+  /**
+   * F7.17 (D-5): `false` (Validador) impede tirar do vínculo Filiais um dashboard salvo assim (edição). Padrão `true`;
+   * a página passa `podeAcao('remover-vinculo-filiais')`.
+   */
+  podeRemoverVinculoFiliais?: boolean
 }
 
 type CampoFormulario = 'nome' | 'metodo' | 'pontuacao' | 'indicadorBase' | 'formula' | 'itensVinculo' | 'indicadores'
@@ -120,12 +131,7 @@ const OPCOES_PERIODICIDADE: OpcaoSelect[] = PERIODICIDADES.map((periodicidade) =
 
 const PERIODICIDADE_PADRAO: Periodicidade = 'mensal'
 
-const OPCOES_METODO_PONTUACAO: OpcaoSelect[] = METODOS_PONTUACAO.map((metodo) => ({
-  valor: metodo,
-  rotulo: ROTULOS_METODO_PONTUACAO[metodo],
-}))
-
-const METODO_PONTUACAO_PADRAO: MetodoPontuacao = 'padrao'
+const METODO_PONTUACAO_PADRAO = 'padrao'
 const ERRO_METODO_INDISPONIVEL = 'Escolha um método de pontuação disponível.'
 
 const DICA_PONTUACAO_CADASTRO =
@@ -208,15 +214,17 @@ export function FormularioDashboard({
   erro,
   onSalvar,
   onCancelar,
+  podeRemoverVinculoFiliais = true,
 }: FormularioDashboardProps) {
   const edicao = dashboard !== null
   const idDescricaoEnviar = useId()
 
   const [nome, setNome] = useState(dashboard?.nome ?? '')
   const [periodicidade, setPeriodicidade] = useState<string>(dashboard?.periodicidade ?? PERIODICIDADE_PADRAO)
-  // F7.16: sem método no detalhe (null ou ausente), "Padrão"; código fora da lista fica como "indisponível".
-  const [metodoInicial] = useState(() => dashboard?.metodoDePontuacao ?? METODO_PONTUACAO_PADRAO)
-  const [metodo, setMetodo] = useState<string>(metodoInicial)
+  // F7.16: na edição, o método do detalhe (null ou ausente → "padrao"); no cadastro, `null` até o usuário escolher
+  // (vale o padrão da lista atual, que pode chegar depois da abertura do formulário).
+  const metodoDoDetalhe = edicao ? (dashboard.metodoDePontuacao ?? METODO_PONTUACAO_PADRAO) : null
+  const [metodoEscolhido, setMetodoEscolhido] = useState<string | null>(metodoDoDetalhe)
   const [pontuacao, setPontuacao] = useState('')
   // Na edição, a base gravada só vale se estiver entre os indicadores vinculados (dado antigo abre vazio).
   const [indicadorBase, setIndicadorBase] = useState(() => {
@@ -248,11 +256,22 @@ export function FormularioDashboard({
   const pontuacaoMaxima = edicao ? dashboard.pontuacaoBaseMaxima : lerDecimal(pontuacao)
   const exigeCalculo = periodicidade !== 'mensal'
 
-  // Opções do método: a lista fixa e, se o detalhe trouxe código fora dela, esse código como indisponível.
-  const metodoInicialIndisponivel = !METODOS_PONTUACAO.some((item) => item === metodoInicial)
-  const opcoesMetodo: OpcaoSelect[] = metodoInicialIndisponivel
-    ? [...OPCOES_METODO_PONTUACAO, { valor: metodoInicial, rotulo: `${metodoInicial} (indisponível)` }]
-    : OPCOES_METODO_PONTUACAO
+  // Opções do método: os disponíveis da lista e, se o detalhe trouxe código fora deles, esse código como indisponível.
+  // Lista recebida sem nenhum disponível (vazia ou toda indisponível) → METODOS_PONTUACAO_ALTERNATIVOS, sem erro.
+  const metodosRecebidos = (listas.metodosPontuacao ?? METODOS_PONTUACAO_ALTERNATIVOS).filter((item) => item.disponivel)
+  const metodosDisponiveis = metodosRecebidos.length > 0 ? metodosRecebidos : METODOS_PONTUACAO_ALTERNATIVOS
+  const ehMetodoDisponivel = (codigo: string) => metodosDisponiveis.some((item) => item.codigo === codigo)
+  const metodoPadrao = ehMetodoDisponivel(METODO_PONTUACAO_PADRAO)
+    ? METODO_PONTUACAO_PADRAO
+    : (metodosDisponiveis[0]?.codigo ?? '')
+  const metodo = metodoEscolhido ?? metodoPadrao
+  const opcoesMetodo: OpcaoSelect[] = metodosDisponiveis.map((item) => ({ valor: item.codigo, rotulo: item.nome }))
+  if (metodoDoDetalhe !== null && !ehMetodoDisponivel(metodoDoDetalhe)) {
+    opcoesMetodo.push({ valor: metodoDoDetalhe, rotulo: `${metodoDoDetalhe} (indisponível)` })
+  }
+
+  // F7.17: só o admin tira do vínculo Filiais um dashboard salvo assim.
+  const travarEmFiliais = edicao && dashboard.tipoVinculo === 'filiais' && !podeRemoverVinculoFiliais
 
   // Opções do indicador base: só os indicadores vinculados, na ordem da lista.
   const opcoesIndicadorBase: OpcaoSelect[] = indicadores.map((item) => ({
@@ -332,14 +351,14 @@ export function FormularioDashboard({
   function analisar(): Analise {
     const nomeLimpo = nome.trim()
     const periodicidadeEscolhida = PERIODICIDADES.find((item) => item === periodicidade)
-    const metodoEscolhido = METODOS_PONTUACAO.find((item) => item === metodo)
+    const metodoValido = ehMetodoDisponivel(metodo) ? metodo : undefined
     const indicadorBaseEscolhido = indicadores.find((item) => String(item.idIndicador) === indicadorBaseAtual)
     const formulaLimpa = formula.trim()
     const tipoVinculo = vinculo.tipo
 
     const novosErros: ErrosFormulario = {}
     if (nomeLimpo === '') novosErros.nome = 'Informe o nome do dashboard.'
-    if (!metodoEscolhido) novosErros.metodo = ERRO_METODO_INDISPONIVEL
+    if (!metodoValido) novosErros.metodo = ERRO_METODO_INDISPONIVEL
     if (pontuacaoMaxima === null || pontuacaoMaxima <= 0) {
       novosErros.pontuacao = 'Informe a pontuação base máxima do dashboard (número maior que zero).'
     }
@@ -368,7 +387,7 @@ export function FormularioDashboard({
       Object.keys(novosErrosPontos).length > 0 ||
       Object.keys(novosErrosCalculo).length > 0 ||
       !periodicidadeEscolhida ||
-      !metodoEscolhido ||
+      !metodoValido ||
       !indicadorBaseEscolhido ||
       pontuacaoMaxima === null ||
       tipoVinculo === ''
@@ -392,7 +411,7 @@ export function FormularioDashboard({
         indicadorBaseDaFaixa: indicadorBaseEscolhido.idIndicador,
         formulaDePontuacao: formulaLimpa,
         observacaoParaTi,
-        metodoDePontuacao: metodoEscolhido,
+        metodoDePontuacao: metodoValido,
       },
       erros: novosErros,
       errosPontos: novosErrosPontos,
@@ -466,7 +485,7 @@ export function FormularioDashboard({
 
   return (
     <form className="formulario-dashboard" onSubmit={enviar} noValidate>
-      <RegiaoStatus mensagem={carregandoListas ? 'Carregando dados do formulário...' : null} />
+      <RegiaoStatus mensagem={carregandoListas ? 'Carregando dados do formulário…' : null} />
       {erroListas ? <Aviso tipo="erro">{erroListas}</Aviso> : null}
 
       <div className="formulario-dashboard__grade">
@@ -499,8 +518,8 @@ export function FormularioDashboard({
           value={metodo}
           erro={erros.metodo}
           onChange={(evento) => {
-            setMetodo(evento.target.value)
-            if (METODOS_PONTUACAO.some((item) => item === evento.target.value)) limparErro('metodo')
+            setMetodoEscolhido(evento.target.value)
+            if (ehMetodoDisponivel(evento.target.value)) limparErro('metodo')
           }}
         />
         {edicao ? (
@@ -538,6 +557,7 @@ export function FormularioDashboard({
         cargos={listas.cargos}
         colaboradores={listas.colaboradores}
         erroItens={erros.itensVinculo}
+        travarEmFiliais={travarEmFiliais}
       />
 
       <SecaoIndicadores
@@ -621,7 +641,7 @@ export function FormularioDashboard({
           titulo="Tarefa de construção que será criada no Bitrix24"
           aviso="O dashboard nasce inativo (em construção) e só fica ativo quando a TI concluir a tarefa."
         >
-          <RegiaoStatus mensagem={chavePrevia !== null && previa?.carregando && previa.chave === chavePrevia ? 'Gerando a prévia da tarefa...' : null} />
+          <RegiaoStatus mensagem={chavePrevia !== null && previa?.carregando && previa.chave === chavePrevia ? 'Gerando a prévia da tarefa…' : null} />
           {chavePrevia === null ? (
             <p className="formulario-dashboard__bx-orientacao">{ORIENTACAO_PREVIA}</p>
           ) : (

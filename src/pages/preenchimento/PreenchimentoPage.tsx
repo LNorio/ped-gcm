@@ -191,7 +191,7 @@ function ConteudoPreenchimento({ preenchimento, onNotificar }: { preenchimento: 
     <>
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando preenchimento..."
+        mensagemCarregando="Carregando preenchimento…"
         erro={erro}
         onTentarNovamente={() => void recarregar()}
       />
@@ -199,7 +199,7 @@ function ConteudoPreenchimento({ preenchimento, onNotificar }: { preenchimento: 
       {erroMeses ? (
         <EstadoCarga
           carregando={carregandoMeses}
-          mensagemCarregando="Carregando meses..."
+          mensagemCarregando="Carregando meses…"
           erro={erroMeses}
           onTentarNovamente={() => {
             if (ano !== null) mudarAno(ano)

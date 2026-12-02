@@ -25,3 +25,26 @@ describe('F7.16 — Método de pontuação do dashboard: lista fixa de métodos 
     }
   })
 })
+
+/**
+ * F7.16 (alterado em 30/11/2026): a lista oficial vem de `GET /api/ped/metodos-pontuacao`; a lista fixa acima vira
+ * a **alternativa** usada quando a chamada falha (rede, 404 antes do deploy, resposta inválida).
+ * `METODOS_PONTUACAO_ALTERNATIVOS: readonly OpcaoMetodoPontuacao[]` monta essa alternativa no mesmo formato da
+ * API (`{ codigo, nome, disponivel: true }`), a partir de `METODOS_PONTUACAO` e `ROTULOS_METODO_PONTUACAO`.
+ */
+describe('F7.16 — Lista alternativa de métodos (METODOS_PONTUACAO_ALTERNATIVOS)', () => {
+  it('tem o método "padrao" ("Padrão") disponível, no formato da API', async () => {
+    const { METODOS_PONTUACAO_ALTERNATIVOS } = await import('./dominio')
+
+    expect(METODOS_PONTUACAO_ALTERNATIVOS).toEqual([{ codigo: 'padrao', nome: 'Padrão', disponivel: true }])
+  })
+
+  it('acompanha a lista fixa: um item por código, com o rótulo de ROTULOS_METODO_PONTUACAO', async () => {
+    const { METODOS_PONTUACAO_ALTERNATIVOS } = await import('./dominio')
+
+    expect(METODOS_PONTUACAO_ALTERNATIVOS.map((metodo) => metodo.codigo)).toEqual([...METODOS_PONTUACAO])
+    for (const metodo of METODOS_PONTUACAO_ALTERNATIVOS) {
+      expect(metodo.nome).toBe(ROTULOS_METODO_PONTUACAO[metodo.codigo as MetodoPontuacao])
+    }
+  })
+})

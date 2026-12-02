@@ -10,7 +10,7 @@
  *
  * Componente controlado: os escolhidos ficam no formulário que o usa.
  */
-import { useId, useState } from 'react'
+import { useId, useState, type RefObject } from 'react'
 import { ErroCampo } from '../../components/ErroCampo'
 import type { ColaboradorVinculo } from '../../services/dashboardsService'
 import type { GrupoErp } from '../../services/tiposService'
@@ -28,6 +28,10 @@ export interface SecaoVinculosTipoProps {
   onUsuariosChange: (usuarios: ReferenciaNomeada[]) => void
   /** Mensagem de validação do vínculo (exibida abaixo dos dois seletores). */
   erro?: string | null
+  /** Com `false`, a mensagem de validação fica visível sem `role="alert"` (F12.8). Padrão: `true`. */
+  anunciarErro?: boolean
+  /** Ref do botão "Selecionar grupo", para o formulário levar o foco a ele ao validar (F12.8). */
+  refBotaoGrupos?: RefObject<HTMLButtonElement | null>
 }
 
 type Painel = 'grupos' | 'usuarios'
@@ -48,7 +52,7 @@ const TEXTOS: Readonly<Record<Painel, TextosSeletor>> = {
     campo: 'Grupos vinculados',
     botao: 'Selecionar grupo',
     busca: 'Buscar grupo',
-    placeholder: 'Buscar grupo...',
+    placeholder: 'Buscar grupo…',
     escolhidos: 'Grupos escolhidos',
     vazio: 'Nenhum grupo selecionado.',
     todosAdicionados: 'Todos os grupos já foram adicionados.',
@@ -58,7 +62,7 @@ const TEXTOS: Readonly<Record<Painel, TextosSeletor>> = {
     campo: 'Usuários vinculados',
     botao: 'Selecionar usuário',
     busca: 'Buscar usuário',
-    placeholder: 'Buscar por nome, cargo ou filial...',
+    placeholder: 'Buscar por nome, cargo ou filial…',
     escolhidos: 'Usuários escolhidos',
     vazio: 'Nenhum usuário selecionado.',
     todosAdicionados: 'Todos os usuários já foram adicionados.',
@@ -111,6 +115,8 @@ export function SecaoVinculosTipo({
   onGruposChange,
   onUsuariosChange,
   erro,
+  anunciarErro = true,
+  refBotaoGrupos,
 }: SecaoVinculosTipoProps) {
   const [painel, setPainel] = useState<Painel | null>(null)
   const [busca, setBusca] = useState('')
@@ -131,6 +137,7 @@ export function SecaoVinculosTipo({
         onAlternar={() => alternar('grupos')}
         busca={painel === 'grupos' ? busca : ''}
         onBusca={setBusca}
+        refBotao={refBotaoGrupos}
       />
       <SeletorVinculo
         textos={TEXTOS.usuarios}
@@ -142,7 +149,7 @@ export function SecaoVinculosTipo({
         busca={painel === 'usuarios' ? busca : ''}
         onBusca={setBusca}
       />
-      <ErroCampo mensagem={erro} />
+      <ErroCampo mensagem={erro} anunciar={anunciarErro} />
     </div>
   )
 }
@@ -156,9 +163,10 @@ interface SeletorVinculoProps {
   onAlternar: () => void
   busca: string
   onBusca: (texto: string) => void
+  refBotao?: RefObject<HTMLButtonElement | null>
 }
 
-function SeletorVinculo({ textos, itens, escolhidos, onChange, aberto, onAlternar, busca, onBusca }: SeletorVinculoProps) {
+function SeletorVinculo({ textos, itens, escolhidos, onChange, aberto, onAlternar, busca, onBusca, refBotao }: SeletorVinculoProps) {
   const idRotulo = useId()
   const idsEscolhidos = new Set(escolhidos.map((item) => String(item.id)))
   const naoEscolhidos = itens.filter((item) => !idsEscolhidos.has(item.id))
@@ -198,6 +206,7 @@ function SeletorVinculo({ textos, itens, escolhidos, onChange, aberto, onAlterna
         opcoes={opcoes}
         mensagemVazia={mensagemVazia}
         onEscolher={escolher}
+        refBotao={refBotao}
       />
       <div className="formulario-tipo__selecionados">
         {escolhidos.length === 0 ? (

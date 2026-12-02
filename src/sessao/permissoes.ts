@@ -108,6 +108,7 @@ export function podeAcessar(perfil: Perfil | null, aba: Aba): boolean {
  * | alterar-situacao-dashboard    |   x   |           |             |
  * | concluir-dashboard            |   x   |           |             |
  * | excluir-dashboard             |   x   |           |             |
+ * | remover-vinculo-filiais       |   x   |           |             |
  * | cadastrar-faixas              |   x   |     x     |             |
  * | alterar-faixas                |   x   |     x     |             |
  * | ver-historico-faixas          |   x   |     x     |             |
@@ -146,6 +147,8 @@ export type AcaoPermissao =
   | 'alterar-situacao-dashboard'
   | 'concluir-dashboard'
   | 'excluir-dashboard'
+  /** F7.17 (D-5): tirar um dashboard do vínculo Filiais (trocar para cargos ou colaboradores); trocar para Filiais segue com quem edita. */
+  | 'remover-vinculo-filiais'
   | 'cadastrar-faixas'
   | 'alterar-faixas'
   | 'ver-historico-faixas'
@@ -177,6 +180,7 @@ const PERFIS_POR_ACAO: Readonly<Record<AcaoPermissao, readonly Perfil[]>> = {
   'alterar-situacao-dashboard': ['admin'],
   'concluir-dashboard': ['admin'],
   'excluir-dashboard': ['admin'],
+  'remover-vinculo-filiais': ['admin'],
   'cadastrar-faixas': ['admin', 'validador'],
   'alterar-faixas': ['admin', 'validador'],
   'ver-historico-faixas': ['admin', 'validador'],

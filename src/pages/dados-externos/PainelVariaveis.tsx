@@ -28,7 +28,7 @@ export function PainelVariaveis({ variaveis, carregando, erro, usadas, onInserir
         <span id={idVariaveis} className="dialogo-concluir__grupo-rotulo">
           Variáveis disponíveis
         </span>
-        {carregando ? <p className="dialogo-concluir__grupo-texto">Carregando variáveis...</p> : null}
+        {carregando ? <p className="dialogo-concluir__grupo-texto">Carregando variáveis…</p> : null}
         {erro !== null ? <p className="dialogo-concluir__grupo-erro">{erro}</p> : null}
         {variaveis.length > 0 ? (
           <div className="dialogo-concluir__variaveis">

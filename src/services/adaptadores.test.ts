@@ -501,6 +501,7 @@ describe('F1.3 — Adaptadores da API (ida: resposta → tipo)', () => {
       situacaoDescricao: 'Ativo',
       // F7.16: sem "metodo de pontuacao" na resposta, metodoDePontuacao é null.
       metodoDePontuacao: null,
+      acessoRestrito: false,
       tarefaBitrix: { id: 11, status: 'concluida', titulo: '[PED] Construir dashboard: PED Comercial' },
       tipoVinculo: 'filiais',
       itensVinculados: ['101', '201'],
@@ -697,6 +698,7 @@ describe('F1.3 — Adaptadores da API (ida: resposta → tipo)', () => {
       quantidadeIndicadoresComProblema: 1,
       unidadesSemTabelaDeFaixas: ['201'],
       quantidadeUnidadesSemTabelaDeFaixas: 1,
+      acessoRestrito: false,
     })
   })
 
@@ -722,6 +724,7 @@ describe('F1.3 — Adaptadores da API (ida: resposta → tipo)', () => {
       quantidadeIndicadoresComProblema: 3,
       unidadesSemTabelaDeFaixas: [],
       quantidadeUnidadesSemTabelaDeFaixas: 2,
+      acessoRestrito: false,
     })
   })
 
@@ -742,6 +745,7 @@ describe('F1.3 — Adaptadores da API (ida: resposta → tipo)', () => {
       quantidadeIndicadoresComProblema: 0,
       unidadesSemTabelaDeFaixas: [],
       quantidadeUnidadesSemTabelaDeFaixas: 0,
+      acessoRestrito: false,
     })
   })
 
@@ -760,6 +764,7 @@ describe('F1.3 — Adaptadores da API (ida: resposta → tipo)', () => {
       quantidadeIndicadoresComProblema: 0,
       unidadesSemTabelaDeFaixas: [],
       quantidadeUnidadesSemTabelaDeFaixas: 0,
+      acessoRestrito: false,
     })
   })
 

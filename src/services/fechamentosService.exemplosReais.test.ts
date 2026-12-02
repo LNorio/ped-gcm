@@ -60,6 +60,7 @@ describe('F10.1 — Serviços dos fechamentos: contrato com as respostas reais',
           quantidadeIndicadoresComProblema: 0,
           unidadesSemTabelaDeFaixas: [],
           quantidadeUnidadesSemTabelaDeFaixas: 0,
+          acessoRestrito: false,
         },
       ])
     })

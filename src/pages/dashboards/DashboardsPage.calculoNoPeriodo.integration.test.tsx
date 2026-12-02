@@ -101,7 +101,7 @@ describe('F7.15 — Cálculo no período dos indicadores em dashboard não mensa
     await screen.findByRole('table', { name: 'Dashboards' })
     await user.click(screen.getByRole('button', { name: 'Novo dashboard' }))
     const dialogo = screen.getByRole('dialog', { name: 'Novo dashboard' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário…')).not.toBeInTheDocument())
     return dialogo
   }
 
@@ -111,7 +111,7 @@ describe('F7.15 — Cálculo no período dos indicadores em dashboard não mensa
     await escolherAcao(user, rotuloAcoesDashboard('PED Comercial'), 'Editar')
     const dialogo = screen.getByRole('dialog', { name: 'Editar dashboard' })
     await waitFor(() => expect(within(dialogo).getByRole('textbox', { name: 'Nome do dashboard' })).toHaveValue('PED Comercial'))
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário…')).not.toBeInTheDocument())
     return dialogo
   }
 
@@ -124,7 +124,7 @@ describe('F7.15 — Cálculo no período dos indicadores em dashboard não mensa
     await colar(user, d.getByRole('textbox', { name: 'Nome do dashboard' }), 'PED Supervisores')
     await user.selectOptions(d.getByRole('combobox', { name: 'Periodicidade de lançamento' }), 'Semestral')
     await user.type(d.getByRole('textbox', { name: 'Pontuação base máxima' }), '120')
-    await user.click(d.getByRole('button', { name: 'Tipo de vínculo do dashboard' }))
+    await user.click(d.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
     await user.click(
       within(d.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', {
         name: (n) => n.startsWith('Colaboradores específicos'),

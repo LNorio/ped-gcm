@@ -1,10 +1,9 @@
 /**
  * Regras puras do formulário de dashboard (F7.5 e F7.6 — RF-50 a RF-53, RN-15).
  *
- * - `resumoImagens`: quantas imagens serão geradas no encerramento e em quais filiais, calculado com
- *   a lista de colaboradores (a lista de filiais da API não traz colaboradores). Segue o documento:
- *   uma imagem por colaborador; filial sem colaborador gera uma única imagem, identificada como
- *   "Filial (sem colaborador vinculado)".
+ * - `resumoImagens`: quantas imagens serão geradas no encerramento e em quais filiais. Por filiais, uma
+ *   imagem por filial escolhida, sem colaborador (RF-50 alterado em 30/11/2026, D-5); por cargos e por
+ *   colaboradores, uma por colaborador, calculado com a lista de colaboradores.
  * - `motivoIndisponibilidade`: por que um indicador não pode entrar no dashboard (RF-52, RF-53).
  * - `somarPontos` e `textoTotalPontos`: total dos pontos base e quanto falta ou excede (RF-51).
  */
@@ -24,8 +23,6 @@ export interface ResumoImagens {
   quantidade: number
   /** Filiais onde as imagens serão geradas, ordenadas pelo código. */
   filiais: string[]
-  /** Filiais escolhidas (vínculo por filiais) sem nenhum colaborador. */
-  filiaisSemColaborador: string[]
 }
 
 function ordenarCodigos(codigos: Iterable<string>): string[] {
@@ -34,24 +31,17 @@ function ordenarCodigos(codigos: Iterable<string>): string[] {
 
 /**
  * Imagens geradas no encerramento conforme o vínculo (RF-50):
- * - por filiais: os colaboradores das filiais escolhidas + 1 imagem por filial sem colaborador;
+ * - por filiais: uma imagem por filial escolhida, sem colaborador (não depende da lista de colaboradores);
  * - por cargos: os colaboradores dos cargos, só nas filiais que têm esses colaboradores;
  * - por colaboradores: os escolhidos (ids em texto); ids desconhecidos são ignorados.
  */
 export function resumoImagens(vinculo: VinculoFormulario, colaboradores: ColaboradorVinculo[]): ResumoImagens {
   const { tipo, itens } = vinculo
-  if (tipo === '' || itens.length === 0) return { quantidade: 0, filiais: [], filiaisSemColaborador: [] }
+  if (tipo === '' || itens.length === 0) return { quantidade: 0, filiais: [] }
 
   if (tipo === 'filiais') {
-    const escolhidas = new Set(itens)
-    const doVinculo = colaboradores.filter((colaborador) => colaborador.filial !== null && escolhidas.has(colaborador.filial))
-    const comColaborador = new Set(doVinculo.map((colaborador) => colaborador.filial))
-    const semColaborador = ordenarCodigos(itens.filter((codigo) => !comColaborador.has(codigo)))
-    return {
-      quantidade: doVinculo.length + semColaborador.length,
-      filiais: ordenarCodigos(escolhidas),
-      filiaisSemColaborador: semColaborador,
-    }
+    const filiais = ordenarCodigos(itens)
+    return { quantidade: filiais.length, filiais }
   }
 
   const escolhidos = new Set(itens)
@@ -61,7 +51,6 @@ export function resumoImagens(vinculo: VinculoFormulario, colaboradores: Colabor
   return {
     quantidade: doVinculo.length,
     filiais: ordenarCodigos(doVinculo.flatMap((colaborador) => (colaborador.filial === null ? [] : [colaborador.filial]))),
-    filiaisSemColaborador: [],
   }
 }
 

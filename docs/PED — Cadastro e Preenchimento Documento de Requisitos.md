@@ -238,15 +238,17 @@ O sistema tem três perfis: Admin, Validador e Preenchedor. O perfil, o vínculo
   - indicador base da faixa;
   - fórmula de pontuação;
   - observação para a TI (opcional).
-- **RF-50:** o encerramento gera uma imagem por colaborador vinculado, conforme o tipo de vínculo:
-  - por filiais: uma imagem por colaborador das filiais escolhidas, com opção "Selecionar todas";
+- **RF-50:** o encerramento gera as imagens conforme o tipo de vínculo:
+  - por filiais: **uma imagem por filial escolhida, sem colaborador** (a imagem identifica a filial pelo código e nome, sem colaborador nem cargo), com opção "Selecionar todas". A prévia, as imagens congeladas, os PDFs e a exportação ZIP desses dashboards são visíveis **só para o Administrador** (o Validador continua cadastrando e editando o dashboard, mas não vê a prévia nem as imagens, não encerra o fechamento e só o Administrador tira o dashboard do vínculo por filiais);
   - por cargos: uma imagem por colaborador do cargo, apenas nas filiais que têm colaboradores desse cargo;
   - por colaboradores específicos: uma imagem por colaborador escolhido.
 
-  As listas de filiais, cargos e colaboradores vêm da API de cadastros (INT-02), com busca por nome, cargo ou filial. Uma filial sem nenhum colaborador vinculado gera uma única imagem, identificada como "Filial (sem colaborador vinculado)". O formulário informa quantas imagens serão geradas e em quais filiais.
+  As listas de filiais, cargos e colaboradores vêm da API de cadastros (INT-02), com busca por nome, cargo ou filial. O formulário informa quantas imagens serão geradas e em quais filiais.
+
+  *Alterado em 30/11/2026 (D-5, decisão do negócio): antes, o vínculo por filiais gerava uma imagem por colaborador da filial, e a filial sem colaborador gerava uma única imagem "Filial (sem colaborador vinculado)". O back-end gera uma imagem por filial, e os dashboards por filiais passaram a ser restritos ao Administrador.*
 - **RF-51:** cada indicador incluído exige pontos base maiores que zero. A soma deve ser exatamente igual à pontuação base máxima; o formulário mostra o total e quanto falta ou excede.
 - **RF-52:** não podem ser incluídos indicadores inativos, com componente desativado ou com meta a definir. Eles aparecem na seleção como indisponíveis, com o motivo.
-- **RF-53:** dashboard vinculado por filiais não aceita indicador composto por dado externo de referência Zona de venda ou Colaborador, mesmo gerando uma imagem por colaborador. Dashboards por cargo ou por colaborador aceitam dados de qualquer referência.
+- **RF-53:** dashboard vinculado por filiais não aceita indicador composto por dado externo de referência Zona de venda ou Colaborador (a imagem é da filial, sem colaborador). Dashboards por cargo ou por colaborador aceitam dados de qualquer referência.
 - **RF-54:** o indicador base da faixa é obrigatório e pode ser qualquer indicador cadastrado, mesmo fora do dashboard. A fórmula de pontuação também é obrigatória, em campo de texto livre. Os dois seguem na tarefa enviada à TI.
 - **RF-55:** ao salvar um novo dashboard:
   - o sistema cria uma tarefa de construção no Bitrix24 (INT-04);

@@ -28,7 +28,7 @@ export function PesosDashboard({ dashboard }: PesosDashboardProps) {
     <div className="pesos-dashboard">
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando pesos dos indicadores..."
+        mensagemCarregando="Carregando pesos dos indicadores…"
         erro={erro}
         onTentarNovamente={() => void recarregar()}
       />

@@ -88,7 +88,7 @@ function ConteudoMotivo({ tabela }: { tabela: TabelaFaixas }) {
       <p className="dialogo-historico__indicador">{nomeTabelaFaixas(tabela)}</p>
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando motivo..."
+        mensagemCarregando="Carregando motivo…"
         erro={erro}
         onTentarNovamente={() => setTentativa((atual) => atual + 1)}
       />

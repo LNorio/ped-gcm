@@ -38,7 +38,7 @@ describe('F7.5 — FormularioDashboard: vínculo do dashboard no formulário (RF
     return { onPrevia, onSalvar }
   }
 
-  const botaoTipo = () => screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' })
+  const botaoTipo = () => screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ })
   const enviar = () => screen.getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' })
 
   async function escolherTipo(user: Usuario, rotulo: string) {
@@ -94,7 +94,8 @@ describe('F7.5 — FormularioDashboard: vínculo do dashboard no formulário (RF
     await user.click(screen.getByRole('button', { name: 'Selecionar todas' }))
 
     expect(screen.queryByText('Selecione ao menos uma filial.')).not.toBeInTheDocument()
-    expect(screen.getByText('No encerramento serão geradas 7 imagens (uma por colaborador) nas filiais 100, 101, 102, 103.')).toBeInTheDocument()
+    // RF-50 alterado em 30/11/2026 (D-5): uma imagem por filial, sem colaborador.
+    expect(screen.getByText('No encerramento serão geradas 4 imagens (uma por filial) nas filiais 100, 101, 102, 103.')).toBeInTheDocument()
   })
 
   it('trocar o tipo limpa o erro dos itens do tipo anterior', async () => {

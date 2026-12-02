@@ -71,7 +71,7 @@ describe('F9.7 — DialogoHistoricoApontamento (histórico de lançamento e corr
     const { chamadas } = renderizar()
 
     expect(dialogo()).toHaveTextContent('Inadimplência')
-    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando histórico...')
+    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando histórico…')
 
     await waitFor(() => expect(tabela()).toBeInTheDocument())
     expect(gets(chamadas, ROTA_9)).toHaveLength(1)

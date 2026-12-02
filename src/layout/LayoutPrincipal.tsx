@@ -237,7 +237,7 @@ export function LayoutPrincipal() {
               {textoFimDaSessao(terminoDaSessao)}
             </Aviso>
           ) : null}
-          <Suspense key={location.pathname} fallback={<RegiaoStatus mensagem="Carregando..." />}>
+          <Suspense key={location.pathname} fallback={<RegiaoStatus mensagem="Carregando…" />}>
             <Outlet />
           </Suspense>
         </main>

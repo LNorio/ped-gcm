@@ -77,7 +77,7 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
       await aguardarTabela()
     })
 
-    it('anuncia "Carregando tipos..." em uma região de status enquanto a lista não chega e remove ao concluir', async () => {
+    it('anuncia "Carregando tipos…" em uma região de status enquanto a lista não chega e remove ao concluir', async () => {
       let liberar: () => void = () => {}
       simularApi(fetchFalso, {
         [ROTA_LISTA]: () =>
@@ -87,12 +87,12 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
       })
       renderizar()
 
-      const carregando = screen.getByText('Carregando tipos...')
+      const carregando = screen.getByText('Carregando tipos…')
       expect(carregando.closest('[role="status"]')).not.toBeNull()
 
       liberar()
       await aguardarTabela()
-      expect(screen.queryByText('Carregando tipos...')).not.toBeInTheDocument()
+      expect(screen.queryByText('Carregando tipos…')).not.toBeInTheDocument()
     })
 
     it('chama GET /api/ped/tipos-apontamento uma única vez ao abrir', async () => {
@@ -216,7 +216,7 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
       expect(alerta).toHaveTextContent('Falha ao consultar os tipos.')
       expect(alerta).toHaveClass('aviso--erro')
       expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
-      expect(screen.queryByText('Carregando tipos...')).not.toBeInTheDocument()
+      expect(screen.queryByText('Carregando tipos…')).not.toBeInTheDocument()
     })
 
     it('"Tentar novamente" chama a API de novo e, com sucesso, mostra a tabela e remove o alerta', async () => {

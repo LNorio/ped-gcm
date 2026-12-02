@@ -16,6 +16,11 @@
  * F2.15: com a sessão autenticada, roda a renovação silenciosa do token (`renovacaoSessao.ts`), que troca o
  * token sem passar por `carregando`; quando ela atinge o limite absoluto de 72 h, expõe `terminoDaSessao`
  * (a sessão continua até o token vencer). `sair()` revoga o token no back-end (`logout`) sem esperar.
+ *
+ * F2.16: sessão compartilhada entre abas (`sessaoEntreAbas.ts`). `sair()` também avisa as outras abas com o token
+ * em uso; o logout feito em outra aba com o mesmo token desta limpa a sessão e volta ao login, sem chamar
+ * `POST /logout` de novo e sem a mensagem de sessão expirada (com outro token, é ignorado). O token renovado por
+ * outra aba é adotado pela renovação silenciosa.
  */
 
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -26,6 +31,7 @@ import { avisarAcessoObtido } from './acessoObtido'
 import type { Acesso, Filial } from '../types/dominio'
 import { TODAS_AS_FILIAIS } from './filial'
 import { iniciarRenovacaoSessao } from './renovacaoSessao'
+import { ouvirSessaoEntreAbas, publicarLogout } from './sessaoEntreAbas'
 
 /**
  * - `anonimo`: sem token; exibir login.
@@ -166,15 +172,21 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
 
   // Restauração da sessão ao montar com token salvo (recarga da página).
   useEffect(() => {
-    if (!obterToken()) return
+    const tokenRestaurado = obterToken()
+    if (!tokenRestaurado) return
     let ativo = true
 
     obterAcesso()
       .then((acesso) => {
-        if (ativo) setDados(dadosAoObterAcesso(acesso))
+        // F2.16: o token restaurado deixou de ser o da aba enquanto a restauração esperava (logout em outra aba,
+        // talvez seguido de um login novo nesta): a resposta tardia é ignorada.
+        if (ativo && obterToken() === tokenRestaurado) setDados(dadosAoObterAcesso(acesso))
       })
       .catch((erro: unknown) => {
         if (!ativo) return
+        // F2.16: sessão restaurada já encerrada por outra aba; a falha tardia não traz mensagem nem derruba um
+        // login novo feito nesse meio-tempo.
+        if (obterToken() !== tokenRestaurado && !ehSessaoExpirada(erro)) return
         limparToken()
         if (ehSessaoExpirada(erro)) {
           // 401: mensagem já definida pelo ouvinte do evento de sessão expirada.
@@ -222,6 +234,22 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // F2.16: logout feito em outra aba. Só sai quando a sessão encerrada é a desta aba (mesmo token, inclusive
+  // durante a restauração); com outro token ou sem sessão aberta, nada muda.
+  useEffect(
+    () =>
+      ouvirSessaoEntreAbas((mensagem) => {
+        if (mensagem.tipo !== 'logout') return
+        const tokenAtual = obterToken()
+        if (!tokenAtual || tokenAtual !== mensagem.token) return
+        limparToken()
+        autenticacaoPendente.current = false
+        expiracaoAdiada.current = false
+        if (montado.current) setDados((atual) => (atual.estado === 'anonimo' ? atual : SESSAO_ANONIMA))
+      }),
+    [],
+  )
+
   const entrar = useCallback(async (usuario: string, senha: string): Promise<void> => {
     try {
       await entrarServico(usuario, senha)
@@ -236,8 +264,11 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
 
   const sair = useCallback((): void => {
     // Revoga o token no back-end sem esperar (o token é lido antes de a sessão ser limpa; nunca rejeita).
+    const token = obterToken()
     void logout()
     limparToken()
+    // F2.16: as outras abas com a mesma sessão também voltam ao login (o token foi revogado).
+    if (token) publicarLogout(token)
     // Uma expiração adiada não sobrevive ao sair: não pode derrubar o próximo login.
     autenticacaoPendente.current = false
     expiracaoAdiada.current = false

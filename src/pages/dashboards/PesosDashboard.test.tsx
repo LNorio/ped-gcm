@@ -72,7 +72,7 @@ describe('F7.9 — PesosDashboard: pesos dos indicadores de um dashboard (RF-48 
     expect(within(faturamento).queryByText(/desativad|inativo/)).not.toBeInTheDocument()
   })
 
-  it('anuncia "Carregando pesos dos indicadores..." em região de status enquanto consulta', async () => {
+  it('anuncia "Carregando pesos dos indicadores…" em região de status enquanto consulta', async () => {
     let liberar: () => void = () => {}
     simularApi(fetchFalso, {
       [`GET ${ROTA}/1`]: () =>
@@ -82,11 +82,11 @@ describe('F7.9 — PesosDashboard: pesos dos indicadores de um dashboard (RF-48 
     })
     render(<PesosDashboard dashboard={paraDashboard(DASHBOARD_COMERCIAL_API)} />)
 
-    expect(screen.getByText('Carregando pesos dos indicadores...').closest('[role="status"]')).not.toBeNull()
+    expect(screen.getByText('Carregando pesos dos indicadores…').closest('[role="status"]')).not.toBeNull()
 
     liberar()
     await screen.findByRole('list', { name: 'Pesos dos indicadores de PED Comercial' })
-    expect(screen.queryByText('Carregando pesos dos indicadores...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando pesos dos indicadores…')).not.toBeInTheDocument()
   })
 
   it('erro: alerta com a mensagem e "Tentar novamente", que repete a consulta', async () => {

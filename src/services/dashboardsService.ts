@@ -35,6 +35,9 @@
  *   os de cargos e colaboradores são prováveis e precisam ser confirmados;
  * - listagem e detalhe: `"metodo de pontuacao"` (F7.16) ausente, `null` ou texto (código fora da lista do
  *   front é mantido); outro tipo é inválido;
+ * - listagem e detalhe: `"acesso restrito"` (F7.17, D-5) ausente, `null` ou booleano; outro tipo é inválido;
+ * - métodos de pontuação (F7.16, `GET /api/ped/metodos-pontuacao`): lista pura `{ codigo, nome, disponivel }`,
+ *   na ordem da API (inclusive os indisponíveis);
  * - prévia: `{ titulo, descricao }` na raiz ou em `{ tarefa }`;
  * - histórico: lista pura ou `{ historico: [...] }`; `"tarefa bitrix"` como objeto (vira o `id`), número ou
  *   texto numérico (`"328439"`). Objeto com `id: null` (tarefa ainda na fila de envio ao Bitrix24) é
@@ -73,6 +76,7 @@ import {
   TIPOS_VINCULO,
   type DadosDashboard,
   type Dashboard,
+  type OpcaoMetodoPontuacao,
   type SentidoCalculo,
   type TarefaConstrucao,
   type TipoVinculo,
@@ -82,6 +86,7 @@ import { ApiError, MENSAGEM_RESPOSTA_INVALIDA, type ValorQuery, apiFetch } from 
 
 const ROTA_DASHBOARDS = '/ped/dashboards'
 const ROTA_VINCULOS = '/ped/vinculos'
+const ROTA_METODOS_PONTUACAO = '/ped/metodos-pontuacao'
 
 /**
  * Situações aceitas pelo filtro da API, na ordem exibida na tela. `problemas_faixa` (F8.12*, contrato
@@ -332,6 +337,7 @@ function ehDashboardApi(valor: unknown): valor is DashboardApi {
     opcional(valor.alertas, (v) => ehListaDe(v, ehAlertaApi)) &&
     opcional(valor['alertas de faixas'], (v) => ehListaDe(v, ehAlertaFaixasApi)) &&
     opcional(valor['metodo de pontuacao'], ehTexto) &&
+    opcional(valor['acesso restrito'], ehBooleano) &&
     opcional(valor['cadastrado em'], ehTexto) &&
     opcional(valor['ultima alteracao'], ehTexto)
   )
@@ -528,6 +534,15 @@ function converterTarefaDashboard(valor: unknown): TarefaDashboard {
   }
 }
 
+// --- Métodos de pontuação ----------------------------------------------------
+
+function converterMetodoPontuacao(valor: unknown): OpcaoMetodoPontuacao {
+  if (!ehObjeto(valor) || !ehTexto(valor.codigo) || !ehTexto(valor.nome) || !ehBooleano(valor.disponivel)) {
+    throw respostaInvalida()
+  }
+  return { codigo: valor.codigo, nome: valor.nome, disponivel: valor.disponivel }
+}
+
 // --- Vínculos ---------------------------------------------------------------
 
 function converterFilialVinculo(valor: unknown): FilialVinculo {
@@ -677,4 +692,14 @@ export async function listarCargosVinculo(busca?: string): Promise<CargoVinculo[
 /** Colaboradores ativos para o vínculo (INT-02). */
 export async function listarColaboradoresVinculo(busca?: string): Promise<ColaboradorVinculo[]> {
   return listarVinculos('colaboradores', busca, converterColaboradorVinculo)
+}
+
+/**
+ * F7.16 (30/11/2026): métodos de pontuação oferecidos pelo back-end (`GET /api/ped/metodos-pontuacao`), na ordem da
+ * API, inclusive os indisponíveis (quem filtra é o formulário). Lista pura; fora do formato vira `ApiError`.
+ */
+export async function listarMetodosPontuacao(): Promise<OpcaoMetodoPontuacao[]> {
+  const resposta = await apiFetch<unknown>(ROTA_METODOS_PONTUACAO)
+  if (!Array.isArray(resposta)) throw respostaInvalida()
+  return resposta.map((item) => converterMetodoPontuacao(item))
 }

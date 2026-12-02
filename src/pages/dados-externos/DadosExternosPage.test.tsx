@@ -60,7 +60,7 @@ describe('F5.2 — Listagem de dados externos (DadosExternosPage)', () => {
     await aguardarTabela()
   })
 
-  it('anuncia "Carregando dados externos..." em região de status e só mostra a tabela após a primeira carga', async () => {
+  it('anuncia "Carregando dados externos…" em região de status e só mostra a tabela após a primeira carga', async () => {
     let liberar: () => void = () => {}
     simularApi(fetchFalso, {
       [ROTA_LISTA]: () =>
@@ -70,13 +70,13 @@ describe('F5.2 — Listagem de dados externos (DadosExternosPage)', () => {
     })
     renderizar()
 
-    const carregando = screen.getByText('Carregando dados externos...')
+    const carregando = screen.getByText('Carregando dados externos…')
     expect(carregando.closest('[role="status"]')).not.toBeNull()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
     liberar()
     await aguardarTabela()
-    expect(screen.queryByText('Carregando dados externos...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando dados externos…')).not.toBeInTheDocument()
   })
 
   it('lista os dados devolvidos pela API dentro de um Card sem padding', async () => {

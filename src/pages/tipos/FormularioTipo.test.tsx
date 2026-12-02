@@ -91,7 +91,7 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       await user.click(botaoGrupo())
 
       expect(botaoGrupo()).toHaveAttribute('aria-expanded', 'true')
-      expect(buscaGrupo()).toHaveAttribute('placeholder', 'Buscar grupo...')
+      expect(buscaGrupo()).toHaveAttribute('placeholder', 'Buscar grupo…')
       expect(textosDaLista(listaGrupos())).toEqual([
         'DEF_OPERADOR DE CAIXA37 usuários',
         'DEF_GERENTE DE LOJA12 usuários',
@@ -160,13 +160,13 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
   })
 
   describe('seleção de usuários (secundária)', () => {
-    it('"Selecionar usuário" abre a busca "Buscar usuário" ("Buscar por nome, cargo ou filial...") com nome, cargo e filial', async () => {
+    it('"Selecionar usuário" abre a busca "Buscar usuário" ("Buscar por nome, cargo ou filial…") com nome, cargo e filial', async () => {
       const user = usuarioRapido()
       renderizar()
 
       await user.click(botaoUsuario())
 
-      expect(buscaUsuario()).toHaveAttribute('placeholder', 'Buscar por nome, cargo ou filial...')
+      expect(buscaUsuario()).toHaveAttribute('placeholder', 'Buscar por nome, cargo ou filial…')
       expect(textosDaLista(listaUsuarios())).toEqual([
         'FulanoGerente de Loja · Filial 101',
         'BeltranoAnalista de TI · Filial 100',
@@ -411,10 +411,10 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       expect(nome()).toHaveValue('Compras')
     })
 
-    it('enquanto carrega as listas, anuncia "Carregando grupos e usuários..." em região de status', () => {
+    it('enquanto carrega as listas, anuncia "Carregando grupos e usuários…" em região de status', () => {
       renderizar({ carregandoListas: true, grupos: [], colaboradores: [] })
 
-      expect(screen.getByText('Carregando grupos e usuários...').closest('[role="status"]')).not.toBeNull()
+      expect(screen.getByText('Carregando grupos e usuários…').closest('[role="status"]')).not.toBeNull()
     })
 
     it('erro na carga das listas aparece como alerta com a mensagem', () => {

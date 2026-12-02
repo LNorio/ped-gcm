@@ -103,7 +103,7 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
   }
 
   async function escolherTipo(user: Usuario, rotulo: string) {
-    await user.click(screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' }))
+    await user.click(screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
     await user.click(
       within(screen.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', { name: (n) => n.startsWith(rotulo) }),
     )
@@ -180,7 +180,7 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       expect(salvar()).toBeEnabled()
     })
 
-    it('enquanto a prévia é consultada: "Gerando a prévia da tarefa..." em região de status dentro do bloco', async () => {
+    it('enquanto a prévia é consultada: "Gerando a prévia da tarefa…" em região de status dentro do bloco', async () => {
       const user = usuarioRapido()
       let liberar: (previa: PreviaTarefa) => void = () => {}
       const onPrevia = vi.fn<(dados: DadosDashboard) => Promise<PreviaTarefa>>(
@@ -194,14 +194,14 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       await preencherTudo(user)
       await avancar()
 
-      expect(await within(bloco()).findByText('Gerando a prévia da tarefa...')).toBeInTheDocument()
-      expect(within(bloco()).getByText('Gerando a prévia da tarefa...').closest('[role="status"]')).not.toBeNull()
+      expect(await within(bloco()).findByText('Gerando a prévia da tarefa…')).toBeInTheDocument()
+      expect(within(bloco()).getByText('Gerando a prévia da tarefa…').closest('[role="status"]')).not.toBeNull()
 
       await act(async () => {
         liberar(PREVIA)
       })
       expect(await within(bloco()).findByText(PREVIA.titulo)).toBeInTheDocument()
-      expect(within(bloco()).queryByText('Gerando a prévia da tarefa...')).not.toBeInTheDocument()
+      expect(within(bloco()).queryByText('Gerando a prévia da tarefa…')).not.toBeInTheDocument()
     })
 
     it('várias alterações seguidas geram uma só nova consulta, com os dados mais recentes', async () => {

@@ -60,10 +60,10 @@ describe('F9.11 — DialogoHistoricoPeriodos (registro de quem abriu cada mês e
     expect(consultas(chamadas)).toHaveLength(0)
   })
 
-  it('mostra "Carregando histórico..." enquanto consulta', async () => {
+  it('mostra "Carregando histórico…" enquanto consulta', async () => {
     renderizar({}, { [`GET ${ROTA}`]: () => new Promise<Response>(() => {}) })
 
-    expect(await within(dialogo()).findByText('Carregando histórico...')).toBeInTheDocument()
+    expect(await within(dialogo()).findByText('Carregando histórico…')).toBeInTheDocument()
   })
 
   it('consulta o histórico uma vez e mostra as aberturas na ordem da API, com mês, usuário e data', async () => {

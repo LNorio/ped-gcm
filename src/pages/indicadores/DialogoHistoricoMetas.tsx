@@ -90,7 +90,7 @@ function ConteudoHistorico({ indicador, filial }: ConteudoHistoricoProps) {
       </p>
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando histórico..."
+        mensagemCarregando="Carregando histórico…"
         erro={erro}
         onTentarNovamente={() => setTentativa((atual) => atual + 1)}
       />

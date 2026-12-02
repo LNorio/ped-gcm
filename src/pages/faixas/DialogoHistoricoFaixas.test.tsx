@@ -67,7 +67,7 @@ describe('F8.5 — DialogoHistoricoFaixas (histórico de versões — RF-45, RNF
     const { chamadas } = renderizar()
 
     expect(dialogo()).toHaveTextContent('PED Comercial · Filial 101')
-    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando histórico...')
+    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando histórico…')
 
     await waitFor(() => expect(tabela()).toBeInTheDocument())
     expect(gets(chamadas, `${ROTA}/historico`)).toHaveLength(1)

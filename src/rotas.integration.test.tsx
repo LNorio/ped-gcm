@@ -61,12 +61,12 @@ describe('F2.3 — Rotas e layout principal (integração: token salvo → acess
     })
   }
 
-  it('com token salvo, mostra "Carregando...", obtém o acesso com o Bearer e monta o layout com o Início', async () => {
+  it('com token salvo, mostra "Carregando…", obtém o acesso com o Bearer e monta o layout com o Início', async () => {
     const chamadas = comTokenSalvo('admin')
 
     renderizarApp('/')
 
-    expect(screen.getByRole('status')).toHaveTextContent('Carregando...')
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando…')
     expect(screen.queryByRole('heading', { name: 'Programa de Excelência em Distribuição' })).not.toBeInTheDocument()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()

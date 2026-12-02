@@ -64,7 +64,7 @@ describe('F9.8 — Aviso de imagens congeladas (integração: /preenchimento)', 
     const user = usuarioRapido()
     const { chamadas } = await abrirTela()
 
-    await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Corrigir' }))
+    await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
     const dialogo = screen.getByRole('dialog', { name: 'Corrigir lançamento' })
     await user.type(within(dialogo).getByRole('textbox', { name: 'Novo valor' }), '82')
     await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da correção' }), 'conferência do financeiro')

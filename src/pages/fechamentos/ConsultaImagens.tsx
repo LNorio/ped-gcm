@@ -114,7 +114,7 @@ export function ConsultaImagens() {
         busca={filtros.busca}
         onBuscaChange={(valor) => setBusca(valor)}
         rotuloBusca="Buscar imagens"
-        placeholderBusca="Buscar dashboard, colaborador, cargo, filial, código ou usuário..."
+        placeholderBusca="Buscar dashboard, colaborador, cargo, filial, código ou usuário…"
         filtrosAdicionaisAtivos={filtros.periodo !== '' || filtros.tipo !== 'todas'}
         onLimpar={limparFiltros}
       >
@@ -140,7 +140,7 @@ export function ConsultaImagens() {
       <div className="consulta-imagens__estado">
         <EstadoCarga
           carregando={carregando}
-          mensagemCarregando="Carregando imagens..."
+          mensagemCarregando="Carregando imagens…"
           erro={erro}
           onTentarNovamente={recarregar}
         />

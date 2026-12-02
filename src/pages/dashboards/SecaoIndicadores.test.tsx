@@ -70,13 +70,13 @@ describe('F7.6 — SecaoIndicadores: indicadores com pontos base, total e indisp
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 
-  it('o dropdown tem "Buscar indicador" ("Buscar indicador...") e lista primeiro os disponíveis e depois os indisponíveis, desabilitados, com o motivo; inativos não aparecem (RF-52)', async () => {
+  it('o dropdown tem "Buscar indicador" ("Buscar indicador…") e lista primeiro os disponíveis e depois os indisponíveis, desabilitados, com o motivo; inativos não aparecem (RF-52)', async () => {
     const user = usuarioRapido()
     renderizar()
 
     await abrir(user)
 
-    expect(within(grupo()).getByLabelText('Buscar indicador')).toHaveAttribute('placeholder', 'Buscar indicador...')
+    expect(within(grupo()).getByLabelText('Buscar indicador')).toHaveAttribute('placeholder', 'Buscar indicador…')
     const nomes = within(lista())
       .getAllByRole('option')
       .map((item) => INDICADORES.find((indicador) => (item.textContent ?? '').startsWith(indicador.nome))?.nome)

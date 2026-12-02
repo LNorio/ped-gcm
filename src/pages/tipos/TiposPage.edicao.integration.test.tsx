@@ -89,7 +89,7 @@ describe('F3.5 — Edição dos vínculos de um tipo (integração: /tipos com A
     await escolherAcao(user, rotuloAcoesTipo(nome), 'Editar grupos')
     const dialogo = screen.getByRole('dialog', { name: `Editar grupos do tipo ${nome}` })
     await within(dialogo).findByRole('button', { name: 'Selecionar grupo' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários…')).not.toBeInTheDocument())
     return dialogo
   }
 

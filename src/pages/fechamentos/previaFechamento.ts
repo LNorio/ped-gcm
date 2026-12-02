@@ -15,7 +15,7 @@ export function rotuloEncerrar(quantidade: number): string {
   return `Encerrar e gerar ${textoImagens(quantidade)}`
 }
 
-export const TEXTO_CALCULANDO = 'Calculando as imagens...'
+export const TEXTO_CALCULANDO = 'Calculando as imagens…'
 
 export const TEXTO_SEM_IMAGENS_A_GERAR =
   'Nenhuma imagem a gerar: todas as unidades deste dashboard já foram encerradas no período atual.'

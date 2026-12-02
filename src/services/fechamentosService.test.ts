@@ -38,6 +38,7 @@ const FECHAMENTO_GERENTES: Fechamento = {
   quantidadeIndicadoresComProblema: 1,
   unidadesSemTabelaDeFaixas: [],
   quantidadeUnidadesSemTabelaDeFaixas: 1,
+  acessoRestrito: false,
 }
 
 /** Resumo só com contagens (`resumoNumericoApi()`), no formato do domínio. */
@@ -251,6 +252,7 @@ describe('F10.1 — Serviço dos fechamentos: lista, prévia e encerramento (RF-
           quantidadeIndicadoresComProblema: 0,
           unidadesSemTabelaDeFaixas: [],
           quantidadeUnidadesSemTabelaDeFaixas: 0,
+          acessoRestrito: false,
         },
       ])
     })
@@ -271,12 +273,14 @@ describe('F10.1 — Serviço dos fechamentos: lista, prévia e encerramento (RF-
         quantidadeIndicadoresComProblema: 3,
         unidadesSemTabelaDeFaixas: [],
         quantidadeUnidadesSemTabelaDeFaixas: 2,
+        acessoRestrito: false,
       })
       expect(comercial).toMatchObject({
         indicadoresComProblema: [],
         quantidadeIndicadoresComProblema: 0,
         unidadesSemTabelaDeFaixas: [],
         quantidadeUnidadesSemTabelaDeFaixas: 0,
+        acessoRestrito: false,
       })
     })
 
@@ -299,6 +303,7 @@ describe('F10.1 — Serviço dos fechamentos: lista, prévia e encerramento (RF-
         quantidadeIndicadoresComProblema: 2,
         unidadesSemTabelaDeFaixas: ['102'],
         quantidadeUnidadesSemTabelaDeFaixas: 1,
+        acessoRestrito: false,
       })
     })
 

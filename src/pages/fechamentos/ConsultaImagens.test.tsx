@@ -39,7 +39,7 @@ const ROTA = '/api/ped/imagens'
  *   vinculado)" nas imagens de filial), Tipo, Período, Filial ("código - nome" ou só o código), Gerada em,
  *   Por, PED e Ação (botão "Visualizar imagem {código}", que abre o `DialogoImagem`);
  * - vazio: "Nenhuma imagem congelada encontrada." (sem filtros) ou "Nenhuma imagem encontrada com os
- *   filtros selecionados."; carga "Carregando imagens..."; erro com "Tentar novamente".
+ *   filtros selecionados."; carga "Carregando imagens…"; erro com "Tentar novamente".
  */
 describe('F10.6 — ConsultaImagens (consulta retroativa de imagens congeladas)', () => {
   let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
@@ -203,7 +203,7 @@ describe('F10.6 — ConsultaImagens (consulta retroativa de imagens congeladas)'
 
       await abrir()
 
-      expect(busca()).toHaveAttribute('placeholder', 'Buscar dashboard, colaborador, cargo, filial, código ou usuário...')
+      expect(busca()).toHaveAttribute('placeholder', 'Buscar dashboard, colaborador, cargo, filial, código ou usuário…')
       expect(busca()).toHaveValue('')
       expect(within(filtroPeriodo()).getAllByRole('option').map((o) => o.textContent)).toEqual(['Todos os períodos', '10/2026', '3º tri/2026'])
       expect(filtroPeriodo()).toHaveDisplayValue('Todos os períodos')
@@ -295,7 +295,7 @@ describe('F10.6 — ConsultaImagens (consulta retroativa de imagens congeladas)'
   })
 
   describe('carga e erro', () => {
-    it('enquanto consulta, anuncia "Carregando imagens..."', async () => {
+    it('enquanto consulta, anuncia "Carregando imagens…"', async () => {
       const lenta = adiado<void>()
       const api = criarApiConsultaImagensFalsa()
       simularApi(fetchFalso, {
@@ -305,10 +305,10 @@ describe('F10.6 — ConsultaImagens (consulta retroativa de imagens congeladas)'
 
       renderizar()
 
-      expect(await screen.findByText('Carregando imagens...')).toBeInTheDocument()
+      expect(await screen.findByText('Carregando imagens…')).toBeInTheDocument()
       lenta.resolver()
       await waitFor(() => expect(codigosNaTabela()).toHaveLength(4))
-      expect(screen.queryByText('Carregando imagens...')).not.toBeInTheDocument()
+      expect(screen.queryByText('Carregando imagens…')).not.toBeInTheDocument()
     })
 
     it('erro na consulta: alerta com a mensagem e "Tentar novamente", que consulta de novo', async () => {

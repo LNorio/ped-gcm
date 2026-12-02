@@ -76,7 +76,7 @@ describe('F3.5 — Edição dos vínculos de um tipo: acesso relido depois de sa
     await escolherAcao(user, rotuloAcoesTipo('Financeiro'), 'Editar grupos')
     const dialogo = screen.getByRole('dialog', { name: 'Editar grupos do tipo Financeiro' })
     await within(dialogo).findByRole('button', { name: 'Selecionar grupo' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários…')).not.toBeInTheDocument())
     const campo = within(dialogo).getByRole('group', { name: 'Grupos vinculados' })
     if (within(campo).queryByRole('listbox') === null) await user.click(within(campo).getByRole('button', { name: 'Selecionar grupo' }))
     await user.click(within(campo).getByRole('option', { name: (nome) => nome.startsWith('DEF_ANALISTA FINANCEIRO') }))

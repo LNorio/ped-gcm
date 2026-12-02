@@ -1,4 +1,5 @@
 import { useId, type ComponentProps } from 'react'
+import { useAnuncioErro } from '../hooks/useAnuncioErro'
 import { ErroCampo } from './ErroCampo'
 import './Campo.css'
 
@@ -9,6 +10,11 @@ export interface AreaTextoProps extends ComponentProps<'textarea'> {
   erro?: string | null
   /** Marca o campo como obrigatório: `aria-required` no controle e " *" visual (aria-hidden) no rótulo. */
   obrigatorio?: boolean
+  /**
+   * Com `false`, o erro nunca é anunciado como alerta (continua visível e na descrição acessível).
+   * Padrão: `true` (F12.8).
+   */
+  anunciarErro?: boolean
 }
 
 /**
@@ -18,10 +24,14 @@ export function AreaTexto({
   rotulo,
   erro,
   obrigatorio = false,
+  anunciarErro = true,
   id: idInformado,
   className,
+  onChange,
+  onBlur,
   ...resto
 }: AreaTextoProps) {
+  const anuncio = useAnuncioErro<HTMLTextAreaElement>(anunciarErro, { onChange, onBlur })
   const idGerado = useId()
   const id = idInformado ?? idGerado
   const idErro = `${id}-erro`
@@ -49,8 +59,10 @@ export function AreaTexto({
         aria-labelledby={obrigatorio ? idRotulo : undefined}
         aria-describedby={erro ? idErro : undefined}
         {...resto}
+        onChange={anuncio.onChange}
+        onBlur={anuncio.onBlur}
       />
-      <ErroCampo id={idErro} mensagem={erro} />
+      <ErroCampo id={idErro} mensagem={erro} anunciar={anuncio.anunciar} />
     </div>
   )
 }

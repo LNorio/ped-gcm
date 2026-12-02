@@ -118,7 +118,7 @@ function ConteudoHistorico({ tabela }: { tabela: TabelaFaixas }) {
     if (!temFaixasParaConsultar(versao)) return null
     const faixas = faixasPorVersao.get(versao.versao)
     if (faixas === undefined || faixas.estado === 'carregando') {
-      return <RegiaoStatus mensagem={`Carregando faixas da versão v${versao.versao}...`} />
+      return <RegiaoStatus mensagem={`Carregando faixas da versão v${versao.versao}…`} />
     }
     if (faixas.estado === 'erro') return <Aviso tipo="erro">{faixas.erro}</Aviso>
     return <TabelaValoresFaixas faixas={faixas.faixas} legenda={`Faixas da versão v${versao.versao}`} />
@@ -170,7 +170,7 @@ function ConteudoHistorico({ tabela }: { tabela: TabelaFaixas }) {
       <p className="dialogo-historico__indicador">{nomeTabelaFaixas(tabela)}</p>
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando histórico..."
+        mensagemCarregando="Carregando histórico…"
         erro={erro}
         onTentarNovamente={() => setTentativa((atual) => atual + 1)}
       />

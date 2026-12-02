@@ -121,11 +121,21 @@ function LinhaApontamento({ apontamento, editavel, rascunho, erro, nomeTipo, onA
         {lancado ? (
           <div className="apontamento-preenchimento__acoes">
             {editavel ? (
-              <Botao variante="contorno" tamanho="pequeno" onClick={() => onCorrigir(apontamento)}>
+              <Botao
+                variante="contorno"
+                tamanho="pequeno"
+                aria-label={`Corrigir ${apontamento.nome}`}
+                onClick={() => onCorrigir(apontamento)}
+              >
                 Corrigir
               </Botao>
             ) : null}
-            <Botao variante="link" tamanho="pequeno" onClick={() => onVerHistorico(apontamento)}>
+            <Botao
+              variante="link"
+              tamanho="pequeno"
+              aria-label={`Histórico de ${apontamento.nome}`}
+              onClick={() => onVerHistorico(apontamento)}
+            >
               Histórico
             </Botao>
           </div>

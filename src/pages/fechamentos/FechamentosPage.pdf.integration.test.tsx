@@ -221,7 +221,7 @@ describe('F10.10 — Imagens em PDF e exportação (integração: aba Fechamento
       await escolherAcao(user, rotuloAcoesFechamento('PED Comercial'), ITEM_PRE_VISUALIZAR)
       const dialogo = await screen.findByRole('dialog', { name: TITULO_COMERCIAL })
 
-      expect(within(dialogo).getByText('Calculando as imagens...')).toBeInTheDocument()
+      expect(within(dialogo).getByText('Calculando as imagens…')).toBeInTheDocument()
       const avisoCalculando = avisoQuantidadeImagens(dialogo)
       expect(avisoCalculando).toHaveTextContent(textoQuantidadeImagens(7))
       expect(avisoCalculando).toHaveTextContent(TEXTO_DEMORA_IMAGENS)

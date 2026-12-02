@@ -10,7 +10,12 @@
   color: var(--cor-texto-suave);
 }
 
-/* Telas com fundo azul (login): texto claro, como no protótipo */
+/*
+ * Telas com fundo azul (login): texto claro, como no protótipo. O rodapé fica no fim do degradê
+ * (--gradiente-login), onde o azul é mais claro (#2F7FCF, só 3,46:1 com este texto); com fundo
+ * próprio no azul escuro do tema, o contraste passa de 4,5:1 (F12.10, RNF-05).
+ */
 .rodape--claro {
   color: rgba(255, 255, 255, 0.85);
+  background-color: var(--cor-primaria-escura);
 }

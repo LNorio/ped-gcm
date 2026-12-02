@@ -881,10 +881,10 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       }
     })
 
-    it('enquanto as variáveis carregam, mostra "Carregando variáveis..."', () => {
+    it('enquanto as variáveis carregam, mostra "Carregando variáveis…"', () => {
       renderizar({ variaveis: [], carregandoVariaveis: true })
 
-      expect(within(dialogo()).getByText('Carregando variáveis...')).toBeInTheDocument()
+      expect(within(dialogo()).getByText('Carregando variáveis…')).toBeInTheDocument()
       expect(within(variaveisDisponiveis()).queryAllByRole('button', { name: /^%/ })).toHaveLength(0)
     })
 

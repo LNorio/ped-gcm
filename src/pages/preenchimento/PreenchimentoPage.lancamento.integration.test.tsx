@@ -115,7 +115,7 @@ describe('F9.6 — Lançamento em lote (integração: /preenchimento)', () => {
     expect(within(linha('Pedidos digitados')).queryByRole('textbox')).not.toBeInTheDocument()
     expect(within(linha('Vitrine montada')).getByText('Preenchido')).toBeInTheDocument()
     expect(within(linha('Vitrine montada')).getByText('Não')).toBeInTheDocument()
-    expect(within(linha('Vitrine montada')).getByRole('button', { name: 'Corrigir' })).toBeInTheDocument()
+    expect(within(linha('Vitrine montada')).getByRole('button', { name: /^Corrigir\b/ })).toBeInTheDocument()
   })
 
   it('só os apontamentos com valor informado entram no lote ("1 lançamento salvo.")', async () => {

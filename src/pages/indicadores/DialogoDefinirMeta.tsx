@@ -186,7 +186,7 @@ function ConteudoDefinirMeta({
         />
       </div>
       <CaixaMetaViaApi marcada={metaViaApi} onAlterar={onAlterarMetaViaApi} />
-      <RegiaoStatus mensagem={bloquearEnvio ? 'Carregando dados externos...' : null} />
+      <RegiaoStatus mensagem={bloquearEnvio ? 'Carregando dados externos…' : null} />
       <OpcoesFonteDaMeta
         viaApi={metaViaApi}
         dadoForneceMeta={dadoForneceMeta}

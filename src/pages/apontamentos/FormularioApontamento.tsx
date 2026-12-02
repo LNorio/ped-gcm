@@ -5,8 +5,11 @@
  * O apontamento nasce ativo e não é editável, por isso não há campo de situação. O erro devolvido
  * pela API (`erro`) é exibido dentro do formulário sem apagar o que o usuário digitou. Sem tipos
  * disponíveis, exibe um alerta e desabilita "Salvar".
+ *
+ * Ao enviar com erros, o foco vai para o primeiro campo inválido (Nome → Tipo → Tipo de valor) e só a
+ * mensagem dele é anunciada como alerta; as demais ficam visíveis junto aos campos (F12.8, M10).
  */
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { AreaTexto } from '../../components/AreaTexto'
 import { Aviso } from '../../components/Aviso'
 import { Botao } from '../../components/Botao'
@@ -55,6 +58,11 @@ export function FormularioApontamento({ tipos, salvando, erro, onSalvar, onCance
   const [tipoValor, setTipoValor] = useState('')
   const [descricao, setDescricao] = useState('')
   const [erros, setErros] = useState<ErrosFormulario>({})
+  /** Campo cujo erro é anunciado como alerta: o primeiro inválido do último envio. */
+  const [campoAnunciado, setCampoAnunciado] = useState<keyof ErrosFormulario | null>(null)
+  const nomeRef = useRef<HTMLInputElement>(null)
+  const tipoRef = useRef<HTMLSelectElement>(null)
+  const tipoValorRef = useRef<HTMLSelectElement>(null)
 
   const opcoesTipo: OpcaoSelect[] = tipos.map((tipo) => ({ valor: String(tipo.id), rotulo: tipo.nome }))
   const semTipos = tipos.length === 0
@@ -73,6 +81,18 @@ export function FormularioApontamento({ tipos, salvando, erro, onSalvar, onCance
     if (!ehTipoValor(tipoValor)) novosErros.tipoValor = 'Selecione o tipo de valor.'
     setErros(novosErros)
 
+    const primeiroInvalido: keyof ErrosFormulario | null = novosErros.nome
+      ? 'nome'
+      : novosErros.tipo
+        ? 'tipo'
+        : novosErros.tipoValor
+          ? 'tipoValor'
+          : null
+    setCampoAnunciado(primeiroInvalido)
+    if (primeiroInvalido === 'nome') nomeRef.current?.focus()
+    else if (primeiroInvalido === 'tipo') tipoRef.current?.focus()
+    else if (primeiroInvalido === 'tipoValor') tipoValorRef.current?.focus()
+
     if (novosErros.nome || novosErros.tipo || !ehTipoValor(tipoValor)) return
 
     const descricaoLimpa = descricao.trim()
@@ -89,34 +109,40 @@ export function FormularioApontamento({ tipos, salvando, erro, onSalvar, onCance
       {semTipos ? <Aviso tipo="alerta">{MENSAGEM_SEM_TIPOS}</Aviso> : null}
       {erro ? <Aviso tipo="erro">{erro}</Aviso> : null}
       <Campo
+        ref={nomeRef}
         rotulo="Nome"
         obrigatorio
         value={nome}
         erro={erros.nome}
+        anunciarErro={campoAnunciado === 'nome'}
         onChange={(evento) => {
           setNome(evento.target.value)
           if (evento.target.value.trim() !== '') limparErro('nome')
         }}
       />
       <Select
+        ref={tipoRef}
         rotulo="Tipo"
         obrigatorio
         placeholder="Selecione"
         opcoes={opcoesTipo}
         value={idTipo}
         erro={erros.tipo}
+        anunciarErro={campoAnunciado === 'tipo'}
         onChange={(evento) => {
           setIdTipo(evento.target.value)
           limparErro('tipo')
         }}
       />
       <Select
+        ref={tipoValorRef}
         rotulo="Tipo de valor"
         obrigatorio
         placeholder="Selecione"
         opcoes={OPCOES_TIPO_VALOR}
         value={tipoValor}
         erro={erros.tipoValor}
+        anunciarErro={campoAnunciado === 'tipoValor'}
         onChange={(evento) => {
           setTipoValor(evento.target.value)
           limparErro('tipoValor')

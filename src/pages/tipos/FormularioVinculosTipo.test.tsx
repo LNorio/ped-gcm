@@ -245,10 +245,10 @@ describe('F3.5 — FormularioVinculosTipo: edição dos grupos e usuários de um
       expect(alerta).toHaveClass('aviso--erro')
     })
 
-    it('enquanto carrega as listas, anuncia "Carregando grupos e usuários..." em região de status', () => {
+    it('enquanto carrega as listas, anuncia "Carregando grupos e usuários…" em região de status', () => {
       renderizar({ carregandoListas: true, grupos: [], colaboradores: [] })
 
-      expect(screen.getByText('Carregando grupos e usuários...').closest('[role="status"]')).not.toBeNull()
+      expect(screen.getByText('Carregando grupos e usuários…').closest('[role="status"]')).not.toBeNull()
     })
 
     it('erro na carga das listas aparece como alerta, mantendo os vínculos atuais visíveis', () => {

@@ -77,7 +77,7 @@ describe('F8.8 — DialogoMotivoFaixas ("Ver motivo" da última alteração)', (
     const { chamadas } = renderizar()
 
     expect(dialogo()).toHaveTextContent('PED Comercial · Filial 101')
-    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando motivo...')
+    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando motivo…')
 
     await waitFor(() => expect(valor('Motivo')).toBe('Reajuste do trimestre'))
     expect(gets(chamadas, `${ROTA}/1/historico`)).toHaveLength(1)

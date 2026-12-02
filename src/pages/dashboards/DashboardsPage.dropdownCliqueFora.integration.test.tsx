@@ -59,13 +59,13 @@ describe('F7.5 / F7.6 — Dropdowns do formulário de dashboard fecham ao clicar
     await screen.findByRole('table', { name: 'Dashboards' })
     await user.click(screen.getByRole('button', { name: 'Novo dashboard' }))
     const dialogo = screen.getByRole('dialog', { name: 'Novo dashboard' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário…')).not.toBeInTheDocument())
     return dialogo
   }
 
   async function escolherTipoVinculo(user: Usuario, dialogo: HTMLElement, rotulo: string) {
     const d = within(dialogo)
-    await user.click(d.getByRole('button', { name: 'Tipo de vínculo do dashboard' }))
+    await user.click(d.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
     await user.click(
       within(d.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', {
         name: (nome) => nome.startsWith(rotulo),
@@ -179,7 +179,7 @@ describe('F7.5 / F7.6 — Dropdowns do formulário de dashboard fecham ao clicar
     simularSessao()
     const dialogo = await abrirCadastro(user)
     await escolherTipoVinculo(user, dialogo, 'Filiais')
-    const botaoTipo = within(dialogo).getByRole('button', { name: 'Tipo de vínculo do dashboard' })
+    const botaoTipo = within(dialogo).getByRole('button', { name: /^Tipo de vínculo do dashboard/ })
 
     await user.click(botaoTipo)
     expect(within(dialogo).getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).toBeInTheDocument()

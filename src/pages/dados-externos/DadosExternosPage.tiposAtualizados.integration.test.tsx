@@ -167,7 +167,7 @@ describe('F5.4 — Cadastro de dado externo: tipos do acesso relidos ao abrir "N
     },
   )
 
-  it('enquanto a releitura está pendente, o select mostra os tipos atuais e a tela não volta ao "Carregando..."; a resposta troca a lista sem apagar o que foi digitado', async () => {
+  it('enquanto a releitura está pendente, o select mostra os tipos atuais e a tela não volta ao "Carregando…"; a resposta troca a lista sem apagar o que foi digitado', async () => {
     const user = usuarioRapido()
     const pendente = respostaPendente()
     simularSessao({ releituras: [pendente.rota] })
@@ -177,7 +177,7 @@ describe('F5.4 — Cadastro de dado externo: tipos do acesso relidos ao abrir "N
 
     expect(nomesDasOpcoes(dialogo)).toEqual(TIPOS_FIXOS_ACESSO_API.map((tipo) => tipo.nome))
     expect(screen.getByRole('table', { name: 'Dados externos' })).toBeInTheDocument()
-    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
     await colar(user, within(dialogo).getByRole('textbox', { name: 'Nome' }), 'Admissões no mês')
     await escolher(user, dialogo, 'Sistema de origem', 'Senior HCM')
 

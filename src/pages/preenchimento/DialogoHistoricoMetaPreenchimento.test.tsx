@@ -17,7 +17,7 @@ const COLUNAS = ['Data', 'De', 'Para', 'Usuário', 'Motivo']
  *   `null` = fechado, sem consultar a API.
  * - Diálogo "Histórico de metas" com o nome do indicador, a filial ("{código} - {nome}") e o mês (MM/AAAA).
  * - Consulta sozinho `listarHistoricoMetas(id, { filial, mesDeReferencia })` → `GET .../{id}/metas-historico
- *   ?filial=&mes_de_referencia=AAAA-MM` ("Carregando histórico..."), de novo quando filial ou mês mudam.
+ *   ?filial=&mes_de_referencia=AAAA-MM` ("Carregando histórico…"), de novo quando filial ou mês mudam.
  * - Tabela "Histórico de metas" com Data (dd/mm/aaaa hh:mm), De, Para (pt-BR, 2 casas; `de` nulo → "—"),
  *   Usuário e Motivo, na ordem da API (mais recente primeiro).
  * - Vazio: "Nenhum ajuste de meta neste mês."; erro: alerta com a mensagem e "Tentar novamente".
@@ -75,7 +75,7 @@ describe('F9.10 — DialogoHistoricoMetaPreenchimento (histórico de ajustes de 
     expect(dialogo()).toHaveTextContent('Cobertura de clientes')
     expect(dialogo()).toHaveTextContent('101 - CAMPO GRANDE')
     expect(dialogo()).toHaveTextContent('10/2026')
-    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando histórico...')
+    expect(within(dialogo()).getByRole('status')).toHaveTextContent('Carregando histórico…')
 
     await waitFor(() => expect(tabela()).toBeInTheDocument())
     expect(gets(chamadas)).toHaveLength(1)

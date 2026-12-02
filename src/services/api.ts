@@ -48,6 +48,13 @@ const MENSAGENS_POR_STATUS: Readonly<Record<number, string>> = {
 
 export const MENSAGEM_SEM_CONEXAO = 'Não foi possível conectar ao servidor.'
 export const MENSAGEM_RESPOSTA_INVALIDA = 'Resposta inválida do servidor.'
+/**
+ * F7.17 (D-5): mensagem exibida quando o back-end recusa com `"acesso restrito ao administrador"` (403 da prévia,
+ * do encerramento, das imagens/PDFs e do PUT que tira o dashboard do vínculo Filiais).
+ */
+export const MENSAGEM_ACESSO_RESTRITO = 'Acesso restrito ao administrador'
+const MENSAGEM_ACESSO_RESTRITO_API = 'acesso restrito ao administrador'
+
 /** Mensagem unificada (F1.12) para falhas que não vieram da API como `ApiError`. */
 export const MENSAGEM_ERRO_INESPERADO = 'Não foi possível concluir a operação. Tente novamente.'
 
@@ -147,7 +154,11 @@ async function lerCorpoErro(response: Response): Promise<unknown> {
 function extrairMensagem(dados: unknown, status: number): string {
   if (dados && typeof dados === 'object') {
     const { mensagem } = dados as CorpoErro
-    if (typeof mensagem === 'string' && mensagem.trim() !== '') return mensagem
+    if (typeof mensagem === 'string' && mensagem.trim() !== '') {
+      // F7.17: a mensagem do acesso restrito é traduzida aqui, para todas as telas (o corpo original fica em `dados`).
+      if (mensagem.trim().toLowerCase() === MENSAGEM_ACESSO_RESTRITO_API) return MENSAGEM_ACESSO_RESTRITO
+      return mensagem
+    }
   }
   return mensagemPadraoPorStatus(status)
 }

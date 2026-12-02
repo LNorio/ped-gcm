@@ -132,7 +132,7 @@ describe('F4.4 — Cadastro de apontamento: tipos do acesso relidos ao abrir "No
     })
   })
 
-  it('enquanto a releitura está pendente, o select mostra os 7 tipos atuais, a tela não volta ao "Carregando..." e o cadastro pode ser enviado', async () => {
+  it('enquanto a releitura está pendente, o select mostra os 7 tipos atuais, a tela não volta ao "Carregando…" e o cadastro pode ser enviado', async () => {
     const user = usuarioRapido()
     const pendente = respostaPendente()
     const chamadas = simularSessao({ releituras: [pendente.rota] })
@@ -142,7 +142,7 @@ describe('F4.4 — Cadastro de apontamento: tipos do acesso relidos ao abrir "No
 
     expect(nomesDasOpcoes(dialogo)).toEqual(TIPOS_FIXOS_ACESSO_API.map((tipo) => tipo.nome))
     expect(screen.getByRole('table', { name: 'Apontamentos' })).toBeInTheDocument()
-    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
 
     await salvar(user, dialogo, 'Visitas a clientes novos', 'Comercial')
 

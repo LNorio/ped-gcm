@@ -1,4 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
+import { useAnuncioErro } from '../hooks/useAnuncioErro'
 import { ErroCampo } from './ErroCampo'
 import './Campo.css'
 
@@ -23,6 +24,11 @@ export interface SelectProps extends Omit<ComponentProps<'select'>, 'children'> 
   rotuloOculto?: boolean
   /** Texto de apoio visível abaixo do campo, incluído na descrição acessível (`aria-describedby`). */
   descricao?: ReactNode
+  /**
+   * Com `false`, o erro nunca é anunciado como alerta (continua visível e na descrição acessível).
+   * Padrão: `true` (F12.8).
+   */
+  anunciarErro?: boolean
 }
 
 /**
@@ -36,10 +42,15 @@ export function Select({
   obrigatorio = false,
   rotuloOculto = false,
   descricao,
+  anunciarErro = true,
   id: idInformado,
   className,
+  'aria-describedby': descricaoInformada,
+  onChange,
+  onBlur,
   ...resto
 }: SelectProps) {
+  const anuncio = useAnuncioErro<HTMLSelectElement>(anunciarErro, { onChange, onBlur })
   const idGerado = useId()
   const id = idInformado ?? idGerado
   const idErro = `${id}-erro`
@@ -47,7 +58,8 @@ export function Select({
   const idDescricao = `${id}-descricao`
   const temDescricao = descricao !== undefined && descricao !== null && descricao !== false && descricao !== ''
 
-  const descricoes: string[] = []
+  // O `aria-describedby` recebido é somado aos ids do erro e da descrição (F12.10).
+  const descricoes: string[] = descricaoInformada ? descricaoInformada.split(/\s+/).filter(Boolean) : []
   if (erro) descricoes.push(idErro)
   if (temDescricao) descricoes.push(idDescricao)
 
@@ -73,6 +85,8 @@ export function Select({
         aria-labelledby={obrigatorio ? idRotulo : undefined}
         aria-describedby={descricoes.length > 0 ? descricoes.join(' ') : undefined}
         {...resto}
+        onChange={anuncio.onChange}
+        onBlur={anuncio.onBlur}
       >
         {placeholder !== undefined ? (
           <option value="" disabled>
@@ -85,7 +99,7 @@ export function Select({
           </option>
         ))}
       </select>
-      <ErroCampo id={idErro} mensagem={erro} />
+      <ErroCampo id={idErro} mensagem={erro} anunciar={anuncio.anunciar} />
       {temDescricao ? (
         <p id={idDescricao} className="campo__dica">
           {descricao}

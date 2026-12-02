@@ -327,7 +327,7 @@ export function DadosExternosPage() {
 
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando dados externos..."
+        mensagemCarregando="Carregando dados externos…"
         erro={erro}
         onTentarNovamente={() => void recarregar()}
       />

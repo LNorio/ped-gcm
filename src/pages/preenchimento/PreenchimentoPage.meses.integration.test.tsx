@@ -84,7 +84,7 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
     // Somente consulta (RF-62): nem campos de valor, nem "Corrigir", nem "Salvar lançamentos".
     expect(screen.queryByRole('textbox', { name: /^Valor de/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: /^Valor de/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Corrigir' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Corrigir\b/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Salvar lançamentos' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('article', { name: 'Vitrine montada' })).getByText('Não lançado')).toBeInTheDocument()
     expect(within(screen.getByRole('article', { name: 'Visitas a clientes' })).getByText('1.000,00')).toBeInTheDocument()

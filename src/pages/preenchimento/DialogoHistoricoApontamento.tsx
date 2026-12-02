@@ -73,7 +73,7 @@ function ConteudoHistorico({ apontamento, filial, mesDeReferencia }: Omit<Dialog
       <p className="dialogo-historico__indicador">{apontamento.nome}</p>
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando histórico..."
+        mensagemCarregando="Carregando histórico…"
         erro={erro}
         onTentarNovamente={() => setTentativa((atual) => atual + 1)}
       />

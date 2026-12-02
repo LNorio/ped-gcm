@@ -82,7 +82,7 @@ function ConteudoHistorico() {
     <div className="dialogo-historico">
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando histórico..."
+        mensagemCarregando="Carregando histórico…"
         erro={erro}
         onTentarNovamente={() => setTentativa((atual) => atual + 1)}
       />

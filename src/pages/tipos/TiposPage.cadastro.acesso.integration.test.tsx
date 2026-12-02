@@ -86,7 +86,7 @@ describe('F3.4 — Cadastro de tipo personalizado: acesso relido depois de criar
     await user.click(screen.getByRole('button', { name: 'Novo tipo' }))
     const dialogo = screen.getByRole('dialog', { name: TITULO })
     await within(dialogo).findByRole('button', { name: 'Selecionar grupo' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários…')).not.toBeInTheDocument())
     await user.type(within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), 'Departamento Pessoal')
     const campo = within(dialogo).getByRole('group', { name: 'Grupos vinculados' })
     await user.click(within(campo).getByRole('button', { name: 'Selecionar grupo' }))
@@ -95,7 +95,7 @@ describe('F3.4 — Cadastro de tipo personalizado: acesso relido depois de criar
     return dialogo
   }
 
-  it('depois do "Tipo cadastrado.", GET /api/ped/acesso é chamado de novo com o Bearer, sem deslogar nem voltar ao "Carregando..."', async () => {
+  it('depois do "Tipo cadastrado.", GET /api/ped/acesso é chamado de novo com o Bearer, sem deslogar nem voltar ao "Carregando…"', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     await abrirTipos()
@@ -108,7 +108,7 @@ describe('F3.4 — Cadastro de tipo personalizado: acesso relido depois de criar
     expect(new Headers(getsAcesso(chamadas).at(-1)!.init?.headers).get('Authorization')).toBe('Bearer token-salvo')
     expect(await screen.findByRole('cell', { name: 'Departamento Pessoal' })).toBeInTheDocument()
     expect(screen.getByRole('table', { name: 'Tipos de apontamento' })).toBeInTheDocument()
-    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
     expect(within(screen.getByRole('banner')).getByText('Olá, Fulano')).toBeInTheDocument()
   })
 

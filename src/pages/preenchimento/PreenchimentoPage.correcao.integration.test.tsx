@@ -63,7 +63,7 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
 
   async function corrigirInadimplencia(valor: string, motivo: string) {
     const user = usuarioRapido()
-    await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Corrigir' }))
+    await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
     const dialogo = dialogoCorrecao()
     await user.type(within(dialogo).getByRole('textbox', { name: 'Novo valor' }), valor)
     if (motivo) await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da correção' }), motivo)
@@ -76,7 +76,7 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
       const user = usuarioRapido()
       await abrirTela()
 
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Corrigir' }))
+      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
 
       expect(dialogoCorrecao()).toHaveTextContent('Inadimplência')
       expect(within(dialogoCorrecao()).getByText('Valor atual: 80,00%')).toBeInTheDocument()
@@ -144,7 +144,7 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
     it('"Cancelar" fecha o diálogo sem enviar', async () => {
       const user = usuarioRapido()
       const { chamadas } = await abrirTela()
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Corrigir' }))
+      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
 
       await user.click(within(dialogoCorrecao()).getByRole('button', { name: 'Cancelar' }))
 
@@ -159,7 +159,7 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
       await user.click(within(linha('Vitrine montada')).getByRole('button', { name: 'Sim' }))
 
       await user.click(aba('Financeiro'))
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Corrigir' }))
+      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
       await user.click(within(dialogoCorrecao()).getByRole('button', { name: 'Cancelar' }))
       await user.click(aba('Comercial'))
 
@@ -172,7 +172,7 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
       const user = usuarioRapido()
       const { chamadas } = await abrirTela()
 
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Histórico' }))
+      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Histórico\b/ }))
 
       const tabela = await within(dialogoHistorico()).findByRole('table', { name: 'Lançamentos e correções' })
       expect(
@@ -200,7 +200,7 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
       )
       await user.click(aba('Financeiro'))
 
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Histórico' }))
+      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Histórico\b/ }))
 
       await waitFor(() => expect(getsDe(chamadas, ROTA_HISTORICO_9)).toHaveLength(1))
       expect(getsDe(chamadas, ROTA_HISTORICO_9)[0].url.searchParams.get('mes_de_referencia')).toBe('2026-09')
@@ -209,7 +209,7 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
     it('"Fechar" fecha o histórico', async () => {
       const user = usuarioRapido()
       await abrirTela()
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Histórico' }))
+      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Histórico\b/ }))
       await within(dialogoHistorico()).findByRole('table', { name: 'Lançamentos e correções' })
 
       await user.click(within(dialogoHistorico()).getByRole('button', { name: 'Fechar' }))

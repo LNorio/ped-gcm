@@ -1,4 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
+import { useAnuncioErro } from '../hooks/useAnuncioErro'
 import { ErroCampo } from './ErroCampo'
 import './Campo.css'
 
@@ -19,6 +20,11 @@ export interface CampoProps extends ComponentProps<'input'> {
    * elemento para posicioná-lo.
    */
   sufixo?: ReactNode
+  /**
+   * Com `false`, o erro nunca é anunciado como alerta (continua visível e na descrição acessível);
+   * usado pelos formulários para não haver vários alertas ao mesmo tempo. Padrão: `true` (F12.8).
+   */
+  anunciarErro?: boolean
 }
 
 /**
@@ -31,17 +37,23 @@ export function Campo({
   dica,
   rotuloOculto = false,
   sufixo,
+  anunciarErro = true,
   id: idInformado,
   className,
+  'aria-describedby': descricaoInformada,
+  onChange,
+  onBlur,
   ...resto
 }: CampoProps) {
+  const anuncio = useAnuncioErro<HTMLInputElement>(anunciarErro, { onChange, onBlur })
   const idGerado = useId()
   const id = idInformado ?? idGerado
   const idErro = `${id}-erro`
   const idRotulo = `${id}-rotulo`
   const idDica = `${id}-dica`
 
-  const descricoes: string[] = []
+  // O `aria-describedby` recebido é somado aos ids do erro e da dica (F12.10).
+  const descricoes: string[] = descricaoInformada ? descricaoInformada.split(/\s+/).filter(Boolean) : []
   if (erro) descricoes.push(idErro)
   if (dica) descricoes.push(idDica)
 
@@ -70,10 +82,12 @@ export function Campo({
           aria-labelledby={obrigatorio ? idRotulo : undefined}
           aria-describedby={descricoes.length > 0 ? descricoes.join(' ') : undefined}
           {...resto}
+          onChange={anuncio.onChange}
+          onBlur={anuncio.onBlur}
         />
         {temSufixo ? sufixo : null}
       </div>
-      <ErroCampo id={idErro} mensagem={erro} />
+      <ErroCampo id={idErro} mensagem={erro} anunciar={anuncio.anunciar} />
       {dica ? (
         <p id={idDica} className="campo__dica">
           {dica}

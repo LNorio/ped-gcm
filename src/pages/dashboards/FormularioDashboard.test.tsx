@@ -114,7 +114,7 @@ describe('F7.4 — FormularioDashboard: dados básicos do cadastro (RF-49, RF-54
         nome(),
         periodicidade(),
         pontuacao(),
-        screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' }),
+        screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }),
         grupoIndicadores(),
         indicadorBase(),
         formula(),
@@ -347,10 +347,10 @@ describe('F7.4 — FormularioDashboard: dados básicos do cadastro (RF-49, RF-54
       expect(nome()).toHaveValue('PED Novo')
     })
 
-    it('carregando as listas: anuncia "Carregando dados do formulário..." em região de status', () => {
+    it('carregando as listas: anuncia "Carregando dados do formulário…" em região de status', () => {
       renderizar({ carregandoListas: true })
 
-      expect(screen.getByText('Carregando dados do formulário...').closest('[role="status"]')).not.toBeNull()
+      expect(screen.getByText('Carregando dados do formulário…').closest('[role="status"]')).not.toBeNull()
     })
 
     it('erro ao carregar as listas aparece em alerta', () => {

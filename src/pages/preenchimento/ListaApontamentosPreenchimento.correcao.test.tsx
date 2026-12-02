@@ -36,18 +36,18 @@ describe('F9.7 — ListaApontamentosPreenchimento ("Corrigir" e "Histórico" por
     const user = usuarioRapido()
     renderizar()
 
-    expect(within(linha('Visitas a clientes')).getByRole('button', { name: 'Corrigir' })).toBeInTheDocument()
-    expect(within(linha('Visitas a clientes')).getByRole('button', { name: 'Histórico' })).toBeInTheDocument()
+    expect(within(linha('Visitas a clientes')).getByRole('button', { name: /^Corrigir\b/ })).toBeInTheDocument()
+    expect(within(linha('Visitas a clientes')).getByRole('button', { name: /^Histórico\b/ })).toBeInTheDocument()
     await user.click(aba('Financeiro'))
-    expect(within(linha('Inadimplência')).getByRole('button', { name: 'Corrigir' })).toBeInTheDocument()
-    expect(within(linha('Inadimplência')).getByRole('button', { name: 'Histórico' })).toBeInTheDocument()
+    expect(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ })).toBeInTheDocument()
+    expect(within(linha('Inadimplência')).getByRole('button', { name: /^Histórico\b/ })).toBeInTheDocument()
   })
 
   it('apontamento sem valor não oferece "Corrigir" nem "Histórico"', () => {
     renderizar()
 
-    expect(within(linha('Vitrine montada')).queryByRole('button', { name: 'Corrigir' })).not.toBeInTheDocument()
-    expect(within(linha('Vitrine montada')).queryByRole('button', { name: 'Histórico' })).not.toBeInTheDocument()
+    expect(within(linha('Vitrine montada')).queryByRole('button', { name: /^Corrigir\b/ })).not.toBeInTheDocument()
+    expect(within(linha('Vitrine montada')).queryByRole('button', { name: /^Histórico\b/ })).not.toBeInTheDocument()
   })
 
   it('"Corrigir" chama onCorrigir com o apontamento da linha', async () => {
@@ -55,7 +55,7 @@ describe('F9.7 — ListaApontamentosPreenchimento ("Corrigir" e "Histórico" por
     const props = renderizar()
     await user.click(aba('Financeiro'))
 
-    await user.click(within(linha('Inadimplência')).getByRole('button', { name: 'Corrigir' }))
+    await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
 
     expect(props.onCorrigir).toHaveBeenCalledWith(APONTAMENTO_INADIMPLENCIA)
     expect(props.onVerHistorico).not.toHaveBeenCalled()
@@ -65,7 +65,7 @@ describe('F9.7 — ListaApontamentosPreenchimento ("Corrigir" e "Histórico" por
     const user = usuarioRapido()
     const props = renderizar()
 
-    await user.click(within(linha('Visitas a clientes')).getByRole('button', { name: 'Histórico' }))
+    await user.click(within(linha('Visitas a clientes')).getByRole('button', { name: /^Histórico\b/ }))
 
     expect(props.onVerHistorico).toHaveBeenCalledWith(APONTAMENTO_VISITAS)
     expect(props.onCorrigir).not.toHaveBeenCalled()
@@ -75,11 +75,11 @@ describe('F9.7 — ListaApontamentosPreenchimento ("Corrigir" e "Histórico" por
     const user = usuarioRapido()
     renderizar({ tipos: telaMesFechado().tipos, editavel: false })
 
-    expect(screen.queryByRole('button', { name: 'Corrigir' })).not.toBeInTheDocument()
-    expect(within(linha('Visitas a clientes')).getByRole('button', { name: 'Histórico' })).toBeInTheDocument()
-    expect(within(linha('Vitrine montada')).queryByRole('button', { name: 'Histórico' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Corrigir\b/ })).not.toBeInTheDocument()
+    expect(within(linha('Visitas a clientes')).getByRole('button', { name: /^Histórico\b/ })).toBeInTheDocument()
+    expect(within(linha('Vitrine montada')).queryByRole('button', { name: /^Histórico\b/ })).not.toBeInTheDocument()
     await user.click(aba('Financeiro'))
-    expect(screen.queryByRole('button', { name: 'Corrigir' })).not.toBeInTheDocument()
-    expect(within(linha('Inadimplência')).getByRole('button', { name: 'Histórico' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Corrigir\b/ })).not.toBeInTheDocument()
+    expect(within(linha('Inadimplência')).getByRole('button', { name: /^Histórico\b/ })).toBeInTheDocument()
   })
 })

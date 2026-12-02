@@ -16,12 +16,13 @@
  * "Cálculo no período" (somar, fazer a média ou usar só o último valor dos resultados mensais), com a
  * coluna no cabeçalho e um aviso explicando o cálculo.
  */
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { Campo } from '../../components/Campo'
 import { ErroCampo } from '../../components/ErroCampo'
 import { Aviso } from '../../components/Aviso'
 import { Etiqueta, type TomEtiqueta } from '../../components/Etiqueta'
 import { Select, type OpcaoSelect } from '../../components/Select'
+import { useFocoPendente } from '../../hooks/useFocoPendente'
 import {
   ROTULOS_SENTIDO_CALCULO,
   SENTIDOS_CALCULO,
@@ -108,17 +109,15 @@ export function SecaoIndicadores({
   const [busca, setBusca] = useState('')
   const botaoSeletorRef = useRef<HTMLButtonElement>(null)
   const listaRef = useRef<HTMLUListElement>(null)
-  // Posição (na lista já sem o item removido) do "Remover" que recebe o foco; -1 = botão do seletor.
-  const focoAposRemoverRef = useRef<number | null>(null)
+  const focoPendente = useFocoPendente()
 
-  useEffect(() => {
-    const indice = focoAposRemoverRef.current
-    if (indice === null) return
-    focoAposRemoverRef.current = null
-    const botoes = listaRef.current?.querySelectorAll<HTMLButtonElement>('.formulario-dashboard__remover')
-    const alvo = (indice >= 0 ? botoes?.[indice] : undefined) ?? botaoSeletorRef.current
-    alvo?.focus()
-  })
+  // Foco depois de remover: o "Remover" da posição `indice` (na lista já sem o item removido); -1 = botão do seletor.
+  function focarAposRemover(indice: number) {
+    focoPendente.agendar(() => {
+      const botoes = listaRef.current?.querySelectorAll<HTMLButtonElement>('.formulario-dashboard__remover')
+      return (indice >= 0 ? botoes?.[indice] : undefined) ?? botaoSeletorRef.current
+    })
+  }
 
   const idsEscolhidos = valor.map((item) => item.idIndicador)
   const livres = indicadores.filter((indicador) => indicador.ativo && !idsEscolhidos.includes(indicador.id))
@@ -172,7 +171,7 @@ export function SecaoIndicadores({
   function remover(idIndicador: number) {
     const posicao = escolhidos.findIndex((item) => item.indicador.id === idIndicador)
     const restantes = escolhidos.length - 1
-    focoAposRemoverRef.current = restantes === 0 ? -1 : Math.min(posicao, restantes - 1)
+    focarAposRemover(restantes === 0 ? -1 : Math.min(posicao, restantes - 1))
     onChange(valor.filter((item) => item.idIndicador !== idIndicador))
   }
 
@@ -198,7 +197,7 @@ export function SecaoIndicadores({
           setBusca('')
         }}
         rotuloBusca="Buscar indicador"
-        placeholderBusca="Buscar indicador..."
+        placeholderBusca="Buscar indicador…"
         busca={busca}
         onBusca={setBusca}
         rotuloLista="Indicadores"

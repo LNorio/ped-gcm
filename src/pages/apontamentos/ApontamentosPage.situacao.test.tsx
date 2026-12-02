@@ -395,7 +395,7 @@ describe('F4.5 — Ativar/desativar apontamento (ApontamentosPage)', () => {
       await user.click(opcaoSituacao(rotulo))
       await waitFor(() => expect(opcaoSituacao(rotulo)).toHaveAttribute('aria-selected', 'true'))
       await screen.findByText(nomeEsperado)
-      await waitFor(() => expect(screen.queryByText('Carregando apontamentos...')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByText('Carregando apontamentos…')).not.toBeInTheDocument())
     }
 
     it('com "Ativos", desativar tira a linha da tabela na hora e o botão do tipo que zerou some', async () => {

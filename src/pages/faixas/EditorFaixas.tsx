@@ -8,8 +8,9 @@
  * Foco (F12.1, A4): "Remover faixa N" leva o foco ao "De" da linha que passa a ser a N (ou da anterior,
  * se era a última); "+ Adicionar faixa" leva ao "De" da nova linha. Aplicado depois da renderização.
  */
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { Botao } from '../../components/Botao'
+import { useFocoPendente } from '../../hooks/useFocoPendente'
 import { linhaFaixaVazia, type LinhaFaixaEditavel } from './regrasFaixas'
 import './EditorFaixas.css'
 
@@ -44,23 +45,20 @@ const ICONE_REMOVER = (
 )
 
 export function EditorFaixas({ linhas, onChange, desabilitado = false }: EditorFaixasProps) {
-  // Campos "De" por posição; a linha cuja posição recebe o foco na próxima renderização.
+  // Campos "De" por posição; o da linha `indice` recebe o foco na próxima renderização.
   const camposDeRef = useRef<(HTMLInputElement | null)[]>([])
-  const focoPendenteRef = useRef<number | null>(null)
+  const focoPendente = useFocoPendente()
 
-  useEffect(() => {
-    const indice = focoPendenteRef.current
-    if (indice === null) return
-    focoPendenteRef.current = null
-    camposDeRef.current[indice]?.focus()
-  })
+  function focarCampoDe(indice: number) {
+    focoPendente.agendar(() => camposDeRef.current[indice])
+  }
 
   function alterar(indice: number, campo: CampoLinha, valor: string) {
     onChange(linhas.map((linha, i) => (i === indice ? { ...linha, [campo]: valor } : linha)))
   }
 
   function remover(indice: number) {
-    focoPendenteRef.current = Math.min(indice, linhas.length - 2)
+    focarCampoDe(Math.min(indice, linhas.length - 2))
     onChange(linhas.filter((_, i) => i !== indice))
   }
 
@@ -119,7 +117,7 @@ export function EditorFaixas({ linhas, onChange, desabilitado = false }: EditorF
           tamanho="pequeno"
           disabled={desabilitado}
           onClick={() => {
-            focoPendenteRef.current = linhas.length
+            focarCampoDe(linhas.length)
             onChange([...linhas, linhaFaixaVazia()])
           }}
         >

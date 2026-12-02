@@ -460,10 +460,10 @@ describe('F6.4 — FormularioIndicador: cadastro de indicador (RF-34, RF-35, RF-
   })
 
   describe('carga dos componentes', () => {
-    it('enquanto carrega, anuncia "Carregando apontamentos e dados externos..." em região de status', () => {
+    it('enquanto carrega, anuncia "Carregando apontamentos e dados externos…" em região de status', () => {
       renderizar({ carregandoComponentes: true, apontamentos: [], dadosExternos: [] })
 
-      expect(screen.getByRole('status')).toHaveTextContent('Carregando apontamentos e dados externos...')
+      expect(screen.getByRole('status')).toHaveTextContent('Carregando apontamentos e dados externos…')
     })
 
     it('erro na carga dos componentes aparece como alerta e o dropdown de apontamentos não tem opções', async () => {

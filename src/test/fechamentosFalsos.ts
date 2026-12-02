@@ -86,6 +86,11 @@ export interface FechamentoApiFalso {
   'indicadores com problema': number | string[]
   /** Contagem (formato real) ou lista de códigos de filial (formato antigo, aceito por tolerância). */
   'unidades sem tabela de faixas': number | Array<string | number>
+  /**
+   * F7.17 (D-5, Swagger de produção 2026-11-30d): `true` nos dashboards por filiais; só chega ao admin (para os
+   * demais perfis a linha é omitida). Ausente nas linhas falsas anteriores a 30/11/2026 (= `false`).
+   */
+  'acesso restrito'?: boolean
 }
 
 export interface DashboardDaImagemApiFalso {

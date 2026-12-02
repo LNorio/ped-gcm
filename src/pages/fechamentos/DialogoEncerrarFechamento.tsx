@@ -85,7 +85,7 @@ export function DialogoEncerrarFechamento({
       </Botao>
       {previa ? (
         <Botao variante="perigo-cheio" onClick={() => void encerrar()} disabled={gravando}>
-          {gravando ? 'Encerrando...' : rotuloEncerrar(aGerar)}
+          {gravando ? 'Encerrando…' : rotuloEncerrar(aGerar)}
         </Botao>
       ) : null}
     </>

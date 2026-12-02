@@ -185,7 +185,7 @@ export function TiposPage() {
 
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando tipos..."
+        mensagemCarregando="Carregando tipos…"
         erro={erro}
         onTentarNovamente={() => void recarregar()}
       />

@@ -31,7 +31,7 @@ export interface FormularioVinculosTipoProps {
   onCancelar: () => void
 }
 
-const MENSAGEM_CARREGANDO_LISTAS = 'Carregando grupos e usuários...'
+const MENSAGEM_CARREGANDO_LISTAS = 'Carregando grupos e usuários…'
 
 /** Compara as listas como conjuntos de ids (a ordem não conta). */
 function mesmoConjunto(a: readonly ReferenciaNomeada[], b: readonly ReferenciaNomeada[]): boolean {

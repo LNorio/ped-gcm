@@ -12,6 +12,7 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { normalizarBusca } from '../utils/formato'
+import { ErroCampo } from './ErroCampo'
 import './Campo.css'
 import './SelectPesquisavel.css'
 
@@ -42,6 +43,10 @@ export interface SelectPesquisavelProps {
   /** Id do botão gatilho (gerado quando não informado). */
   id?: string
   className?: string
+  /** Mensagem de validação: alerta abaixo do campo, `aria-invalid` e descrição acessível do gatilho (F12.10). */
+  erro?: string | null
+  /** Texto de apoio visível abaixo do campo, incluído na descrição acessível do gatilho (F12.10). */
+  dica?: string
 }
 
 /** Distância entre o gatilho e o painel, em px. */
@@ -94,11 +99,18 @@ export function SelectPesquisavel({
   rotuloBusca = 'Pesquisar',
   id: idInformado,
   className,
+  erro,
+  dica,
 }: SelectPesquisavelProps) {
   const idGerado = useId()
   const id = idInformado ?? idGerado
   const idRotulo = `${id}-rotulo`
   const idLista = `${id}-lista`
+  const idErro = `${id}-erro`
+  const idDica = `${id}-dica`
+  const descricoes: string[] = []
+  if (erro) descricoes.push(idErro)
+  if (dica) descricoes.push(idDica)
   const idOpcao = (indice: number) => `${id}-opcao-${indice}`
 
   const [aberto, setAberto] = useState(false)
@@ -302,6 +314,8 @@ export function SelectPesquisavel({
           aria-haspopup="listbox"
           aria-expanded={aberto}
           aria-controls={idLista}
+          aria-invalid={erro ? true : undefined}
+          aria-describedby={descricoes.length > 0 ? descricoes.join(' ') : undefined}
           onClick={aoClicarGatilho}
           onKeyDown={aoPressionarTeclaGatilho}
         >
@@ -329,6 +343,12 @@ export function SelectPesquisavel({
           />
         </svg>
       </div>
+      <ErroCampo id={idErro} mensagem={erro} />
+      {dica ? (
+        <p id={idDica} className="campo__dica">
+          {dica}
+        </p>
+      ) : null}
       {aberto ? (
         <div ref={painelRef} className="select-pesquisavel__painel" style={posicao}>
           <div className="select-pesquisavel__busca">

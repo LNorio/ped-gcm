@@ -50,7 +50,7 @@ describe('F7.5 — FormularioDashboard: Enter nas buscas do vínculo não envia 
   const enviar = () => screen.getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' })
 
   async function escolherTipo(user: Usuario, rotulo: string) {
-    await user.click(screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' }))
+    await user.click(screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
     await user.click(
       within(screen.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', { name: (n) => n.startsWith(rotulo) }),
     )

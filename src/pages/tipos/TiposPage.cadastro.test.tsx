@@ -120,7 +120,7 @@ describe('F3.4 — Cadastro de tipo personalizado (TiposPage)', () => {
     const dialogo = screen.getByRole('dialog', { name: TITULO })
     // As listas de grupos e usuários chegam da API.
     await within(dialogo).findByRole('button', { name: 'Selecionar grupo' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários…')).not.toBeInTheDocument())
     return dialogo
   }
 

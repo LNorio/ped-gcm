@@ -40,7 +40,7 @@ const AVISO_SEM_FAIXAS = (filiais: string) =>
  *
  * Interface:
  * - props `{ fechamento: Fechamento; onFechar: () => void; onEncerrar: (previa: PreviaFechamento) => void }`;
- * - diálogo "Pré-visualização — {nome} · {período atual}"; enquanto carrega, "Calculando as imagens...";
+ * - diálogo "Pré-visualização — {nome} · {período atual}"; enquanto carrega, "Calculando as imagens…";
  *   erro da API em `role="alert"` dentro do diálogo;
  * - "Nada é gravado na pré-visualização." e "Progresso de lançamentos: {preenchidos} de {total}";
  * - combobox "Filial": uma opção por filial com imagens na prévia, em ordem de código, com o texto
@@ -150,15 +150,15 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
   }
 
   describe('carregamento', () => {
-    it('consulta a prévia do dashboard uma vez ao abrir e mostra "Calculando as imagens..." enquanto espera', async () => {
+    it('consulta a prévia do dashboard uma vez ao abrir e mostra "Calculando as imagens…" enquanto espera', async () => {
       const { chamadas } = renderizar()
 
-      expect(within(dialogo()).getByText('Calculando as imagens...')).toBeInTheDocument()
+      expect(within(dialogo()).getByText('Calculando as imagens…')).toBeInTheDocument()
       await esperarPrevia()
 
       const previas = chamadas.filter((c) => c.metodo === 'GET' && c.caminho === '/api/ped/fechamentos/1/previa')
       expect(previas).toHaveLength(1)
-      expect(within(dialogo()).queryByText('Calculando as imagens...')).not.toBeInTheDocument()
+      expect(within(dialogo()).queryByText('Calculando as imagens…')).not.toBeInTheDocument()
     })
 
     it('nada é gravado: só há o GET da prévia e o diálogo diz "Nada é gravado na pré-visualização."', async () => {

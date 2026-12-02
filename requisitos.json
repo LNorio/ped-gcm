@@ -150,6 +150,10 @@
         {
           "data": "2026-11-26",
           "alteracao": "Requisito alterado pelo F7.16 (método de pontuação do dashboard) (implementado → em-alteracao). Teste alterado: src/services/adaptadores.test.ts — \"paraDashboard converte um item de GET /api/ped/dashboards\" passa a esperar metodoDePontuacao: null (resposta sem \"metodo de pontuacao\"). Nenhum teste removido. Motivação: o back-end publicou o campo \"metodo de pontuacao\" (A-08, no ar desde 26/11/2026; Swagger de produção) e Dashboard ganha metodoDePontuacao: string | null."
+        },
+        {
+          "data": "2026-11-30",
+          "alteracao": "Testes adequados à F7.17 (D-5, Swagger de produção 2026-11-30d): Dashboard e Fechamento ganharam acessoRestrito: boolean (lido de \"acesso restrito\"; ausente → false), e as comparações de objeto inteiro em src/services/adaptadores.test.ts (paraDashboard e paraFechamento comparam o objeto inteiro) passaram a esperar acessoRestrito: false. Motivação: o back-end publicou em 30/11/2026 o campo \"acesso restrito\" (dashboards por filiais restritos ao administrador, decisão do negócio). Nenhum comportamento antigo removido."
         }
       ]
     },
@@ -600,6 +604,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Ajuste de teste instável, sem mudança de regra nem de comportamento: em src/rotas.antecipacao.test.tsx, o caso \"um aviso depois de autenticada não antecipa\" passa a concluir os efeitos pendentes (await act(async () => {})) depois de o Início aparecer e antes de enviar o aviso; sob carga, o título do Início aparecia antes de o React executar o efeito que cancela a escuta de AntecipacaoDaRota (estado \"autenticado\"), e o aviso do teste chegava ainda com a escuta ativa (preConsultarInicio chamada 2 vezes). A verificação de que o aviso depois de autenticada não antecipa continua a mesma. Status mantido. Motivação: falha intermitente num lote de testes com a máquina carregada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -720,6 +728,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Cobertura complementar: testes unitários diretos de src/utils/preCarga.ts (preCarregar): import chamado uma única vez, then assíncrono antes de o módulo chegar e síncrono depois (inclusive then encadeado), erro no import() vira promessa rejeitada sem rejeição não tratada, nova tentativa após falha da pré-carga. Testes verdes com o código atual; status mantido. Motivação: cobertura do ajuste de desempenho do Início, 16/11/2026."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -802,6 +814,42 @@
       ]
     },
     {
+      "id": "F2.16",
+      "titulo": "Sessão compartilhada entre abas, renovação ao voltar à aba e uma renovação por vez",
+      "descricao": "D-4, orientações 4 e 5 de POST /renovar-token no Swagger de produção 2026-11-30d (premiacoes.yaml, \"Como o front deve usar\"). Decisão de 30/11/2026: compartilhamento por BroadcastChannel — o token continua em sessionStorage (RF-04, F2.15: nunca localStorage). (a) MÓDULO src/sessao/sessaoEntreAbas.ts: export const CANAL_SESSAO = \"ped-sessao\"; export type MensagemSessao = { tipo: \"token-renovado\"; token: string; expiraEm: string | null } | { tipo: \"logout\" }; publicarTokenRenovado(token: string, expiraEm: string | null): void e publicarLogout(): void publicam no canal; ouvirSessaoEntreAbas(ouvinte: (mensagem: MensagemSessao) => void): () => void chama o ouvinte para cada mensagem VÁLIDA de outra instância do canal (token-renovado exige token texto não vazio e expiraEm texto, null ou ausente → null; tipo desconhecido, null, texto, token vazio/numérico ou expiraEm numérico são ignorados) e devolve a função que para de ouvir e fecha o canal; sem BroadcastChannel no ambiente, publicar e ouvir são no-op, sem erro. RENOVAÇÃO (iniciarRenovacaoSessao, sem mudar a interface): em renovado true, depois de trocar o token, publica token-renovado com o token e o \"expira em\" novos; renovado false, 401, 403, 429/500 e rede não publicam; enquanto ativa, ouve o canal: token-renovado de outra aba → definirToken(token, expiraEm) (grava no sessionStorage desta aba) e reagenda pela nova janela (com expiraEm null deixa de renovar), sem chamar a renovação, sem aoAtingirLimite e sem disparar sessao-expirada; depois de parar(), ignora o canal; mensagens publicadas pela própria aba (o navegador entrega a outras instâncias do mesmo documento) não podem causar problema (adotar o mesmo token é inofensivo). SESSAOPROVIDER: token-renovado de outra aba mantém a sessão autenticada, sem passar por \"carregando\" e sem mensagem; logout de outra aba → limpa a sessão (token, \"expira em\", acesso, filial) e volta a anonimo (login), sem chamar POST /api/logout de novo e sem \"Sua sessão expirou\"; sem sessão aberta, o logout de outra aba não causa erro; sair() publica { tipo: \"logout\" } além do que já fazia (F2.15). (b) 401: uma requisição feita com o token antigo que recebe 401 \"nao autenticado\" depois de esta aba adotar o token publicado por outra aba é repetida com o token novo (repetição da F2.15 em api.ts) e não leva ao login; sem token novo, o 401 segue o fluxo de sessão expirada. Sem BroadcastChannel: renovação, login e sair funcionam como na F2.15, sem erro. (c) visibilitychange com document.visibilityState === \"visible\" conta como interação — se já passou o horário agendado da renovação (faltam 2 h ou menos para o \"expira em\"), o token não expirou e a renovação não está encerrada (401/403) nem bloqueada (429/intervalo mínimo), renova na hora, mesmo sem mouse/teclado nos últimos 30 min; fora da janela, com o token expirado, depois de parar() ou depois do 401 do limite de 72 h, não renova; visibilitychange para hidden não faz nada. Voltar do sono com a aba visível continua pela regra da F2.15 (a primeira interação renova, se o token ainda vale). (d) Uma renovação por vez no módulo: mesmo com duas execuções de iniciarRenovacaoSessao ativas, nunca há duas chamadas simultâneas a POST /renovar-token. ALTERAÇÃO DE 01/12/2026 (logout identifica a sessão encerrada): MensagemSessao passa a { tipo: \"token-renovado\"; token: string; expiraEm: string | null } | { tipo: \"logout\"; token: string }; publicarLogout(token: string): void publica { tipo: \"logout\", token } com o token da sessão encerrada; ouvirSessaoEntreAbas ignora logout sem token texto não vazio (sem a chave, vazio, número ou null) e entrega o logout válido só com tipo e token (chaves extras descartadas). SESSAOPROVIDER: o logout de outra aba só desloga esta aba quando o token atual dela (obterToken()) é igual ao token da mensagem — inclusive durante a restauração (\"carregando\"); com outro token (login novo nesta aba, ou token já trocado por uma renovação) ou sem token nesta aba, é ignorado (a sessão e o token continuam, sem mensagem); se esta aba adotou o token renovado publicado por outra aba e aquela aba sai, o token é o mesmo e esta aba também sai. sair() publica o token que estava em uso no momento do sair (lido antes de limparToken; após adotar um token de outra aba, publica o adotado). Substitui o \"sair() publica { tipo: \\\"logout\\\" }\" e o \"logout de outra aba → limpa a sessão\" incondicional descritos acima.",
+      "status": "implementado",
+      "testes": [
+        "src/sessao/renovacaoSessao.voltarAba.test.ts",
+        "src/sessao/sessaoEntreAbas.test.ts",
+        "src/sessao/renovacaoSessao.entreAbas.test.ts",
+        "src/sessao/SessaoProvider.entreAbas.test.tsx",
+        "src/sessao/renovacaoSessao.tempoLimite.test.ts",
+        "src/sessao/SessaoProvider.restauracaoEntreAbas.test.tsx"
+      ],
+      "historico": [
+        {
+          "data": "2026-11-30",
+          "alteracao": "Criação do requisito (TDD), parcial. Motivação: o Swagger de produção 2026-11-30d (premiacoes.yaml, POST /renovar-token) orienta a renovar ao voltar à aba ou da suspensão, a fazer uma renovação por vez e a compartilhar o token novo entre abas (duas renovações simultâneas fazem a segunda receber 401 \"nao autenticado\"). Testes de (c) e (d) escritos em renovacaoSessao.voltarAba.test.ts (timers falsos, visibilitychange simulado). Os itens (a) e (b) ficaram sem testes: o token da sessão está em sessionStorage, que não é compartilhado entre abas nem dispara o evento storage em outra aba, então \"ouvir o storage na chave atual\" não funcionaria em produção; aguardando a decisão do mecanismo (ver descrição)."
+        },
+        {
+          "data": "2026-11-30",
+          "alteracao": "Itens (a) e (b) especificados e testados. Motivação: decisão do orquestrador de 30/11/2026 de compartilhar a sessão entre abas por BroadcastChannel (canal \"ped-sessao\"), mantendo o token em sessionStorage (RF-04), porque o sessionStorage é separado por aba e não dispara o evento storage em outra aba. Testes criados: sessaoEntreAbas.test.ts (unitário do módulo: nome do canal, formato das mensagens, mensagens inválidas ignoradas, parar, ambiente sem BroadcastChannel), renovacaoSessao.entreAbas.test.ts (publicação no renovado true; adoção do token de outra aba com reagendamento; expiraEm null; parar; (b) 401 de requisição com o token antigo repetida com o token adotado; sem BroadcastChannel) e SessaoProvider.entreAbas.test.tsx (adoção sem \"carregando\"; logout de outra aba volta ao login sem POST /api/logout; sair publica logout; sem BroadcastChannel). Os testes simulam o BroadcastChannel com uma classe falsa determinística (cada instância é uma aba). Nenhum teste da F2.15 precisou mudar."
+        },
+        {
+          "data": "2026-11-30",
+          "alteracao": "Cobertura complementar: tempo limite da renovação e resposta tardia da restauração após logout de outra aba. Motivação: correções da revisão de qualidade de 30/11/2026 (código já implementado, ainda sem teste). Testes criados: renovacaoSessao.tempoLimite.test.ts (TEMPO_LIMITE_RENOVACAO_MS = 60000; POST /renovar-token sem resposta em 60 s é tratado como falha de rede, libera a renovação em andamento e só tenta de novo numa próxima interação depois de pelo menos 30 s; a resposta tardia com renovado true ainda troca o token e o publica às outras abas) e SessaoProvider.restauracaoEntreAbas.test.tsx (com GET /api/ped/acesso da restauração pendente e logout recebido de outra aba, a resposta tardia 200 não reabre a sessão — continua anonimo, sem token e sem mensagem — e a falha tardia 500 ou de rede não exibe mensagem). Status mantido."
+        },
+        {
+          "data": "2026-12-01",
+          "alteracao": "Mensagem de logout entre abas passa a identificar a sessão encerrada ({ tipo: \"logout\", token }; publicarLogout(token)) e só desloga a aba com o mesmo token; aba com outro token (login novo) ou sem token ignora; logout sem token válido é descartado pelo validador de ouvirSessaoEntreAbas. Motivação: revisão de qualidade de 30/11/2026 — evitar que o Sair de uma aba com sessão antiga derrube um login novo feito em outra aba (o canal é same-origin e o token já trafega em token-renovado). Testes alterados: src/sessao/sessaoEntreAbas.test.ts (publicarLogout(token) envia o token; logout com token na ordem das mensagens; logout sem token, com token vazio, numérico ou null ignorado; logout entregue sem chaves extras; demais chamadas passam o token), src/sessao/SessaoProvider.entreAbas.test.tsx (logout com o mesmo token volta ao login; com outro token ou sem token a sessão continua; token adotado de outra aba + logout com ele sai; logout com o token anterior já trocado é ignorado; sair() publica o token em uso, inclusive o adotado; sem sessão, logout com token não causa erro) e src/sessao/SessaoProvider.restauracaoEntreAbas.test.tsx (logout com o token salvo durante a restauração; logout com outro token durante a restauração é ignorado e a resposta 200 abre a sessão). Nenhum teste removido. Status: implementado → em-alteracao."
+        },
+        {
+          "data": "2026-12-01",
+          "alteracao": "Cobertura complementar: restauração da sessão pendente, logout de outra aba com o mesmo token, login novo nesta aba e só então a resposta tardia de GET /api/ped/acesso da restauração — falha 500 ou de rede não apaga o token novo nem mostra erro; um 200 tardio não troca o acesso do login novo. Motivação: correção do qualidade-testes de 01/12/2026 em SessaoProvider.tsx (a restauração guarda o token do início e ignora a resposta quando o token atual mudou; antes a falha tardia derrubava o login novo e o 200 tardio aplicava o acesso antigo). Testes criados (unitários, 3): SessaoProvider.restauracaoEntreAbas.test.tsx, bloco \"login novo feito antes da resposta tardia da restauração\". Status mantido."
+        }
+      ]
+    },
+    {
       "id": "F3.1",
       "titulo": "Serviço de tipos de apontamento",
       "descricao": "RF-12, RF-13, RF-14, RF-15, INT-01 — src/services/tiposService.ts: listarTipos() faz GET /ped/tipos-apontamento e converte cada item com paraTipoApontamento (ignora o campo \"usuarios\" devolvido ao Admin; quantidades ausentes viram 0); resposta 2xx que não é lista (objeto ou corpo vazio) rejeita com ApiError(status, MENSAGEM_RESPOSTA_INVALIDA). excluirTipo(id) faz DELETE /ped/tipos-apontamento/{id} sem corpo e resolve undefined (204 ou 200). criarTipo({ nome, usuarios }) faz POST /ped/tipos-apontamento com o corpo em JSON e atualizarTipo(id, { usuarios }) faz PUT /ped/tipos-apontamento/{id} (usados só a partir da F3.4/F3.5; testados apenas URL, método e corpo). Erros HTTP ({mensagem} 400/403/404/500) e falha de rede chegam como ApiError com a mensagem da API ou a padrão do status. TIPOS_FIXOS: readonly string[] com os 7 fixos na ordem da API (Comercial, Financeiro, Recursos Humanos, Tecnologia da Informação, Fiscal, Processos, Contabilidade). Exporta ORIGEM_FIXO = 'Fixo' e ORIGEM_PERSONALIZADO = 'Personalizado' (tipo OrigemTipo de F1.12). Validação das respostas: listarTipos rejeita com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA) se algum item da lista estiver fora do formato (sem id numérico, nome ou origem em texto; item nulo) — itens inválidos não são ignorados; criarTipo e atualizarTipo devolvem o tipo convertido para o domínio (camelCase, quantidades ausentes como 0) e rejeitam com ApiError(MENSAGEM_RESPOSTA_INVALIDA) quando o corpo 2xx está vazio ou fora do formato. A lista de grupos (A-02) fica fora desta atividade. ALTERAÇÃO DE 06/11/2026 (A-02 resolvida — prevalece sobre o texto acima onde houver conflito): TipoApontamento (src/types/dominio.ts) ganha grupos: ReferenciaNomeada[] | null e usuarios: ReferenciaNomeada[] | null. listarTipos converte \"grupos\" e \"usuarios\" ([{ id, nome }], só id e nome, campos extras descartados; listas vazias continuam []; null ou ausentes viram null — visão do Preenchedor) — não ignora mais \"usuarios\". O teste de paraTipoApontamento da F1.3 (src/services/adaptadores.test.ts) não muda: a conversão de grupos/usuarios pode ficar no tiposService (ex.: { ...paraTipoApontamento(item), grupos, usuarios }). Nova listarGrupos(filtros?: { busca?: string }): Promise<GrupoErp[]> — GET /ped/grupos, com ?busca= quando a busca não é vazia nem só espaços; export interface GrupoErp { id: number; nome: string; quantidadeUsuarios: number; tipos: ReferenciaNomeada[] } (\"quantidade usuarios\" ausente/null → 0; \"tipos\" ausente/null → []); resposta que não é lista ou com item sem id numérico/nome em texto (ou nulo) rejeita com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA). NovoTipo passa a { nome: string; grupos: number[]; usuarios: number[] } e criarTipo envia exatamente { nome, grupos, usuarios } (as duas listas, mesmo vazias). AtualizacaoTipo passa a { grupos?: number[]; usuarios?: number[] } e atualizarTipo envia só as chaves informadas ({ grupos } não leva a chave usuarios e vice-versa; lista vazia vai como []). Regra \"2xx = gravado\" em criarTipo e atualizarTipo (Promise<TipoApontamento | null>): 2xx com o tipo válido na raiz ou no envelope { tipo } (com ou sem mensagem) devolve o tipo convertido; qualquer outro 2xx (vazio, 204, só { mensagem }, { id }, tipo incompleto) resolve null, sem erro. Erros HTTP (inclusive 400 \"informe ao menos um grupo ou usuario\") e de rede seguem como ApiError. ALTERAÇÃO DE 06/11/2026 (usuários com \"id colaborador\"): cada usuário vinculado de um tipo aceita \"id colaborador\" (número) ou id (número), com nome em texto, e é convertido para { id, nome } no domínio (id = \"id colaborador\" quando vier essa chave; a chave \"id colaborador\" não vai para o domínio); listas mistas são aceitas na ordem da API. Usuário sem nenhum dos dois ids numéricos (ex.: \"id colaborador\" em texto ou null) ou sem nome em texto continua inválido: em listarTipos rejeita a lista com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA); em criarTipo/atualizarTipo o tipo não é reconhecido (resolve null). Grupos continuam exigindo { id, nome }. A mesma regra vale para converterTipoGravado (resposta de POST/PUT, na raiz ou em { tipo }).",
@@ -877,6 +925,10 @@
         {
           "data": "2026-11-06",
           "alteracao": "Requisito alterado (decorrente da F3.1): a tela deve carregar a resposta real da API com usuários em \"id colaborador\". Motivação: bug real em 06/11/2026 — a aba Tipos exibia \"Resposta inválida do servidor.\" ao carregar. O documento do back-end mostrava \"usuarios\" como [{ id, nome }], mas a resposta real de GET /api/ped/tipos-apontamento (enviada pelo usuário; 7 tipos fixos) traz [{ \"id colaborador\": 985, \"nome\": \"Preenchedor\" }], e o validador (ehReferencia em tiposService.ts) exigia \"id\", derrubando a lista inteira. Teste criado em src/pages/tipos/TiposPage.integration.test.tsx: com a resposta real, a tabela lista os 7 fixos, sem alerta/\"Resposta inválida do servidor.\", com \"1 usuário vinculado\" em todos, 1 apontamento em Tecnologia da Informação e menu só com \"Editar grupos\". Status em-alteracao."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -958,6 +1010,10 @@
         {
           "data": "2026-11-24",
           "alteracao": "Requisito alterado (implementado → em-alteracao) pela atividade F1.18. Teste criado: src/isolamentoDashboards.test.ts (estático: lê o texto dos arquivos de src/ por import.meta.glob com ?raw e resolve as importações; sem CSS nem módulos de src/pages/dashboards/ fora dessa pasta, exceto a DashboardsPage nas rotas e no auxiliar de testes; SeletorBusca em src/components/ e não em src/pages/dashboards/; o componente não importa de src/pages/). Nenhum teste alterado ou removido; F3.5 (mesma SecaoVinculosTipo) continua com os testes inalterados como regressão. Motivação: refatoração F1.18 sugerida pela revisão de qualidade de 06/11/2026 (o SeletorBusca está em src/pages/dashboards/ e a aba Tipos depende do código e do CSS de dashboards, carregado por ele) e o defeito do Enter: dentro do formulário de dashboard, Enter na busca do SeletorBusca dispara o envio implícito e grava o dashboard sem o usuário pedir (corrigido só em Tipos, em SecaoVinculosTipo)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -995,6 +1051,10 @@
         {
           "data": "2026-11-18",
           "alteracao": "Requisito alterado: dropdowns de vínculo fecham ao clicar fora e com Esc. Testes acrescentados em src/pages/tipos/TiposPage.edicao.integration.test.tsx (describe \"dropdowns de vínculo fecham ao clicar fora e com Esc\": clique no título fecha \"Selecionar usuário\" com o diálogo aberto; Esc em \"Buscar grupo\" fecha só a lista e devolve o foco). Nenhum teste alterado ou removido. Status em-alteracao. Motivação: pedido do responsável em 18/11/2026 (\"no componente de dropdown colocar de padrão que ao clicar fora do dropdown ele fecha\"); hoje o dropdown com busca do formulário de dashboard e dos vínculos de tipo só fecha pelo próprio botão, e o usuário espera o comportamento padrão de qualquer lista suspensa."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -1074,6 +1134,10 @@
         {
           "data": "2026-11-09",
           "alteracao": "Requisito alterado: coluna \"Indicadores\" com indicadores vindos como lista de nomes (depende da conversão da F4.1). Testes novos: TabelaApontamentos.test.tsx (indicadores com id null; já passa, a tabela só usa o nome), ApontamentosPage.test.tsx (lista de nomes → \"Margem, Ticket médio\") e ApontamentosPage.integration.test.tsx (resposta real da API). Motivação: bug relatado pelo usuário em 09/11/2026 (\"na aba de apontamentos não está mostrando os indicadores vinculados\"); a resposta real de GET /api/ped/apontamentos enviada pelo usuário confirma que indicadores vem como lista de nomes (texto), como em dados externos, e paraReferenciaNomeada gerava { id: undefined, nome: undefined } sem erro, deixando a coluna vazia. docs/backend/API (24).md não define o formato."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -1163,6 +1227,10 @@
         {
           "data": "2026-11-18",
           "alteracao": "Requisito alterado: tipos relidos ao abrir \"Novo apontamento\". Testes criados: src/pages/apontamentos/ApontamentosPage.tiposAtualizados.test.tsx (unitário com ProvedorSessaoFalso: abrir chama recarregarAcesso; cada abertura chama de novo; com a releitura pendente o select mostra os tipos atuais e o POST sai; troca do acesso com o diálogo aberto atualiza as opções sem apagar o nome) e src/pages/apontamentos/ApontamentosPage.tiposAtualizados.integration.test.tsx (integração: caso real 7 fixos → \"Departamento Pessoal\" id 8 escolhido e enviado no POST; releitura pendente não bloqueia nem volta ao \"Carregando...\"; resposta com o diálogo aberto preserva o nome; 500/rede mantêm a lista sem erro; 401 volta ao login; cada abertura relê; Preenchedor vinculado por outro usuário vê o tipo). Nenhum teste existente alterado ou removido (nenhum exigia contagem exata de GET /api/ped/acesso com o diálogo aberto). Status em-alteracao. Motivação: pedido do responsável em 18/11/2026 (\"implemente a opção A\" de docs/backend/PROPOSTA-tipos-no-acesso.md). O campo Tipo do \"Novo apontamento\" e do \"Novo dado externo\" lista acesso.tipos (GET /api/ped/acesso), lido só no login/recarga; um tipo criado ou vinculado depois (caso real: \"Departamento Pessoal\", id 8, visível na \"contagem por tipo\" de GET /api/ped/apontamentos) não aparecia até um novo login."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -1211,6 +1279,10 @@
         {
           "data": "2026-11-05",
           "alteracao": "Correção concluída: 2xx sem o item resolve null, com recarga da lista e sem erro, para ativar/desativar apontamento, ativar/desativar dado externo e concluir construção; testes separados por requisito; 100% dos testes do requisito passando."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -1387,6 +1459,10 @@
         {
           "data": "2026-11-09",
           "alteracao": "Em alteração por dependência: o teste \"Admin vê Concluir construção, Ativar/Desativar e Excluir\" (src/pages/dados-externos/DadosExternosPage.test.tsx) passa a esperar \"Configurações\" no menu do dado ativo, pela nova ação do Admin (F5.16). TabelaDadosExternos.test.tsx não muda (as props novas da tabela são opcionais). Motivação: em 09/11/2026 (tarde) o back-end publicou o contrato da integração do dado externo (docs/backend/FRONT-integracao-dado-externo.md e a seção \"Integração do dado externo (2026-11-09)\" de docs/backend/API (25).md). A modal \"Concluir construção\" tinha sido feita \"só a tela\" (PUT concluir só com o identificador, variáveis numa rota proposta pelo front, validação só local); agora o back exige os quatro campos no concluir (quebra de contrato: só o identificador devolve 400), publica as rotas reais de variáveis, validação, configurações e pendentes, e o usuário pediu \"faça as mudanças\", decidindo a validação em tempo real híbrida \"front primeiro, back depois\"."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -1469,6 +1545,10 @@
         {
           "data": "2026-11-18",
           "alteracao": "Requisito alterado: tipos relidos ao abrir \"Novo dado externo\". O diálogo e o campo Tipo são comuns às variantes Admin (F5.5) e de pedido (F5.6) e estão descritos na F5.4, por isso o teste foi vinculado a ela; F5.5 e F5.6 não mudam. Teste criado: src/pages/dados-externos/DadosExternosPage.tiposAtualizados.integration.test.tsx (integração: caso real com Admin, \"Departamento Pessoal\" id 8 enviado no POST; Validador e Preenchedor veem o tipo novo na variante de pedido; releitura pendente não bloqueia e a resposta preserva o que foi digitado; 500/rede mantêm a lista sem erro; 401 volta ao login; cada abertura relê). Nenhum teste removido. Status em-alteracao. Motivação: pedido do responsável em 18/11/2026 (\"implemente a opção A\" de docs/backend/PROPOSTA-tipos-no-acesso.md). O campo Tipo do \"Novo apontamento\" e do \"Novo dado externo\" lista acesso.tipos (GET /api/ped/acesso), lido só no login/recarga; um tipo criado ou vinculado depois (caso real: \"Departamento Pessoal\", id 8, visível na \"contagem por tipo\" de GET /api/ped/apontamentos) não aparecia até um novo login."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -1677,6 +1757,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao) por dependência da F5.1 (D1): DadosExternosPage.concluir.integration.test.tsx (sem mudança no arquivo) usa identificadoresApi() no formato real e só volta a mostrar as sugestões quando o serviço ler \"dados cadastrados\". DialogoConcluirConstrucao.test.tsx passa a usar identificadoresColeta() nas props, sem mudança de comportamento. Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2067,6 +2151,10 @@
         {
           "data": "2026-11-10",
           "alteracao": "Testes adequados à F6.10 (meta por filial) em src/pages/indicadores/useIndicadores.test.tsx: os alertas esperados do hook passam a incluir metaPendentePorFilial: 0 (lista padrão sem metas por filial). Nenhum teste removido; o comportamento do requisito não muda além disso. Motivação: pedido do usuário de 10/11/2026 (na aba Indicadores, a meta passa a ser cadastrada por filial: checkbox \"replicar para todas as filiais\" ativo por padrão; inativo → lista das filiais com a meta de cada uma; só na visão Todas as filiais; numa filial específica, cadastrar só para ela e alertar as filiais em branco); decisões do usuário: propor o contrato e implementar a tela (o back-end implementa depois), valer no cadastro e no \"Definir meta\", alerta na listagem (etiqueta e detalhes) e no sinal da aba — não no formulário."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2161,6 +2249,10 @@
         {
           "data": "2026-11-24",
           "alteracao": "Requisito alterado (implementado → em-alteracao). Teste criado: src/pages/indicadores/FormularioIndicador.enterBusca.test.tsx (Enter em \"Buscar apontamento\" com texto e vazia; Enter em \"Buscar dado externo\"; formulário válido sem gravar pelo Enter e \"Salvar\" depois enviando uma vez; Enter em Nome continua enviando). Nenhum teste alterado ou removido. Motivação específica: mesmo defeito da F1.18 (envio implícito pelo Enter numa busca dentro do formulário, que grava sem o usuário pedir), agora no dropdown do formulário de indicadores, apontado na revisão F12.1; pedido do orquestrador. Motivação: revisão de acessibilidade, responsividade e formatos pt-BR pedida pelo usuário em 24/11/2026 (\"faça as atividades que são possíveis ser executadas\"), atividades F12.1 e F12.2 do plano."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2270,6 +2362,10 @@
         {
           "data": "2026-11-05",
           "alteracao": "Implementação concluída (tela, hook, diálogos, formulário, meta, histórico, alertas no menu e serviço); 100% dos testes do requisito passando."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2488,6 +2584,10 @@
         {
           "data": "2026-11-26",
           "alteracao": "Requisito alterado pelo F7.16 (método de pontuação do dashboard) (implementado → em-alteracao). Teste alterado: src/services/dashboardsService.test.ts — as conversões completas da listagem e do detalhe (COMERCIAL, \"PED Mínimo\" e as respostas reais de 05/11 e 06/11/2026) passam a esperar metodoDePontuacao: null, pois os fixtures não trazem \"metodo de pontuacao\". Nenhum teste removido. Motivação: o back-end publicou o campo \"metodo de pontuacao\" (A-08, no ar desde 26/11/2026; Swagger de produção) na listagem e no detalhe."
+        },
+        {
+          "data": "2026-11-30",
+          "alteracao": "Testes adequados à F7.17 (D-5, Swagger de produção 2026-11-30d): Dashboard e Fechamento ganharam acessoRestrito: boolean (lido de \"acesso restrito\"; ausente → false), e as comparações de objeto inteiro em src/services/dashboardsService.test.ts (listagem e detalhe comparam o objeto inteiro) passaram a esperar acessoRestrito: false. Motivação: o back-end publicou em 30/11/2026 o campo \"acesso restrito\" (dashboards por filiais restritos ao administrador, decisão do negócio). Nenhum comportamento antigo removido."
         }
       ]
     },
@@ -2532,6 +2632,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Contrato final das faixas (F8.12*): opção \"Com problemas de faixa\" no filtro de situação. Teste alterado: DashboardsPage.test.tsx (opções do filtro). Motivação: o back-end implementou a proposta docs/propostas-backend/PROPOSTA-faixa-geral-e-situacao.md com divergências (docs/backend/RESPOSTA-faixa-geral-e-situacao.md, docs/backend/FRONT-faixa-geral-e-situacao.md e docs/backend/API (28).md, \"fase 5: faixas\"); atividade F8.12* do plano: adequar o front ao contrato final."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2592,13 +2696,17 @@
         {
           "data": "2026-11-05",
           "alteracao": "Indicador base da faixa e fórmula abaixo dos indicadores vinculados; indicador base só entre os indicadores vinculados (decisão do usuário, altera o RF-54); 100% dos testes do requisito passando."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
     {
       "id": "F7.5",
       "titulo": "Formulário de dashboard — vínculo e resumo de imagens",
-      "descricao": "RF-50, INT-02 — src/pages/dashboards/regrasDashboard.ts exporta VinculoFormulario { tipo: TipoVinculo | \"\"; itens: string[] }, ResumoImagens { quantidade, filiais, filiaisSemColaborador } e resumoImagens(vinculo, colaboradores) (sem mudança: por filiais = colaboradores das filiais + 1 imagem por filial sem colaborador; por cargos = colaboradores do cargo; por colaboradores = os escolhidos; filiais ordenadas pelo código). src/pages/dashboards/SecaoVinculo.tsx: SecaoVinculo({ valor, onChange, filiais, cargos, colaboradores, erroItens? }), como o dashModal do protótipo. Campo \"Vincular dashboard a\": dropdown (botão aria-label \"Tipo de vínculo do dashboard\", aria-haspopup listbox, aria-expanded, mostra o tipo atual) com listbox \"Tipo de vínculo do dashboard\" e as opções \"Filiais\" (\"Gera imagens só para as filiais escolhidas\"), \"Cargos de colaboradores\" (\"Gera imagens para todas as filiais\") e \"Colaboradores específicos\" (\"Gera imagens para as filiais dos colaboradores escolhidos\"), a atual com aria-selected true; escolher fecha o painel; outro tipo chama onChange({ tipo, itens: [] }); o mesmo tipo mantém os itens. Campo de itens com rótulo \"Filiais vinculadas\"/\"Cargos vinculados\"/\"Colaboradores vinculados\" e dropdown (botão \"Selecionar filial\"/\"Selecionar cargo de colaboradores\"/\"Selecionar colaborador\", aria-expanded; listbox com o nome do rótulo; opção = nome + subtexto; permanece aberto após escolher; só não escolhidos). Busca só em cargos (rótulo \"Buscar cargo\", placeholder \"Buscar cargo...\") e colaboradores (rótulo \"Buscar colaborador\", placeholder \"Buscar por nome, cargo ou filial...\"), sem acento/maiúsculas (cargo pelo nome; colaborador por nome, cargo ou filial); filiais sem busca. Em filiais, o painel começa com a opção \"Selecionar todas as filiais (N)\" (N = total de filiais, subtexto \"Adiciona todas as filiais de uma vez\"; escolhe todas na ordem da lista e fecha o painel) e há o botão \"Selecionar todas\" ao lado do rótulo, ambos enquanto houver filial não escolhida. Botão \"Limpar seleção\" com mais de um item escolhido (onChange({ tipo, itens: [] })). Vazios do painel: \"Nenhum resultado para a busca.\", \"Todas as filiais já foram adicionadas.\" / \"Todos os cargos já foram adicionados.\" / \"Todos os colaboradores já foram adicionados.\". Nomes: filial \"{código} - {nome}\" com \"N colaboradores\"/\"1 colaborador\"/\"Sem colaborador vinculado\"; cargo com \"N colaboradores\"; colaborador com \"{cargo} · Filial {filial}\". Lista \"Filiais escolhidas\"/\"Cargos escolhidos\"/\"Colaboradores escolhidos\" (item começa pelo nome; \"Remover {nome}\"); vazios \"Nenhuma filial selecionada.\" / \"Nenhum cargo selecionado.\" / \"Nenhum colaborador selecionado.\". Resumo: \"No encerramento serão geradas N imagens (uma por colaborador) nas filiais A, B.\" / \"... N imagens (uma por colaborador) na filial A.\" / \"No encerramento será gerada 1 imagem (uma por colaborador) na filial A.\"; filiais sem colaborador (frase do RF-50, sem mudança); zero: \"Nenhuma imagem será gerada: não há colaboradores nos itens escolhidos.\". No FormularioDashboard: o tipo começa em \"Cargos de colaboradores\" (padrão do protótipo; não existe mais \"Selecione o tipo de vínculo.\"); itens vazios: \"Selecione ao menos uma filial.\" / \"Selecione ao menos um cargo de colaboradores.\" / \"Selecione ao menos um colaborador.\" (limpo ao escolher item ou trocar o tipo). No DadosDashboard: filiais = códigos (texto), cargos = nomes, colaboradores = ids numéricos. FECHAR (alteração de 18/11/2026): o SeletorBusca (src/components/SeletorBusca.tsx desde a F1.18; antes src/pages/dashboards/SeletorBusca.tsx) ganha a prop opcional onFechar?: () => void. Com o painel aberto, pointerdown/mousedown fora do componente (botão + painel) fecha o painel chamando onFechar (sem onFechar, chama onAlternar, e só quando está aberto); com o painel fechado, clicar fora não chama nada. Clique dentro do painel (busca, área da lista/rolagem, mensagem, opção desabilitada) não fecha; clicar no próprio botão aberto fecha só pelo onAlternar (sem onFechar antes). Esc com o painel aberto (foco na busca, numa opção ou no botão) fecha pelo onFechar (ou onAlternar), devolve o foco ao botão e não se propaga (não fecha o Dialogo em volta); com o painel fechado o Esc não é tratado (o Dialogo fecha). Escolher uma opção continua chamando onEscolher e mantendo o painel aberto; a opção de ação (acaoInicial) segue com a própria ação. No vínculo: clicar fora (ex.: no rótulo \"Vincular dashboard a\", em \"Remover {item}\" ou no título do diálogo) fecha a lista de itens; Esc na busca fecha só a lista. O dropdown \"Vincular dashboard a\" (tipo de vínculo, em SecaoVinculo.tsx) segue o mesmo padrão: com a lista aberta, clique fora fecha sem trocar o tipo; clique dentro da lista não fecha; Esc (foco no botão ou numa opção) fecha, devolve o foco ao botão e não fecha o Dialogo em volta; escolher um tipo continua fechando e trocando o tipo. Fechar a lista de itens por clique fora ou Esc limpa a busca (ao reabrir, a busca está vazia e mostra todas as opções). PROMOÇÃO E ENTER (F1.18, alteração de 24/11/2026): o SeletorBusca passa a ficar em src/components/SeletorBusca.tsx, com a mesma interface (exporta SeletorBusca, SeletorBuscaProps, OpcaoSeletor, AcaoSeletor, ICONE_SETA e ICONE_REMOVER; mesmas props) e sem importar nada de src/pages/; src/pages/dashboards/SeletorBusca.tsx deixa de existir e SecaoVinculo, SecaoIndicadores e a aba Tipos importam de src/components/. Dentro de um <form>, Enter na busca do SeletorBusca (com ou sem texto) não envia o formulário; Enter numa opção focada continua escolhendo a opção (sem enviar); Enter em outro campo do formulário e o botão de envio continuam enviando. No formulário de dashboard, Enter em \"Buscar cargo\" e \"Buscar colaborador\" não chama onSalvar nem mostra os erros de validação do envio; na tela /dashboards, com o formulário válido, Enter em \"Buscar indicador\" ou \"Buscar colaborador\" não faz o POST /api/ped/dashboards (o diálogo continua aberto) e depois \"Salvar e criar tarefa no Bitrix\" grava uma vez. ALTERAÇÃO 25/11/2026 (F7.15): em dashboard não mensal, gravar exige o cálculo no período de cada indicador (ver F7.15).",
+      "descricao": "RF-50, INT-02 — src/pages/dashboards/regrasDashboard.ts exporta VinculoFormulario { tipo: TipoVinculo | \"\"; itens: string[] }, ResumoImagens { quantidade, filiais } (sem filiaisSemColaborador desde 30/11/2026) e resumoImagens(vinculo, colaboradores) (por filiais = uma imagem por filial escolhida, sem colaborador, sem depender da lista de colaboradores — RF-50 alterado em 30/11/2026, D-5; por cargos = colaboradores do cargo; por colaboradores = os escolhidos; filiais ordenadas pelo código). src/pages/dashboards/SecaoVinculo.tsx: SecaoVinculo({ valor, onChange, filiais, cargos, colaboradores, erroItens? }), como o dashModal do protótipo. Campo \"Vincular dashboard a\": dropdown (botão aria-label \"Tipo de vínculo do dashboard\", aria-haspopup listbox, aria-expanded, mostra o tipo atual) com listbox \"Tipo de vínculo do dashboard\" e as opções \"Filiais\" (\"Gera uma imagem por filial, sem colaborador\"), \"Cargos de colaboradores\" (\"Gera imagens para todas as filiais\") e \"Colaboradores específicos\" (\"Gera imagens para as filiais dos colaboradores escolhidos\"), a atual com aria-selected true; escolher fecha o painel; outro tipo chama onChange({ tipo, itens: [] }); o mesmo tipo mantém os itens. Campo de itens com rótulo \"Filiais vinculadas\"/\"Cargos vinculados\"/\"Colaboradores vinculados\" e dropdown (botão \"Selecionar filial\"/\"Selecionar cargo de colaboradores\"/\"Selecionar colaborador\", aria-expanded; listbox com o nome do rótulo; opção = nome + subtexto; permanece aberto após escolher; só não escolhidos). Busca só em cargos (rótulo \"Buscar cargo\", placeholder \"Buscar cargo...\") e colaboradores (rótulo \"Buscar colaborador\", placeholder \"Buscar por nome, cargo ou filial...\"), sem acento/maiúsculas (cargo pelo nome; colaborador por nome, cargo ou filial); filiais sem busca. Em filiais, o painel começa com a opção \"Selecionar todas as filiais (N)\" (N = total de filiais, subtexto \"Adiciona todas as filiais de uma vez\"; escolhe todas na ordem da lista e fecha o painel) e há o botão \"Selecionar todas\" ao lado do rótulo, ambos enquanto houver filial não escolhida. Botão \"Limpar seleção\" com mais de um item escolhido (onChange({ tipo, itens: [] })). Vazios do painel: \"Nenhum resultado para a busca.\", \"Todas as filiais já foram adicionadas.\" / \"Todos os cargos já foram adicionados.\" / \"Todos os colaboradores já foram adicionados.\". Nomes: filial \"{código} - {nome}\", sem subtexto (não mostra quantidade de colaboradores nem \"Sem colaborador vinculado\" desde 30/11/2026); cargo com \"N colaboradores\"; colaborador com \"{cargo} · Filial {filial}\". Lista \"Filiais escolhidas\"/\"Cargos escolhidos\"/\"Colaboradores escolhidos\" (item começa pelo nome; \"Remover {nome}\"); vazios \"Nenhuma filial selecionada.\" / \"Nenhum cargo selecionado.\" / \"Nenhum colaborador selecionado.\". Resumo: \"No encerramento serão geradas N imagens (uma por colaborador) nas filiais A, B.\" / \"... N imagens (uma por colaborador) na filial A.\" / \"No encerramento será gerada 1 imagem (uma por colaborador) na filial A.\"; filiais sem colaborador (frase do RF-50, sem mudança); zero: \"Nenhuma imagem será gerada: não há colaboradores nos itens escolhidos.\". No FormularioDashboard: o tipo começa em \"Cargos de colaboradores\" (padrão do protótipo; não existe mais \"Selecione o tipo de vínculo.\"); itens vazios: \"Selecione ao menos uma filial.\" / \"Selecione ao menos um cargo de colaboradores.\" / \"Selecione ao menos um colaborador.\" (limpo ao escolher item ou trocar o tipo). No DadosDashboard: filiais = códigos (texto), cargos = nomes, colaboradores = ids numéricos. FECHAR (alteração de 18/11/2026): o SeletorBusca (src/components/SeletorBusca.tsx desde a F1.18; antes src/pages/dashboards/SeletorBusca.tsx) ganha a prop opcional onFechar?: () => void. Com o painel aberto, pointerdown/mousedown fora do componente (botão + painel) fecha o painel chamando onFechar (sem onFechar, chama onAlternar, e só quando está aberto); com o painel fechado, clicar fora não chama nada. Clique dentro do painel (busca, área da lista/rolagem, mensagem, opção desabilitada) não fecha; clicar no próprio botão aberto fecha só pelo onAlternar (sem onFechar antes). Esc com o painel aberto (foco na busca, numa opção ou no botão) fecha pelo onFechar (ou onAlternar), devolve o foco ao botão e não se propaga (não fecha o Dialogo em volta); com o painel fechado o Esc não é tratado (o Dialogo fecha). Escolher uma opção continua chamando onEscolher e mantendo o painel aberto; a opção de ação (acaoInicial) segue com a própria ação. No vínculo: clicar fora (ex.: no rótulo \"Vincular dashboard a\", em \"Remover {item}\" ou no título do diálogo) fecha a lista de itens; Esc na busca fecha só a lista. O dropdown \"Vincular dashboard a\" (tipo de vínculo, em SecaoVinculo.tsx) segue o mesmo padrão: com a lista aberta, clique fora fecha sem trocar o tipo; clique dentro da lista não fecha; Esc (foco no botão ou numa opção) fecha, devolve o foco ao botão e não fecha o Dialogo em volta; escolher um tipo continua fechando e trocando o tipo. Fechar a lista de itens por clique fora ou Esc limpa a busca (ao reabrir, a busca está vazia e mostra todas as opções). PROMOÇÃO E ENTER (F1.18, alteração de 24/11/2026): o SeletorBusca passa a ficar em src/components/SeletorBusca.tsx, com a mesma interface (exporta SeletorBusca, SeletorBuscaProps, OpcaoSeletor, AcaoSeletor, ICONE_SETA e ICONE_REMOVER; mesmas props) e sem importar nada de src/pages/; src/pages/dashboards/SeletorBusca.tsx deixa de existir e SecaoVinculo, SecaoIndicadores e a aba Tipos importam de src/components/. Dentro de um <form>, Enter na busca do SeletorBusca (com ou sem texto) não envia o formulário; Enter numa opção focada continua escolhendo a opção (sem enviar); Enter em outro campo do formulário e o botão de envio continuam enviando. No formulário de dashboard, Enter em \"Buscar cargo\" e \"Buscar colaborador\" não chama onSalvar nem mostra os erros de validação do envio; na tela /dashboards, com o formulário válido, Enter em \"Buscar indicador\" ou \"Buscar colaborador\" não faz o POST /api/ped/dashboards (o diálogo continua aberto) e depois \"Salvar e criar tarefa no Bitrix\" grava uma vez. ALTERAÇÃO 25/11/2026 (F7.15): em dashboard não mensal, gravar exige o cálculo no período de cada indicador (ver F7.15). ALTERAÇÃO DE 30/11/2026 (D-5): no vínculo por filiais o resumo conta uma imagem por filial escolhida — \"No encerramento serão geradas N imagens (uma por filial) nas filiais A, B.\" / \"No encerramento será gerada 1 imagem (uma por filial) na filial A.\" (quantidade com separador de milhar), sem a frase da filial sem colaborador nem \"Filial (sem colaborador vinculado)\"; cargos e colaboradores continuam \"(uma por colaborador)\". Com o tipo Filiais, a seção mostra o aviso \"A prévia, as imagens e os PDFs deste dashboard ficam visíveis só para administradores.\" (só nesse tipo). O bloqueio da troca de vínculo pelo Validador é da F7.17.",
       "status": "implementado",
       "testes": [
         "src/pages/dashboards/regrasDashboard.vinculo.test.ts",
@@ -2641,6 +2749,14 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado pelo F7.15 (cálculo no período dos indicadores em dashboard não mensal). Testes alterados: src/pages/dashboards/DashboardsPage.enterBusca.integration.test.tsx — o preenchimento do cadastro semestral passou a escolher o cálculo no período de cada indicador (sem ele, salvar é barrado). Nenhum teste removido. Motivação: pedido do usuário de 25/11/2026 (\"quando um dashboard não for mensal, para cada indicador precisa ter um campo dropdown pedindo se serão somados os valores, realizada a média ou utilizado somente o último valor\", com o aviso de que o sistema usa o resultado mensal dos meses do período); em dashboards bimestrais, trimestrais, semestrais e anuais o resultado do período é composto pelos resultados mensais, e cada indicador precisa dizer como esses meses se combinam. Contrato proposto ao back-end em docs/propostas-backend/PROPOSTA-calculo-no-periodo-dashboard.md."
+        },
+        {
+          "data": "2026-11-30",
+          "alteracao": "RF-50 alterado (D-5, decisão do negócio de 30/11/2026; Swagger de produção 2026-11-30d e docs/propostas-backend/RESPOSTA-D5-dashboard-de-filial-2026-11-30.md). Motivação: o back-end gera uma imagem por filial, sem colaborador, e o front seguia o documento de requisitos antigo (uma imagem por colaborador da filial + \"Filial (sem colaborador vinculado)\"), mostrando a quantidade de colaboradores e somando-os no total de imagens. Testes adequados: SecaoVinculo.test.tsx (subtexto \"Gera uma imagem por filial, sem colaborador\"; opções e escolhidos de filial sem quantidade de colaboradores; resumo \"(uma por filial)\" contando uma imagem por filial; os testes da frase \"Filial (sem colaborador vinculado)\" foram substituídos por \"filial sem colaborador também gera a sua imagem\"; novos testes do aviso de acesso restrito), regrasDashboard.vinculo.test.ts (ResumoImagens sem filiaisSemColaborador; por filiais = quantidade de filiais, independente dos colaboradores) e FormularioDashboard.vinculo.test.tsx (\"Selecionar todas\" = 4 imagens, uma por filial). docs/PED — Cadastro e Preenchimento Documento de Requisitos.md: RF-50 (e a frase do RF-53) atualizados."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2698,6 +2814,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado pelo F7.15 (cálculo no período dos indicadores em dashboard não mensal). Testes alterados: src/pages/dashboards/DashboardsPage.metaViaApi.integration.test.tsx — o cadastro semestral passou a escolher o cálculo no período do indicador antes de salvar. Nenhum teste removido. Motivação: pedido do usuário de 25/11/2026 (\"quando um dashboard não for mensal, para cada indicador precisa ter um campo dropdown pedindo se serão somados os valores, realizada a média ou utilizado somente o último valor\", com o aviso de que o sistema usa o resultado mensal dos meses do período); em dashboards bimestrais, trimestrais, semestrais e anuais o resultado do período é composto pelos resultados mensais, e cada indicador precisa dizer como esses meses se combinam. Contrato proposto ao back-end em docs/propostas-backend/PROPOSTA-calculo-no-periodo-dashboard.md."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2747,6 +2867,10 @@
         {
           "data": "2026-11-26",
           "alteracao": "Requisito alterado pelo F7.16 (método de pontuação do dashboard) (implementado → em-alteracao). Testes alterados: src/pages/dashboards/FormularioDashboard.previa.test.tsx (ESPERADO e o envio do \"PED Lojas\" passam a ter metodoDePontuacao: 'padrao' em onPrevia/onSalvar) e src/pages/dashboards/DashboardsPage.cadastro.integration.test.tsx (CORPO_ESPERADO da prévia e do POST passa a ter \"metodo de pontuacao\": \"padrao\"). Nenhum teste removido. Motivação: o back-end publicou o campo \"metodo de pontuacao\" (A-08, no ar desde 26/11/2026; Swagger de produção) e o cadastro passa a enviá-lo (\"Padrão\" já selecionado)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2829,6 +2953,10 @@
         {
           "data": "2026-11-06",
           "alteracao": "Testes adequados (DialogoHistoricoDashboard.test.tsx): \"Tarefa nº 31\" virou \"Tarefa #31\"; o registro sem tarefa também não mostra \"Aguardando envio ao Bitrix\"; criados \"tarefa bitrix com id null: o histórico carrega e mostra Aguardando envio ao Bitrix\" e \"número com status aguardando_envio mostra o rótulo no lugar do número\". Nenhum teste removido. Motivação: adequar o front às mudanças publicadas pelo back-end (FRONT-tarefas-bitrix.md, seção 3: número como #328169, rótulo para aguardando_envio; o id vem null enquanto a tarefa não foi enviada, inclusive no histórico), decisão do usuário de 06/11/2026."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -2908,13 +3036,17 @@
         {
           "data": "2026-11-26",
           "alteracao": "Requisito alterado pelo F7.16 (método de pontuação do dashboard) (implementado → em-alteracao). Teste alterado: src/pages/dashboards/FormularioDashboard.calculoNoPeriodo.test.tsx — ESPERADO_TRIMESTRAL (dados exatos de onSalvar/onPrevia no cadastro) passa a ter metodoDePontuacao: 'padrao'. Nenhum teste removido; o comportamento do cálculo no período não muda. Motivação: o back-end publicou o campo \"metodo de pontuacao\" (A-08, no ar desde 26/11/2026; Swagger de produção) e o formulário passa a enviá-lo sempre."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
     {
       "id": "F7.16",
       "titulo": "Método de pontuação do dashboard",
-      "descricao": "Contrato: A-08 do back-end, no ar desde 26/11/2026 (Swagger de produção, prod-2611b/ped.yaml). Campo \"metodo de pontuacao\": texto nullable, até 40 caracteres; opcional no POST e no PUT de /api/ped/dashboards e no POST .../previa-tarefa (ausente: no cadastro vale padrao; na edição mantém o atual); código inválido = 400 \"metodo de pontuacao invalido: use um destes: padrao\"; vem na listagem e no detalhe. TIPOS (src/types/dominio.ts): lista fixa METODOS_PONTUACAO = ['padrao'] as const, type MetodoPontuacao = (typeof METODOS_PONTUACAO)[number] e ROTULOS_METODO_PONTUACAO: Readonly<Record<MetodoPontuacao, string>> = { padrao: 'Padrão' } (acrescentar um método = incluir o código e o rótulo); Dashboard ganha metodoDePontuacao: string | null (string, não o enum, para guardar um código removido no back-end); DadosDashboard ganha metodoDePontuacao?: MetodoPontuacao. ADAPTADORES (src/services/adaptadores.ts): DashboardApi ganha 'metodo de pontuacao'?: string | null e paraDashboard lê o campo (ausente ou null → null; código fora da lista mantido como veio); CorpoDashboard ganha 'metodo de pontuacao'?: MetodoPontuacao e paraCorpoDashboard o inclui só quando metodoDePontuacao é informado (sem ele, a chave é omitida). SERVIÇO (dashboardsService.ts): listagem e detalhe aceitam \"metodo de pontuacao\" ausente, null ou texto (qualquer código, sem rejeitar a lista); valor que não é texto (número, objeto, booleano) → ApiError(200, \"Resposta inválida do servidor.\"), como os demais campos; POST, PUT e previa-tarefa enviam o campo pelo paraCorpoDashboard; o 400 chega como ApiError com a mensagem do back-end. FORMULÁRIO (FormularioDashboard, sem props novas): campo obrigatório \"Método de pontuação\" (Select nativo, aria-required) com uma opção por método de METODOS_PONTUACAO, com o rótulo de ROTULOS_METODO_PONTUACAO; no cadastro já vem \"Padrão\" selecionado; na edição vem do metodoDePontuacao do detalhe, e null ou ausente seleciona \"Padrão\"; código fora da lista (método indisponível) aparece como a opção \"{código} (indisponível)\", selecionada, ao lado das opções da lista; salvar com ela mostra no campo o erro \"Escolha um método de pontuação disponível.\" (aria-invalid e descrição acessível) e não chama onSalvar (com ou sem \"Enviar tarefa à TI\"); escolhido um método da lista, o erro some no próximo envio e onSalvar recebe o método. onSalvar e onPrevia recebem metodoDePontuacao em todos os casos válidos (cadastro: 'padrao'). Os 400 do back-end (ex.: método inválido) aparecem no alerta do diálogo, que continua aberto, como os demais erros da gravação. PRÉVIA DO FECHAMENTO (DialogoPreviaFechamento, altera a F10.4): na lista pesquisável \"Imagem\", a pontuação da descrição de uma imagem com pontuacao.calculada false e motivo passa a ser \"Não calculada: {motivo}\" (texto do motivo como vem do back-end; ex.: \"Não calculada: Metodo de pontuacao indisponivel\" e \"Não calculada: unidade sem tabela de faixas\"), no lugar de \"Sem pontuação\"; sem motivo (null ou ausente), continua \"Sem pontuação\"; calculada, continua o número formatado. ENCERRAMENTO: o 400 \"o metodo de pontuacao deste dashboard esta indisponivel; corrija o metodo antes de encerrar o periodo\" aparece na confirmação (DialogoEncerrarFechamento), que continua aberta, como os demais 400 (comportamento atual, coberto pelo teste de integração). Auxiliares de teste: src/test/dashboardsFalsos.ts (DashboardApiFalso ganha 'metodo de pontuacao'?: string | null, ausente nos dashboards falsos e nas respostas reais de 05/11 e 06/11) e src/test/previaFalsos.ts (MOTIVO_METODO_INDISPONIVEL_API, MENSAGEM_ENCERRAR_METODO_INDISPONIVEL_API, pontuacaoMetodoIndisponivelApi, previaComercialMetodoIndisponivelApi, previaGerentesMetodoIndisponivelApi).",
+      "descricao": "Contrato: A-08 do back-end, no ar desde 26/11/2026 (Swagger de produção, prod-2611b/ped.yaml). Campo \"metodo de pontuacao\": texto nullable, até 40 caracteres; opcional no POST e no PUT de /api/ped/dashboards e no POST .../previa-tarefa (ausente: no cadastro vale padrao; na edição mantém o atual); código inválido = 400 \"metodo de pontuacao invalido: use um destes: padrao\"; vem na listagem e no detalhe. TIPOS (src/types/dominio.ts): lista fixa METODOS_PONTUACAO = ['padrao'] as const, type MetodoPontuacao = (typeof METODOS_PONTUACAO)[number] e ROTULOS_METODO_PONTUACAO: Readonly<Record<MetodoPontuacao, string>> = { padrao: 'Padrão' } (acrescentar um método = incluir o código e o rótulo); Dashboard ganha metodoDePontuacao: string | null (string, não o enum, para guardar um código removido no back-end); DadosDashboard ganha metodoDePontuacao?: MetodoPontuacao. ADAPTADORES (src/services/adaptadores.ts): DashboardApi ganha 'metodo de pontuacao'?: string | null e paraDashboard lê o campo (ausente ou null → null; código fora da lista mantido como veio); CorpoDashboard ganha 'metodo de pontuacao'?: MetodoPontuacao e paraCorpoDashboard o inclui só quando metodoDePontuacao é informado (sem ele, a chave é omitida). SERVIÇO (dashboardsService.ts): listagem e detalhe aceitam \"metodo de pontuacao\" ausente, null ou texto (qualquer código, sem rejeitar a lista); valor que não é texto (número, objeto, booleano) → ApiError(200, \"Resposta inválida do servidor.\"), como os demais campos; POST, PUT e previa-tarefa enviam o campo pelo paraCorpoDashboard; o 400 chega como ApiError com a mensagem do back-end. FORMULÁRIO (FormularioDashboard, sem props novas): campo obrigatório \"Método de pontuação\" (Select nativo, aria-required) com uma opção por método de METODOS_PONTUACAO, com o rótulo de ROTULOS_METODO_PONTUACAO; no cadastro já vem \"Padrão\" selecionado; na edição vem do metodoDePontuacao do detalhe, e null ou ausente seleciona \"Padrão\"; código fora da lista (método indisponível) aparece como a opção \"{código} (indisponível)\", selecionada, ao lado das opções da lista; salvar com ela mostra no campo o erro \"Escolha um método de pontuação disponível.\" (aria-invalid e descrição acessível) e não chama onSalvar (com ou sem \"Enviar tarefa à TI\"); escolhido um método da lista, o erro some no próximo envio e onSalvar recebe o método. onSalvar e onPrevia recebem metodoDePontuacao em todos os casos válidos (cadastro: 'padrao'). Os 400 do back-end (ex.: método inválido) aparecem no alerta do diálogo, que continua aberto, como os demais erros da gravação. PRÉVIA DO FECHAMENTO (DialogoPreviaFechamento, altera a F10.4): na lista pesquisável \"Imagem\", a pontuação da descrição de uma imagem com pontuacao.calculada false e motivo passa a ser \"Não calculada: {motivo}\" (texto do motivo como vem do back-end; ex.: \"Não calculada: Metodo de pontuacao indisponivel\" e \"Não calculada: unidade sem tabela de faixas\"), no lugar de \"Sem pontuação\"; sem motivo (null ou ausente), continua \"Sem pontuação\"; calculada, continua o número formatado. ENCERRAMENTO: o 400 \"o metodo de pontuacao deste dashboard esta indisponivel; corrija o metodo antes de encerrar o periodo\" aparece na confirmação (DialogoEncerrarFechamento), que continua aberta, como os demais 400 (comportamento atual, coberto pelo teste de integração). Auxiliares de teste: src/test/dashboardsFalsos.ts (DashboardApiFalso ganha 'metodo de pontuacao'?: string | null, ausente nos dashboards falsos e nas respostas reais de 05/11 e 06/11) e src/test/previaFalsos.ts (MOTIVO_METODO_INDISPONIVEL_API, MENSAGEM_ENCERRAR_METODO_INDISPONIVEL_API, pontuacaoMetodoIndisponivelApi, previaComercialMetodoIndisponivelApi, previaGerentesMetodoIndisponivelApi). ALTERAÇÃO DE 30/11/2026 (Swagger de produção 2026-11-30d, GET /api/ped/metodos-pontuacao — admin e validador; lista pura [{ codigo, nome, disponivel }], hoje só { padrao, \"Padrão\", true }; o back-end pede para não fixar a lista no front): TIPOS (dominio.ts): interface OpcaoMetodoPontuacao { codigo: string; nome: string; disponivel: boolean }; METODOS_PONTUACAO e ROTULOS_METODO_PONTUACAO continuam como lista ALTERNATIVA; METODOS_PONTUACAO_ALTERNATIVOS: readonly OpcaoMetodoPontuacao[] = um item { codigo, nome: rótulo, disponivel: true } por código de METODOS_PONTUACAO (hoje [{ padrao, \"Padrão\", true }]); DadosDashboard.metodoDePontuacao passa a string (e CorpoDashboard 'metodo de pontuacao' também), para enviar códigos vindos da API. SERVIÇO (dashboardsService.ts): listarMetodosPontuacao(): Promise<OpcaoMetodoPontuacao[]> faz GET /api/ped/metodos-pontuacao e devolve a lista na ordem da API, inclusive itens com disponivel false; lista vazia é aceita; fora do formato (não é lista; item sem codigo/nome em texto ou sem disponivel booleano; um item inválido rejeita tudo) → ApiError(200, \"Resposta inválida do servidor.\"); erros HTTP e de rede propagam ApiError. PÁGINA (DashboardsPage): ao abrir o formulário (cadastro e edição), carrega a lista junto com as demais listas e a entrega em ListasFormularioDashboard.metodosPontuacao?: OpcaoMetodoPontuacao[]; se a chamada falhar (rede, 404 antes do deploy, 500, resposta inválida), usa METODOS_PONTUACAO_ALTERNATIVOS, sem erro das listas e sem bloquear o formulário. FORMULÁRIO: sem listas.metodosPontuacao usa METODOS_PONTUACAO_ALTERNATIVOS; o select \"Método de pontuação\" tem uma opção por método com disponivel true, na ordem da lista, rótulo = nome e valor = codigo (itens com disponivel false não aparecem como opção); no cadastro começa em \"padrao\" quando ele está na lista; na edição, o código do detalhe que não está entre os disponíveis (fora da lista ou com disponivel false — inclusive \"padrao\" se a API não o trouxer) aparece como \"{código} (indisponível)\" e salvar mostra \"Escolha um método de pontuação disponível.\"; onSalvar/onPrevia recebem o codigo escolhido. ALTERAÇÃO DE 01/12/2026 (lista de métodos sem nenhum disponível): a regra fica no FORMULÁRIO, ao montar as opções do select \"Método de pontuação\" — se listas.metodosPontuacao não tiver nenhum item com disponivel true (lista vazia ou todos disponivel false, vindos de uma resposta 200), usa METODOS_PONTUACAO_ALTERNATIVOS como se a lista não tivesse vindo, sem erro na tela e sem bloquear o cadastro (cadastro começa em \"padrao\"; na edição, \"padrao\" gravado ou detalhe null fica selecionado sem \"(indisponível)\" e salvar envia \"padrao\"; um código gravado fora da alternativa continua como \"{código} (indisponível)\" e barra o envio até escolher \"Padrão\"). Com ao menos um item disponível, usa só a lista recebida (a alternativa não é misturada). A página continua entregando a lista da API como veio e usando a alternativa só quando a chamada falha; listarMetodosPontuacao continua aceitando lista vazia.",
       "status": "implementado",
       "testes": [
         "src/types/dominio.metodoPontuacao.test.ts",
@@ -2923,12 +3055,55 @@
         "src/pages/dashboards/FormularioDashboard.metodoPontuacao.test.tsx",
         "src/pages/dashboards/DashboardsPage.metodoPontuacao.integration.test.tsx",
         "src/pages/fechamentos/DialogoPreviaFechamento.metodoPontuacao.test.tsx",
-        "src/pages/fechamentos/FechamentosPage.metodoPontuacao.integration.test.tsx"
+        "src/pages/fechamentos/FechamentosPage.metodoPontuacao.integration.test.tsx",
+        "src/services/dashboardsService.metodosPontuacao.test.ts",
+        "src/pages/dashboards/FormularioDashboard.metodosDaApi.test.tsx",
+        "src/pages/dashboards/DashboardsPage.metodosDaApi.integration.test.tsx"
       ],
       "historico": [
         {
           "data": "2026-11-26",
           "alteracao": "Criação do requisito (TDD): lista fixa de métodos em dominio.ts (padrao/\"Padrão\"), leitura de \"metodo de pontuacao\" na listagem e no detalhe (metodoDePontuacao), envio no POST, PUT e previa-tarefa, select obrigatório \"Método de pontuação\" no formulário (\"Padrão\" no cadastro; na edição pelo detalhe, null → \"Padrão\"; código fora da lista como \"{código} (indisponível)\" e erro \"Escolha um método de pontuação disponível.\" ao salvar) e \"Não calculada: {motivo}\" na lista da prévia do fechamento. Decisões do gerador de testes: Dashboard.metodoDePontuacao é string | null (não o enum) para guardar o código de um método removido; ausente → null; valor que não é texto → resposta inválida (padrão do serviço); DadosDashboard.metodoDePontuacao é opcional e paraCorpoDashboard omite a chave sem ele; o formulário sempre o envia; \"Não calculada: {motivo}\" vale para qualquer motivo (inclusive o de unidade sem tabela de faixas), não só o do método. Requisitos afetados (testes adequados e postos em em-alteracao): F1.3 (adaptadores.test.ts), F7.1 (dashboardsService.test.ts), F7.7 (FormularioDashboard.previa.test.tsx, DashboardsPage.cadastro.integration.test.tsx), F7.8 (FormularioDashboard.edicao.test.tsx, DashboardsPage.edicao.integration.test.tsx), F7.15 (FormularioDashboard.calculoNoPeriodo.test.tsx) e F10.4 (DialogoPreviaFechamento.test.tsx). Motivação: o back-end colocou no ar em 26/11/2026 o método de pontuação do dashboard (A-08; Swagger de produção), com a lista fechada no código (hoje só padrao), o 400 de código inválido, a pontuação não calculada na prévia e o bloqueio do encerramento quando o método gravado deixa de existir; decisão de negócio: select no formulário."
+        },
+        {
+          "data": "2026-11-30",
+          "alteracao": "Lista de métodos lida da API. Motivação: o back-end publicou GET /api/ped/metodos-pontuacao (Swagger de produção 2026-11-30d) e pediu para não fixar a lista no front; a lista fixa fica como alternativa quando a chamada falha (inclusive 404 antes do deploy). Testes criados: dashboardsService.metodosPontuacao.test.ts (serviço: formato real, ordem, indisponíveis, lista vazia, respostas inválidas, 404/403, rede), FormularioDashboard.metodosDaApi.test.tsx (opções da API com nome/codigo, sem indisponíveis, padrão \"padrao\", código indisponível ou fora da lista, envio do código) e DashboardsPage.metodosDaApi.integration.test.tsx (consulta ao abrir, PUT com o código escolhido, alternativa em 404/500/resposta inválida/rede); dominio.metodoPontuacao.test.ts ganhou METODOS_PONTUACAO_ALTERNATIVOS. Testes existentes mantidos: FormularioDashboard.metodoPontuacao.test.tsx e DashboardsPage.metodoPontuacao.integration.test.tsx passam a cobrir a lista alternativa (renderizam sem a lista da API / sem a rota simulada), só com a documentação atualizada. Decisões do gerador de testes: a lista chega ao formulário por ListasFormularioDashboard.metodosPontuacao (a página a carrega com as demais listas), em vez de o formulário chamar o serviço; o serviço devolve também os itens indisponíveis e o formulário filtra."
+        },
+        {
+          "data": "2026-12-01",
+          "alteracao": "Resposta 200 de GET /api/ped/metodos-pontuacao sem nenhum método disponível (lista vazia ou todos disponivel false) passa a usar a lista alternativa, sem erro e sem bloquear o cadastro; com ao menos um disponível, continua só a lista da API. Motivação: decisão do orquestrador em 01/12/2026 para não bloquear o cadastro de dashboard por uma resposta vazia (o back-end informou que \"padrao\" sempre existe — coluna obrigatória —, então lista vazia só ocorreria por falha). Decisão do gerador de testes: a regra fica no FormularioDashboard, ao montar as opções (vale para qualquer origem da lista; a página e o serviço não mudam). Testes alterados: src/pages/dashboards/FormularioDashboard.metodosDaApi.test.tsx (novo bloco \"lista da API sem nenhum método disponível\": cadastro com lista vazia e com todos indisponíveis mostra só \"Padrão\", selecionado e sem erro; edição com \"padrao\" ou null salva \"padrao\"; código gravado indisponível aparece ao lado de \"Padrão\" e barra o envio; com um disponível, só a lista da API) e src/pages/dashboards/DashboardsPage.metodosDaApi.integration.test.tsx (resposta 200 vazia e com todos indisponíveis: cadastro com a alternativa e sem erro; edição envia o PUT com \"padrao\"). Nenhum teste removido; nenhum teste existente exigia o bloqueio com lista vazia. Status: implementado → em-alteracao."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        }
+      ]
+    },
+    {
+      "id": "F7.17",
+      "titulo": "Dashboards por filiais restritos ao administrador (D-5)",
+      "descricao": "D-5 do back-end, no Swagger de produção versão \"2026-11-30d\" (seção \"Dashboards restritos ao administrador\"); decisões do negócio em docs/propostas-backend/RESPOSTA-D5-dashboard-de-filial-2026-11-30.md. Todo dashboard com \"tipo de vinculo\" = filiais é restrito ao admin: o booleano \"acesso restrito\" (aditivo) vem na lista e no detalhe de /ped/dashboards (todos os perfis) e na lista de /ped/fechamentos (só o admin recebe as linhas restritas); para quem não é admin, prévia, PDF/ZIP da prévia, encerramento, detalhe e PDF da imagem e ZIP com dashboard=<id> devolvem 403 {\"mensagem\": \"acesso restrito ao administrador\"}, e o PUT do validador que tira o dashboard do vínculo filiais também. O FRONT NÃO CALCULA A RESTRIÇÃO: só lê o campo. TIPOS (dominio.ts): Dashboard.acessoRestrito: boolean e Fechamento.acessoRestrito: boolean. ADAPTADORES (adaptadores.ts): DashboardApi e FechamentoApi ganham 'acesso restrito'?: boolean | null; paraDashboard e paraFechamento leem o campo (true → true; false, ausente ou null → false); paraCorpoDashboard não envia o campo. SERVIÇOS: listarDashboards e obterDashboard aceitam \"acesso restrito\" ausente, null ou booleano; outro tipo (texto, número, objeto) → ApiError(200, \"Resposta inválida do servidor.\"); listarFechamentos idem. CLIENTE HTTP (api.ts): export const MENSAGEM_ACESSO_RESTRITO = \"Acesso restrito ao administrador\"; toda ApiError (apiFetch e apiFetchArquivo, qualquer método) cuja mensagem do back-end seja \"acesso restrito ao administrador\" passa a ter mensagem MENSAGEM_ACESSO_RESTRITO (o corpo original continua em dados); demais mensagens inalteradas; o 403 não dispara EVENTO_SESSAO_EXPIRADA nem limpa o token (comportamento atual do 403). PERMISSÕES (permissoes.ts): AcaoPermissao ganha 'remover-vinculo-filiais' (só admin). LISTAS: TabelaDashboards e TabelaFechamentos mostram a etiqueta (Etiqueta) \"Restrito ao administrador\" na coluna Dashboard da linha com acessoRestrito true; sem etiqueta quando false/ausente. FORMULÁRIO: FormularioDashboardProps ganha podeRemoverVinculoFiliais?: boolean (padrão true; DashboardsPage passa podeAcao('remover-vinculo-filiais')); na EDIÇÃO de um dashboard cujo vínculo salvo (dashboard.tipoVinculo) é filiais e com podeRemoverVinculoFiliais false, na listbox \"Tipo de vínculo do dashboard\" as opções \"Cargos de colaboradores\" e \"Colaboradores específicos\" ficam desabilitadas (disabled ou aria-disabled=\"true\"; escolher não troca o vínculo nem limpa os itens) e aparece o texto \"Só o administrador tira um dashboard do vínculo Filiais.\"; o Admin troca normalmente; trocar PARA filiais continua permitido (edição de dashboard de outro vínculo e cadastro, inclusive voltar ao vínculo anterior antes de salvar). O aviso \"A prévia, as imagens e os PDFs deste dashboard ficam visíveis só para administradores.\" aparece sempre que o tipo do vínculo no formulário é Filiais (em SecaoVinculo; ver F7.5 para o subtexto e o resumo de uma imagem por filial). TELAS: 403 \"acesso restrito ao administrador\" na prévia (DialogoPreviaFechamento), no encerramento (DialogoEncerrarFechamento, que continua aberto), no diálogo da imagem congelada (detalhe e PDF) e no PUT do dashboard (alerta do diálogo, que continua aberto) aparece como \"Acesso restrito ao administrador\", sem quebrar a tela e sem ir ao login. RF-53 (400 \"o indicador \\\"X\\\" usa dado externo por Colaborador e nao e aceito em dashboard por filiais\"): já coberto — o erro do POST/PUT aparece como veio no alerta do formulário (sem teste novo). Imagem/PDF de filial (unidade.tipo filial, colaborador null): sem mudança. Auxiliares de teste: DashboardApiFalso e FechamentoApiFalso ganharam 'acesso restrito'?: boolean (ausente nos falsos anteriores).",
+      "status": "implementado",
+      "testes": [
+        "src/services/api.acessoRestrito.test.ts",
+        "src/services/adaptadores.acessoRestrito.test.ts",
+        "src/services/dashboardsService.acessoRestrito.test.ts",
+        "src/services/fechamentosService.acessoRestrito.test.ts",
+        "src/sessao/permissoes.vinculoFiliais.test.ts",
+        "src/pages/dashboards/TabelaDashboards.acessoRestrito.test.tsx",
+        "src/pages/fechamentos/TabelaFechamentos.acessoRestrito.test.tsx",
+        "src/pages/dashboards/FormularioDashboard.vinculoFiliais.test.tsx",
+        "src/pages/dashboards/DashboardsPage.acessoRestrito.integration.test.tsx",
+        "src/pages/fechamentos/FechamentosPage.acessoRestrito.integration.test.tsx"
+      ],
+      "historico": [
+        {
+          "data": "2026-11-30",
+          "alteracao": "Criação do requisito (TDD). Motivação: o back-end publicou em 30/11/2026 a D-5 (Swagger de produção 2026-11-30d): dashboards por filiais restritos ao administrador, com o campo \"acesso restrito\" e o 403 \"acesso restrito ao administrador\"; decisão do negócio: o Validador continua cadastrando e editando, a restrição fica no back-end e o front só a mostra (etiqueta) e trata o 403. Decisões do gerador de testes: tradução central da mensagem em api.ts (MENSAGEM_ACESSO_RESTRITO), para todas as telas mostrarem o mesmo texto sem tratar cada uma; \"acesso restrito\" com tipo errado → resposta inválida (mesmo padrão dos campos validados); null → false; o bloqueio da troca de vínculo vem por prop do formulário (podeRemoverVinculoFiliais) ligada à ação nova 'remover-vinculo-filiais'. Requisitos afetados (testes adequados, em-alteracao): F7.5 (RF-50: uma imagem por filial, aviso), F1.3, F7.1 e F10.1 (acessoRestrito nas comparações de objeto inteiro)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3072,6 +3247,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao), D2: exibição dos nulos do histórico (padrão \"—\" do projeto para dado ausente). Teste criado: src/pages/faixas/DialogoHistoricoFaixas.nulos.test.tsx (unitário). Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3148,6 +3327,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao) por dependência da F8.1 (D2): o \"Ver motivo\" lê o mesmo histórico. Teste criado: src/pages/faixas/DialogoMotivoFaixas.nulos.test.tsx (unitário). Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3214,6 +3397,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Criação do requisito (TDD): botão \"Abrir outro mês\" (Admin), diálogo com escolha de Ano/Mês e confirmação do impacto, notificação e recarga no novo mês, erro da API no diálogo e \"Histórico de aberturas\" (mês, quem abriu, quando, \"Reaberto\"). Decisões do gerador de testes: ação abrir-periodo só para o Admin; meses em \"MM/AAAA\" e texto do impacto adaptado do protótipo; escolha por dois selects (Ano 2000–ano atual; Mês com o aberto e os futuros desabilitados); \"Histórico de aberturas\" para todos os perfis (a rota é de qualquer perfil); textos \"Período aberto: MM/AAAA.\" e \"Período reaberto: MM/AAAA.\" na notificação. Motivação: atividade F9.11 do plano (RF-75, RF-76, RNF-07), pedido do orquestrador; nomes da página e dos componentes combinados com os testes da F9.2–F9.8."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3279,6 +3466,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Cobertura complementar: o Esc no histórico fechava também \"Editar metas\" e perdia o que foi digitado (depende de F1.8 — diálogos empilhados). Teste novo em PreenchimentoPage.historicoMetas.integration.test.tsx. Motivação: revisão da F9 em 13/11/2026."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3422,6 +3613,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Sem mudança de regra: PreenchimentoPage.correcao.integration.test.tsx passa a receber os meses no formato real (mes \"AAAA-MM-01\"); o caso da consulta de mês fechado fica vermelho até o serviço (F9.1) aceitar esse formato. Motivação (F9.13* do plano): contra o servidor real a aba Preenchimento mostrava \"Resposta inválida do servidor.\", porque a F9.1 assumiu formatos que a API (28) não documenta; o usuário enviou as respostas reais, salvas em docs/backend/exemplos-reais/ (preenchimento-meses.json, preenchimento.json e metas.json, os dois últimos resumidos)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3484,6 +3679,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao): progresso por filial da prévia (RF-80) e bloco unidade da consulta de imagens, campos que o servidor já envia desde o deploy de 24/11. Testes criados: src/services/fechamentosService.progressoPorFilial.test.ts e src/services/imagensService.unidade.test.ts (unitários). Teste alterado: src/services/fechamentosService.test.ts (os dois toEqual<PreviaFechamento> passam a esperar progressoPorFilial: []). Fixtures: src/test/previaFalsos.ts (AVISO_DRG_API, AVISO_LANCAMENTOS_PENDENTES_IMAGEM_API, progressoPorFilialComercialApi, previaComercialComResumoRealApi) e src/test/consultaImagensFalsos.ts (imagemDaListaComUnidadeApi, imagemDaListaAntigaApi, opção formatoUnidade). Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-11-30",
+          "alteracao": "Testes adequados à F7.17 (D-5, Swagger de produção 2026-11-30d): Dashboard e Fechamento ganharam acessoRestrito: boolean (lido de \"acesso restrito\"; ausente → false), e as comparações de objeto inteiro em src/services/fechamentosService.test.ts e src/services/fechamentosService.exemplosReais.test.ts (listarFechamentos compara o objeto inteiro) passaram a esperar acessoRestrito: false. Motivação: o back-end publicou em 30/11/2026 o campo \"acesso restrito\" (dashboards por filiais restritos ao administrador, decisão do negócio). Nenhum comportamento antigo removido."
         }
       ]
     },
@@ -3552,6 +3751,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao) por dependência da F10.1 (bloco unidade de GET /api/ped/imagens). Teste criado: src/pages/fechamentos/ConsultaImagens.unidade.test.tsx (unitário). A tela já mostra nome da filial e cargo quando o serviço os entrega; a mudança é no serviço. Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3603,6 +3806,10 @@
         {
           "data": "2026-11-26",
           "alteracao": "Requisito alterado pelo F7.16 (método de pontuação do dashboard) (implementado → em-alteracao). Teste alterado: src/pages/fechamentos/DialogoPreviaFechamento.test.tsx — a imagem da filial 102 (pontuacao { calculada: false, motivo: \"unidade sem tabela de faixas\" }) passa a mostrar \"0,00% · Não calculada: unidade sem tabela de faixas\" no lugar de \"0,00% · Sem pontuação\" (2 asserções e o título de um teste). Testes novos do comportamento no F7.16 (DialogoPreviaFechamento.metodoPontuacao.test.tsx e FechamentosPage.metodoPontuacao.integration.test.tsx). Nenhum teste removido. Motivação: o back-end colocou no ar em 26/11/2026 o método de pontuação (A-08); com o método indisponível a prévia traz pontuacao { calculada: false, motivo: \"Metodo de pontuacao indisponivel\" } e o usuário precisa ver o motivo em vez de \"Sem pontuação\"."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3632,6 +3839,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao): aviso geral do DRG na confirmação do encerramento, uma vez só. Teste criado: src/pages/fechamentos/DialogoEncerrarFechamento.avisoGeral.test.tsx (unitário). Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3709,6 +3920,10 @@
         {
           "data": "2026-11-17",
           "alteracao": "Requisito alterado (implementado → em-alteracao): aviso da quantidade de imagens visível também enquanto a prévia é calculada. Acrescentados em src/pages/fechamentos/DialogoPreviaFechamento.pdf.test.tsx (describe \"aviso da quantidade enquanto a prévia é calculada\"): estimativa 10 - 3 = 7 com \"Calculando as imagens...\" e o aviso de demora; ao chegar a prévia com 4 imagens o aviso passa a \"Serão geradas 4 imagens em PDF.\"; estimativa 1 no singular e 1.234 com ponto de milhar; estimativa ≤ 0 (0, negativa, sem unidades) sem aviso durante o carregamento e aviso com o total quando a prévia chega; erro na prévia e prévia sem imagens fazem o aviso da estimativa sumir. Em src/pages/fechamentos/FechamentosPage.pdf.integration.test.tsx: PED Comercial com 10 unidades e 3 encerradas mostra 7 enquanto calcula e 2 (total da prévia) depois. Nenhum teste removido ou alterado; os testes existentes (sem aviso com erro na prévia e sem imagens a gerar) continuam. A largura total do aviso na modal é só layout (sem teste de posição/ordem no DOM). Motivação: pedido do responsável pelo projeto de 17/11/2026 (\"colocar a mensagem da geração pegando a largura total da modal, deixar a mensagem à mostra também enquanto carrega as imagens para serem mostradas\") — o cálculo da prévia com muitas imagens demora, e o usuário precisa ver o aviso de quantidade e de demora desde o início, não só depois que a prévia chega."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3751,6 +3966,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao): D6 (escopo da filial; o front não restringia por perfil, só faltavam os testes dos 403) e \"tipo de valor\" nas últimas alterações (F12.12* do plano, desbloqueada: o back-end já envia o campo; tratada nos requisitos F11.1 e F11.5 em vez de um requisito novo, porque só muda a conversão e a formatação de um bloco que já existe). Testes criados: src/services/inicioService.tipoValor.test.ts e src/services/inicioService.filialEscopo.test.ts (unitários) e src/pages/inicio/InicioPage.filialEscopo.integration.test.tsx (integração). Teste alterado: src/services/inicioService.test.ts (a alteração esperada ganha tipoValor: null). Fixture src/test/inicioFalsos.ts: comentário do escopo, MENSAGEM_FILIAL_FORA_DO_ESCOPO, MENSAGEM_SEM_FILIAL_DEFINIDA, ULTIMAS_COM_TIPO_DE_VALOR_API e \"tipo de valor\" opcional em UltimaAlteracaoApiFalsa. Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
         }
       ]
     },
@@ -3907,6 +4126,138 @@
         {
           "data": "2026-11-24",
           "alteracao": "Criação do requisito (TDD), atividade F12.2 do plano (RNF-03, RNF-04). Testes unitários: VisualizadorPdf.link (5), LayoutPrincipal.abaVisivel (3), formato.inteiro (10), previaFechamento.formatos (9), TabelaFechamentos.formatos (6), PeriodosEmAberto.formatos (5), CabecalhoMesPreenchimento.formatos (5), TabelaTipos.formatos (6), SecaoVinculo.formatos (1), dadosExternosService.resultadoNumerico (7); integração: FechamentosPage.formatos (1). Os textos já testados em outros requisitos foram adequados nos próprios requisitos (F3.3, F5.5, F5.7 e F10.6, em-alteracao). As correções só de CSS da revisão não têm testes. Motivação: revisão de acessibilidade, responsividade e formatos pt-BR pedida pelo usuário em 24/11/2026 (\"faça as atividades que são possíveis ser executadas\"), atividades F12.1 e F12.2 do plano."
+        }
+      ]
+    },
+    {
+      "id": "F12.11",
+      "titulo": "Reticências padronizadas com o caractere \"…\" (U+2026) em todos os textos da interface (RNF-03, RNF-04)",
+      "descricao": "Item restante da revisão de pt-BR da F12.2. Decisão do usuário de 02/12/2026: todos os textos da interface usam o caractere único \"…\" (U+2026), e não três pontos \"...\". Inclui mensagens de carregamento e de andamento (\"Carregando…\", \"Carregando {coisa}…\", \"Carregando faixas da versão v{N}…\", \"Gerando a prévia da tarefa…\", \"Calculando as imagens…\", \"Encerrando…\" e afins), placeholders das buscas (\"Buscar indicador…\", \"Buscar cargo…\", \"Buscar grupo…\", \"Buscar por nome, cargo ou filial…\", \"Buscar dashboard, colaborador, cargo, filial, código ou usuário…\") e o placeholder padrão do SeletorBusca (\"{rotuloBusca}…\", usado também em \"Buscar apontamento…\" e \"Buscar dado externo…\" do FormularioIndicador). Verificação estática (src/reticencias.test.ts): pela árvore sintática do TypeScript, nenhum texto do código de produção de src/ (strings literais, partes literais de template strings, texto JSX e valores de atributos JSX; fora os arquivos *.test.ts(x), src/test/ e *.d.ts) contém \"...\"; spread (...obj, [...lista], {...props}) e comentários (inclusive JSDoc) não são textos e não são apontados. Os testes existentes que esperavam \"...\" nesses textos passaram a esperar \"…\" (requisitos F2.3, F2.9, F3.2, F3.4, F3.5, F4.2, F4.4, F4.5, F5.2, F5.4, F5.7, F6.2, F6.4, F6.8, F7.2, F7.4, F7.5, F7.6, F7.7, F7.9, F7.15, F7.16, F7.17, F8.5, F8.8, F9.7, F9.10, F9.11, F10.4, F10.5, F10.6, F10.10 e F11.1, colocados em em-alteracao). Mensagens vindas do servidor (ex.: \"integracao invalida: URL ...\") são exibidas como chegam e não fazem parte do requisito. Fora dos testes automatizados: a conferência visual em 360 px no navegador (grade do editor de faixas e MenuAcoes abrindo para cima) é manual, feita pelo usuário.",
+      "status": "implementado",
+      "testes": [
+        "src/reticencias.test.ts",
+        "src/components/SeletorBusca.reticencias.test.tsx",
+        "src/pages/indicadores/FormularioIndicador.reticencias.test.tsx",
+        "src/pages/fechamentos/DialogoEncerrarFechamento.reticencias.test.tsx",
+        "src/pages/faixas/DialogoHistoricoFaixas.reticencias.test.tsx"
+      ],
+      "historico": [
+        {
+          "data": "2026-12-02",
+          "alteracao": "Requisito registrado (TDD). Motivação: item não feito da F12.2 (reticências \"...\" × \"…\"); decisão do usuário de 02/12/2026 pelo caractere único \"…\" (U+2026). Teste estático por AST em src/reticencias.test.ts, testes pontuais do SeletorBusca, FormularioIndicador, DialogoEncerrarFechamento e DialogoHistoricoFaixas, e 49 arquivos de teste de outros requisitos (mais e2e/fluxos.e2e.ts) adequados de \"...\" para \"…\". A conferência visual em 360 px é manual, do usuário."
+        }
+      ]
+    },
+    {
+      "id": "F12.9",
+      "titulo": "Acessibilidade dos controles (RNF-05): seletor de filial que troca só ao confirmar, listbox/option com teclado nos dropdowns próprios e nome acessível do botão \"Tipo de vínculo\"",
+      "descricao": "Itens M7, M12 e M13 da revisão de acessibilidade de 24/11/2026 (atividade F12.9 do plano). M7 — seletor de filial do cabeçalho (SeletorFilial, decisão do usuário de 02/12/2026): a filial troca só ao confirmar. As setas (↓/↑; no navegador, keydown da seta seguido de change com o novo valor) apenas navegam e destacam a opção (o seletor mostra a destacada), sem chamar onChange, sem trocar a filial da sessão e sem recarregar a página; Enter confirma (onChange uma vez com a destacada; nenhuma chamada se for a filial atual); Escape cancela (o seletor volta a mostrar a filial atual, sem onChange; um Enter depois não troca); escolher com o ponteiro continua confirmando na hora (F2.4). Mantém o <select> nativo (role combobox \"Filial\" com as option) e as props filiais, todasAsFiliais, valor e onChange. M12 — dropdowns próprios com o padrão listbox/option: o botão aberto tem aria-controls = id do listbox; as opções têm aria-selected (na lista \"Tipo de vínculo\", \"true\" só no tipo escolhido; nos seletores com busca, \"false\"); opção ativa = a opção com o foco (foco itinerante) ou a indicada por aria-activedescendant do elemento focado. Lista \"Tipo de vínculo\" (SecaoVinculo): ↓ no botão fechado abre com o tipo escolhido ativo; ↓/↑ movem a ativa pulando as desabilitadas (F7.17), sem trocar o tipo; Enter escolhe a ativa, fecha e devolve o foco ao botão; Escape fecha sem trocar. SeletorBusca e seletores de componentes do FormularioIndicador (\"Selecionar apontamento\", \"Selecionar dado externo\"): com o foco na busca (ou no botão aberto, sem busca), ↓ ativa a primeira opção habilitada (a opção de ação, como \"Selecionar todas\", é a primeira); ↓/↑ pulam as desabilitadas; Enter escolhe a ativa (onEscolher(id) ou acaoInicial.onEscolher()) sem enviar o formulário em volta. M13 — o nome acessível do botão \"Tipo de vínculo\" começa por \"Tipo de vínculo do dashboard\" e contém o tipo escolhido (ex.: \"Tipo de vínculo do dashboard: Filiais\"), acompanhando a troca; o listbox continua \"Tipo de vínculo do dashboard\".",
+      "status": "implementado",
+      "testes": [
+        "src/layout/SeletorFilial.confirmacao.test.tsx",
+        "src/layout/SeletorFilial.confirmacao.integration.test.tsx",
+        "src/pages/dashboards/SecaoVinculo.acessibilidade.test.tsx",
+        "src/components/SeletorBusca.listbox.test.tsx",
+        "src/pages/indicadores/FormularioIndicador.listbox.test.tsx"
+      ],
+      "historico": [
+        {
+          "data": "2026-12-02",
+          "alteracao": "Criação do requisito (TDD), atividade F12.9 do plano (RNF-05: seletores com papel de lista). Testes unitários: SeletorFilial.confirmacao (11), SecaoVinculo.acessibilidade (13), SeletorBusca.listbox (8), FormularioIndicador.listbox (3); integração: SeletorFilial.confirmacao (5). M7 segue a decisão do usuário de 02/12/2026 (a filial troca só ao confirmar com Enter ou clique; setas só destacam; Escape cancela). Decisões do gerador de testes: o seletor de filial continua um <select> nativo (compatível com ~25 arquivos de teste que usam selectOptions no combobox \"Filial\"); a opção ativa pode ser por foco itinerante ou aria-activedescendant; nome do botão de tipo = \"Tipo de vínculo do dashboard\" + tipo escolhido. Para acomodar o M13, as consultas ao botão nos testes de dashboards (F7.x, F12.1) passaram do nome exato para o prefixo /^Tipo de vínculo do dashboard/ (continuam passando com o código atual; nenhum requisito muda de status). Motivação: itens M7, M12 e M13 apontados e não feitos na revisão da F12.1 (24/11/2026)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Ajuste de estabilidade em SeletorFilial.confirmacao.integration.test.tsx, sem mudança de comportamento exigido nem de código de produção. Motivação: estabilidade sob carga: espera dos efeitos da abertura. O findByText do texto da filial resolvia assim que o DOM era gravado, mas o useEffect da página de exemplo (carregarPagina) rodava depois, num callback do scheduler, e a chamada de abertura caía depois do mockClear. Passa a esperar com waitFor(toHaveBeenLastCalledWith) a carga de abertura antes do mockClear (abrirComoAdmin e teste do Preenchedor) e a carga da confirmação antes de toHaveBeenCalledTimes(1) (teste do Enter e do Preenchedor). Status mantido como implementado."
+        }
+      ]
+    },
+    {
+      "id": "F12.10",
+      "titulo": "Acessibilidade — itens de prioridade baixa da revisão da F12.1 (RNF-05): erro e dica no SelectPesquisavel, aria-describedby combinado em Campo e Select, contexto em \"Corrigir\"/\"Histórico\" e contraste do rodapé do login",
+      "descricao": "Itens de prioridade baixa da revisão de acessibilidade de 24/11/2026 (atividade F12.10 do plano). (1) SelectPesquisavel: props opcionais erro?: string | null e dica?: string; erro aparece como alerta (ErroCampo, role=\"alert\"), marca o gatilho com aria-invalid=\"true\" e entra na descrição acessível; dica é texto visível incluído na descrição; com os dois, a descrição combina os dois ids; sem eles, sem aria-invalid e sem aria-describedby. (2) Campo e Select: o aria-describedby recebido nas props não substitui mais os ids do erro e da dica/descricao; o atributo final combina todos (aceita vários ids informados); sem erro e dica, fica só o informado. (3) ListaApontamentosPreenchimento: os botões \"Corrigir\" e \"Histórico\" têm nome acessível que começa pelo texto visível e contém o nome do apontamento da linha (ex.: \"Corrigir Inadimplência\", \"Histórico de Inadimplência\"), também na busca e no mês fechado; o texto visível continua \"Corrigir\" e \"Histórico\". (4) Rodapé do login (Rodape tom=\"claro\", regra .rodape--claro em Rodape.css): o texto tem contraste de pelo menos 4,5:1 com o fundo em que aparece — o fundo próprio de .rodape--claro, se declarado, ou cada cor do --gradiente-login de tema.css (pior caso), compondo a transparência do texto; antes era 3,46:1 sobre #2F7FCF. Fora deste requisito por falta de detalhamento: aria-pressed no PainelVariaveis e os \"demais itens baixos\" da revisão (dúvidas em aberto).",
+      "status": "implementado",
+      "testes": [
+        "src/components/SelectPesquisavel.erroDica.test.tsx",
+        "src/components/Campo.descricaoCombinada.test.tsx",
+        "src/components/Select.descricaoCombinada.test.tsx",
+        "src/pages/preenchimento/ListaApontamentosPreenchimento.contextoAcoes.test.tsx",
+        "src/pages/preenchimento/PreenchimentoPage.contextoAcoes.integration.test.tsx",
+        "src/components/Rodape.contraste.test.ts"
+      ],
+      "historico": [
+        {
+          "data": "2026-12-02",
+          "alteracao": "Criação do requisito (TDD), atividade F12.10 do plano (RNF-05). Testes unitários: SelectPesquisavel.erroDica (5), Campo.descricaoCombinada (4), Select.descricaoCombinada (3), ListaApontamentosPreenchimento.contextoAcoes (5), Rodape.contraste (2); integração: PreenchimentoPage.contextoAcoes (2). Para acomodar o contexto nos botões, as consultas a \"Corrigir\" e \"Histórico\" nos testes de F9.7 e do Preenchimento passaram do nome exato para o prefixo (/^Corrigir\\b/, /^Histórico\\b/); continuam passando com o código atual (nenhum requisito muda de status). Não testados (dúvidas): aria-pressed no PainelVariaveis (o problema e a correção esperada não estão registrados) e os \"demais itens baixos\" da revisão (lista não registrada em nenhum documento). Motivação: itens de prioridade baixa apontados e não feitos na revisão da F12.1 (24/11/2026)."
+        }
+      ]
+    },
+    {
+      "id": "F1.22",
+      "titulo": "Refatoração: SeletorBusca (src/components/) unificado com o SeletorComponentes de FormularioIndicador.tsx (RNF-05, RNF-08)",
+      "descricao": "A composição do indicador (dropdowns \"Selecionar apontamento\" e \"Selecionar dado externo\" do FormularioIndicador) passa a usar o SeletorBusca de src/components/; o SeletorComponentes (cópia do mesmo dropdown dentro de FormularioIndicador.tsx) deixa de existir, assim como os listeners próprios de clique fora no formulário e o CSS duplicado .formulario-indicador__dd* em FormularioIndicador.css. Interface do componente unificado, compatível com a atual: OpcaoSeletor<Id extends string | number = string> { id: Id; nome: string; subtexto?: string | null; desabilitada?: boolean }; SeletorBuscaProps<Id extends string | number = string> com opcoes: OpcaoSeletor<Id>[] e onEscolher: (id: Id) => void (demais props sem mudança); function SeletorBusca<Id extends string | number = string>(props: SeletorBuscaProps<Id>). Ids numéricos chegam a onEscolher como números. Comportamentos mantidos dos dois componentes (busca, clique fora, Esc sem fechar o Dialogo, Enter na busca sem enviar o formulário, foco após escolher, nome + subtexto das opções), cobertos sem mudança pelos testes de Indicadores, Dashboards e Tipos. Única diferença visível em Indicadores: o botão do dropdown passa a ter aria-haspopup=\"listbox\", como já tem nos Dashboards e Tipos.",
+      "status": "implementado",
+      "testes": [
+        "src/components/SeletorBusca.unificado.test.tsx",
+        "src/pages/indicadores/FormularioIndicador.seletorUnificado.test.tsx"
+      ],
+      "historico": [
+        {
+          "data": "2026-12-02",
+          "alteracao": "Requisito registrado (TDD). Motivação: a união foi avaliada e adiada na F1.18 (24/11/2026); avaliada de novo em 02/12/2026 e considerada viável sem mudar comportamento: as diferenças são o tipo do id (number × string, resolvido com o genérico Id), o aria-haspopup=\"listbox\" ausente no SeletorComponentes (passa a existir, melhoria de acessibilidade, nenhum teste exige a ausência) e o CSS (mesmas medidas; o SeletorBusca usa algumas cores fixas onde o do indicador usa tokens)."
+        }
+      ]
+    },
+    {
+      "id": "F1.23",
+      "titulo": "Refatoração: hook useFocoPendente em src/hooks/ para o padrão \"alvo pendente de foco\" (RNF-05, RNF-08)",
+      "descricao": "O padrão de foco ao escolher e remover itens (F12.1, A4: ref com o alvo + useEffect sem dependências que foca e limpa), repetido em SeletorBusca, FormularioIndicador, SecaoIndicadores, SecaoVinculo e EditorFaixas, vira o hook src/hooks/useFocoPendente.ts. Interface: export type AlvoFoco = () => HTMLElement | null | undefined; export interface FocoPendente { agendar: (alvo: AlvoFoco) => void; cancelar: () => void }; export function useFocoPendente(): FocoPendente. Regras: agendar guarda a função e, depois da próxima renderização (commit) do componente que usa o hook, ela é chamada uma única vez e o elemento devolvido recebe o foco (a função é chamada só nesse momento, para achar elementos que só existem após renderizar); novo agendar antes da renderização substitui o anterior; cancelar descarta o alvo agendado; alvo null/undefined não move o foco nem gera erro e o pedido é descartado; sem pedido, renderizar não move o foco; agendar e cancelar mantêm a identidade entre renderizações. Os 5 arquivos importam useFocoPendente e não mantêm mais focoPendenteRef/focoAposRemoverRef. O comportamento de foco de cada uso continua coberto, sem mudança, por SeletorBusca.test.tsx, SecaoIndicadores.foco, SecaoVinculo.foco, EditorFaixas.foco e FormularioIndicador.foco.",
+      "status": "implementado",
+      "testes": [
+        "src/hooks/useFocoPendente.test.tsx",
+        "src/hooks/useFocoPendente.usos.test.ts"
+      ],
+      "historico": [
+        {
+          "data": "2026-12-02",
+          "alteracao": "Requisito registrado (TDD). Motivação: sugestão de refatoração da revisão da F12.2 (24/11/2026): o mesmo padrão de foco pendente repetido em 5 arquivos."
+        }
+      ]
+    },
+    {
+      "id": "F12.7",
+      "titulo": "Acessibilidade (RNF-05): Dialogo em portal com inert no restante da página (M1 da revisão da F12.1)",
+      "descricao": "O Dialogo é renderizado em portal no document.body (fora do contêiner da página que o abriu), continua com role=\"dialog\", aria-modal=\"true\" e nome pelo título. Enquanto aberto, o restante da página — todos os outros filhos do <body>, inclusive elementos fora do contêiner da aplicação — fica com o atributo inert, para o leitor de tela e o teclado não alcançarem o conteúdo atrás; o diálogo do topo nunca fica dentro de um elemento inert. Pilha de diálogos (F1.8): com um diálogo aberto sobre outro, só o do topo fica interativo (o de baixo também fica inert); ao fechar o de cima (Esc ou botão), o de baixo volta a ser interativo, a página continua inert e o foco volta ao elemento que abriu o de cima; reabrir o de cima torna o de baixo inert de novo. Ao fechar o último diálogo (botão \"Fechar\", Esc, ação do pai) ou desmontá-lo aberto, o inert sai de todos os elementos e o foco volta ao elemento que abriu o diálogo (ou ao destino estável da F12.1, nunca o <body>); reabrir aplica o inert de novo. Integração na tela /tipos: \"Novo tipo de apontamento\" e \"Excluir tipo\" fora do contêiner da aplicação, com o <main> e o botão \"Novo tipo\" inert enquanto abertos; Cancelar/Esc tiram o inert e devolvem o foco a \"Novo tipo\". Recomendação aos implementadores: usar só inert (sem aria-hidden no restante da página), para não esconder o conteúdo das consultas por papel dos testes existentes.",
+      "status": "implementado",
+      "testes": [
+        "src/components/Dialogo.portal.test.tsx",
+        "src/pages/tipos/TiposPage.dialogoInert.integration.test.tsx"
+      ],
+      "historico": [
+        {
+          "data": "2026-12-02",
+          "alteracao": "Criação do requisito (TDD), atividade F12.7* do plano (RNF-05), item M1 da revisão de acessibilidade da F12.1. Testes unitários: Dialogo.portal (14); integração: TiposPage.dialogoInert (4). Decisões do gerador de testes: o portal pode usar um contêiner próprio por diálogo ou um contêiner compartilhado (os testes só exigem que o diálogo fique fora do contêiner da página e que o diálogo de baixo não contenha o de cima); o inert é verificado pelo atributo (closest(\"[inert]\")); aria-hidden não é exigido. Motivação: o leitor de tela alcançava o conteúdo atrás do diálogo (decisão da F1.8 de 03/11/2026 de não usar aria-hidden/inert, reavaliada na revisão da F12.1 de 24/11/2026); pedido do orquestrador em 02/12/2026."
+        }
+      ]
+    },
+    {
+      "id": "F12.8",
+      "titulo": "Acessibilidade (RNF-05): anúncios e validação — Notificacao em região presente antes do texto (M8), foco no primeiro campo inválido e um alerta por vez (M10), validação em tempo real sem anúncio a cada tecla (M11)",
+      "descricao": "M8 — Notificacao: a região role=\"status\" existe (vazia, sem hidden/aria-hidden) desde a montagem, mesmo com mensagem null; a mensagem entra nessa mesma região (o mesmo elemento do DOM), inclusive ao trocar de mensagem, de tipo ou ao chegar uma nova depois de limpa; a duração padrão continua 3000 ms (RNF-08). M10/M11 — componentes: ErroCampo ganha a prop opcional anunciar (padrão true = role=\"alert\", como na F1.6; false = mensagem visível, com id e classe erro-campo, sem role=\"alert\" e fora de região live). Campo, AreaTexto e Select ganham a prop opcional anunciarErro (padrão true; false = erro nunca com role=\"alert\", mas visível, com aria-invalid e na descrição acessível; a prop não vai para o DOM). M11 — Campo e AreaTexto: sem edição, o erro continua com role=\"alert\"; depois que o usuário digita no controle, o erro (que aparece, troca ou continua) fica visível e na descrição acessível, mas sem role=\"alert\" e fora de região live enquanto o foco estiver no controle; ao sair (blur), a mensagem atual volta a ser anunciada (role=\"alert\"), salvo com anunciarErro={false}. M10 — formulários FormularioTipo e FormularioApontamento: ao enviar com erros, o foco vai para o primeiro campo inválido na ordem da tela (Tipo: \"Nome do tipo\"; sem erro no nome, \"Selecionar grupo\"; Apontamento: Nome → Tipo → Tipo de valor); a mensagem desse campo chega ao leitor (na descrição acessível do controle focado ou como o único alerta da tela); nunca há mais de um role=\"alert\" por causa da validação; as demais mensagens continuam visíveis. M11 no FormularioTipo: depois do primeiro envio, \"Já existe um tipo com esse nome.\" e \"Informe o nome do tipo.\" aparecem durante a digitação sem ficar em região anunciada, na descrição do campo. Integração na tela /tipos: envio do cadastro com erros (foco, mensagem e no máximo um alerta, sem POST) e notificações \"Tipo cadastrado.\" e \"Tipo excluído.\" numa região role=\"status\" que já existia antes da ação.",
+      "status": "implementado",
+      "testes": [
+        "src/components/Notificacao.anuncio.test.tsx",
+        "src/components/ErroCampo.anunciar.test.tsx",
+        "src/components/Campo.anuncioErro.test.tsx",
+        "src/components/AreaTexto.anuncioErro.test.tsx",
+        "src/components/Select.anuncioErro.test.tsx",
+        "src/pages/tipos/FormularioTipo.focoInvalido.test.tsx",
+        "src/pages/apontamentos/FormularioApontamento.focoInvalido.test.tsx",
+        "src/pages/tipos/TiposPage.anuncios.integration.test.tsx"
+      ],
+      "historico": [
+        {
+          "data": "2026-12-02",
+          "alteracao": "Criação do requisito (TDD), atividade F12.8* do plano (RNF-05, RNF-08), itens M8, M10 e M11 da revisão de acessibilidade da F12.1. Testes unitários: Notificacao.anuncio (6), ErroCampo.anunciar (4), Campo.anuncioErro (9), AreaTexto.anuncioErro (4), Select.anuncioErro (2), FormularioTipo.focoInvalido (7), FormularioApontamento.focoInvalido (4); integração: TiposPage.anuncios (4). Decisões do gerador de testes: a duração de 3 s é mantida (RNF-08 pede cerca de 3 segundos); para não contradizer os testes da F1.6 e dos demais requisitos implementados, o role=\"alert\" do erro de campo continua o padrão e passa a ser controlado (props anunciar/anunciarErro e regra do blur), em vez de removido de todos os campos; M10 coberto em FormularioTipo e FormularioApontamento (os demais formulários ficam para decisão do orquestrador); o modo de anunciar no envio (descrição do campo focado ou um único alerta/resumo) fica a critério da implementação. Motivação: itens apontados e não feitos na revisão de acessibilidade da F12.1 (24/11/2026); pedido do orquestrador em 02/12/2026."
         }
       ]
     }

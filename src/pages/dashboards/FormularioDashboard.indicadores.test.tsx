@@ -52,7 +52,7 @@ describe('F7.6 — FormularioDashboard: indicadores com pontos base no formulár
   }
 
   async function escolherTipo(user: Usuario, rotulo: string) {
-    await user.click(screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' }))
+    await user.click(screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
     await user.click(
       within(screen.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', { name: (n) => n.startsWith(rotulo) }),
     )

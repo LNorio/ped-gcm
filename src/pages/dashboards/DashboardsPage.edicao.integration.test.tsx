@@ -280,7 +280,7 @@ describe('F7.8 — Edição de dashboard com "Enviar tarefa à TI para realizar 
       simularSessaoReal()
       const dialogo = await abrirEdicaoReal(user)
 
-      expect(within(dialogo).getByRole('button', { name: 'Tipo de vínculo do dashboard' })).toHaveTextContent('Filiais')
+      expect(within(dialogo).getByRole('button', { name: /^Tipo de vínculo do dashboard/ })).toHaveTextContent('Filiais')
       await waitFor(() => expect(filiaisEscolhidas(dialogo)).toEqual([expect.stringMatching(/^100 - MATRIZ/)]))
       expect(within(dialogo).queryByText('Nenhuma filial selecionada.')).not.toBeInTheDocument()
     })

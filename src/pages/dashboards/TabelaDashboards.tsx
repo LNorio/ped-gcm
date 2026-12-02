@@ -96,6 +96,8 @@ function colunaDashboard(dashboard: Dashboard) {
       <div className="tabela-dashboards__etiquetas">
         <Etiqueta tom="info">{ROTULOS_TIPO[dashboard.tipoVinculo]}</Etiqueta>
         <Etiqueta tom={TONS_SITUACAO[dashboard.situacao]}>{ROTULOS_SITUACAO_DASHBOARD[dashboard.situacao]}</Etiqueta>
+        {/* F7.17 (D-5): o front só lê "acesso restrito"; não deduz pelo vínculo. */}
+        {dashboard.acessoRestrito ? <Etiqueta tom="neutro">Restrito ao administrador</Etiqueta> : null}
         {dashboard.tarefaBitrix ? <Etiqueta tom="dourado">{textoTarefaBitrix(dashboard.tarefaBitrix)}</Etiqueta> : null}
         {alertas.length > 0 ? (
           <Etiqueta tom="perigo">{contagem(alertas.length, 'indicador com problema', 'indicadores com problema')}</Etiqueta>

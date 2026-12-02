@@ -53,7 +53,7 @@ describe('F6.2 — Listagem de indicadores (IndicadoresPage)', () => {
     await aguardarTabela()
   })
 
-  it('anuncia "Carregando indicadores..." em região de status e só mostra a tabela após a primeira carga', async () => {
+  it('anuncia "Carregando indicadores…" em região de status e só mostra a tabela após a primeira carga', async () => {
     let liberar: () => void = () => {}
     simularApi(fetchFalso, {
       [ROTA_LISTA]: () =>
@@ -63,13 +63,13 @@ describe('F6.2 — Listagem de indicadores (IndicadoresPage)', () => {
     })
     renderizar()
 
-    const carregando = screen.getByText('Carregando indicadores...')
+    const carregando = screen.getByText('Carregando indicadores…')
     expect(carregando.closest('[role="status"]')).not.toBeNull()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
     liberar()
     await aguardarTabela()
-    expect(screen.queryByText('Carregando indicadores...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando indicadores…')).not.toBeInTheDocument()
   })
 
   it('lista os indicadores devolvidos pela API dentro de um Card sem padding', async () => {

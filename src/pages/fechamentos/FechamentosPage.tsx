@@ -167,7 +167,7 @@ export function FechamentosPage() {
         <div className="fechamentos-page__estado">
           <EstadoCarga
             carregando={carregando}
-            mensagemCarregando="Carregando fechamentos..."
+            mensagemCarregando="Carregando fechamentos…"
             erro={erro}
             onTentarNovamente={() => void recarregar()}
           />

@@ -64,8 +64,10 @@ function colunaDashboard(fechamento: Fechamento) {
     <div className="tabela-fechamentos__pilha">
       <span className="tabela-fechamentos__titulo">{fechamento.nome}</span>
       <span className="tabela-fechamentos__secundario">{textoVinculo(fechamento)}</span>
-      {problemas > 0 || semFaixas > 0 ? (
+      {fechamento.acessoRestrito || problemas > 0 || semFaixas > 0 ? (
         <div className="tabela-fechamentos__etiquetas">
+          {/* F7.17 (D-5): o front só lê "acesso restrito"; não deduz pelo vínculo. */}
+          {fechamento.acessoRestrito ? <Etiqueta tom="neutro">Restrito ao administrador</Etiqueta> : null}
           {problemas > 0 ? (
             <Etiqueta tom="perigo">{contagem(problemas, 'indicador com problema', 'indicadores com problema')}</Etiqueta>
           ) : null}

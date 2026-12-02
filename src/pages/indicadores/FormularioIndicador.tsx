@@ -17,9 +17,9 @@
  * A composição é exclusiva (RF-35): ou um ou mais apontamentos (com "Cálculo do realizado" obrigatório),
  * ou um dado externo. Apontamentos e dado externo são escolhidos em dropdowns com busca (como no
  * protótipo, bloco indModal); a área de itens mostra só o que foi escolhido, com "Remover". Escolher
- * de um tipo bloqueia o outro até o item ser removido. Aberto, o dropdown fecha com clique fora (botão +
- * painel) e com Esc, como o `SeletorBusca` dos dashboards; o Esc devolve o foco ao botão e não se
- * propaga, para não fechar o `Dialogo` em volta. Enter na busca não envia o formulário (F6.4).
+ * de um tipo bloqueia o outro até o item ser removido. Os dois dropdowns são o `SeletorBusca` de
+ * `src/components/` (F1.22): aberto, fecha com clique fora (botão + painel) e com Esc, que devolve o foco
+ * ao botão e não se propaga, para não fechar o `Dialogo` em volta. Enter na busca não envia o formulário (F6.4).
  * Foco (F12.1, A4): escolher um apontamento leva o foco à busca (o painel continua aberto); escolher o
  * dado externo leva ao "Remover {nome}" dele; remover leva ao "Remover" do próximo, ou do anterior, ou
  * ao botão do dropdown quando não sobram itens. O foco nunca cai no `<body>`.
@@ -29,7 +29,7 @@
  * do formulário sem apagar o que o usuário digitou. Os apontamentos e dados externos chegam prontos
  * pela página (somente ativos); a carga e o erro da carga são exibidos aqui.
  */
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
+import { useRef, useState, type FormEvent, type RefObject } from 'react'
 import { AreaTexto } from '../../components/AreaTexto'
 import { Aviso } from '../../components/Aviso'
 import { Botao } from '../../components/Botao'
@@ -37,7 +37,9 @@ import { Campo } from '../../components/Campo'
 import { ErroCampo } from '../../components/ErroCampo'
 import { Etiqueta } from '../../components/Etiqueta'
 import { RegiaoStatus } from '../../components/RegiaoStatus'
+import { ICONE_REMOVER, SeletorBusca } from '../../components/SeletorBusca'
 import { Select, type OpcaoSelect } from '../../components/Select'
+import { useFocoPendente } from '../../hooks/useFocoPendente'
 import type { ErroDeFilial } from '../../services/indicadoresService'
 import type { FilialSelecionada } from '../../sessao/SessaoProvider'
 import {
@@ -117,41 +119,6 @@ const OPCOES_CALCULO: OpcaoSelect[] = CALCULOS.map((calculo) => ({ valor: calcul
 const BLOQUEIO_APONTAMENTOS = 'Bloqueado: este indicador já usa um dado externo. Remova o dado externo para vincular apontamentos.'
 const BLOQUEIO_DADO_EXTERNO = 'Bloqueado: este indicador já usa apontamentos. Remova os apontamentos para vincular um dado externo.'
 
-// Ícone do botão "Remover" (o nome acessível vem do aria-label, como antes).
-const ICONE_REMOVER = (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    aria-hidden="true"
-    focusable="false"
-  >
-    <path d="M6 6l12 12M18 6L6 18" />
-  </svg>
-)
-
-// Seta do botão que abre o dropdown.
-const ICONE_SETA = (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-    focusable="false"
-  >
-    <path d="M6 9l6 6 6-6" />
-  </svg>
-)
-
 const SEM_FILIAIS: Filial[] = []
 const SEM_ERROS_FILIAIS: readonly ErroDeFilial[] = []
 
@@ -197,147 +164,6 @@ function mensagemPainelVazio(
   if (!carregadoSemErro) return null
   if (totalAtivos === 0) return semAtivos
   return opcoesFiltradas === 0 ? semResultado : null
-}
-
-interface SeletorComponentesProps {
-  textoBotao: string
-  aberto: boolean
-  onAlternar: () => void
-  /** Fecha o painel (clique fora e Esc, só com o painel aberto). Sem ela, o componente usa `onAlternar`. */
-  onFechar?: () => void
-  rotuloBusca: string
-  busca: string
-  onBusca: (texto: string) => void
-  rotuloLista: string
-  opcoes: OpcaoComponente[]
-  mensagemVazia: string | null
-  onEscolher: (id: number) => void
-  /** Ref do botão que abre o painel (para devolver o foco a ele). */
-  refBotao?: RefObject<HTMLButtonElement | null>
-}
-
-/** Botão que abre o painel com busca e a lista de opções (dropdown do protótipo, bloco indModal). */
-function SeletorComponentes({
-  textoBotao,
-  aberto,
-  onAlternar,
-  onFechar,
-  rotuloBusca,
-  busca,
-  onBusca,
-  rotuloLista,
-  opcoes,
-  mensagemVazia,
-  onEscolher,
-  refBotao,
-}: SeletorComponentesProps) {
-  const raizRef = useRef<HTMLDivElement>(null)
-  const botaoInternoRef = useRef<HTMLButtonElement>(null)
-  const botaoRef = refBotao ?? botaoInternoRef
-  const buscaRef = useRef<HTMLInputElement>(null)
-  // Depois de escolher, o foco é conferido de novo na renderização seguinte (o painel pode ter fechado).
-  const focoPendenteRef = useRef(false)
-  // Callback mais recente para os listeners do documento, sem reinscrevê-los a cada renderização.
-  const fecharRef = useRef<() => void>(onFechar ?? onAlternar)
-  useEffect(() => {
-    fecharRef.current = onFechar ?? onAlternar
-  })
-
-  // Clique fora fecha. pointerdown e mousedown do mesmo clique fecham uma única vez (o fallback
-  // `onAlternar` alterna o estado, e chamá-lo duas vezes reabriria o painel).
-  useEffect(() => {
-    if (!aberto) return
-    let fechado = false
-    function aoPressionar(evento: Event) {
-      if (fechado) return
-      if (evento.target instanceof Node && raizRef.current?.contains(evento.target)) return
-      fechado = true
-      focoPendenteRef.current = false
-      fecharRef.current()
-    }
-    document.addEventListener('pointerdown', aoPressionar)
-    document.addEventListener('mousedown', aoPressionar)
-    return () => {
-      document.removeEventListener('pointerdown', aoPressionar)
-      document.removeEventListener('mousedown', aoPressionar)
-    }
-  }, [aberto])
-
-  // Esc (na busca, numa opção ou no botão) fecha só o painel e devolve o foco ao botão.
-  function aoPressionarTecla(evento: KeyboardEvent<HTMLDivElement>) {
-    if (!aberto || evento.key !== 'Escape') return
-    evento.preventDefault()
-    evento.stopPropagation()
-    focoPendenteRef.current = false
-    botaoRef.current?.focus()
-    fecharRef.current()
-  }
-
-  // A opção escolhida some: o foco vai para a busca (painel aberto) ou para o botão. Se o seletor
-  // deixar de existir (dado externo escolhido), quem o usa move o foco.
-  function focarAposEscolher() {
-    const alvo = buscaRef.current?.isConnected ? buscaRef.current : botaoRef.current
-    alvo?.focus()
-  }
-
-  useEffect(() => {
-    if (!focoPendenteRef.current) return
-    focoPendenteRef.current = false
-    focarAposEscolher()
-  })
-
-  function escolher(id: number) {
-    onEscolher(id)
-    focoPendenteRef.current = true
-    focarAposEscolher()
-  }
-
-  // Enter na busca não dispara o envio implícito do formulário (F6.4).
-  function impedirEnvioPelaBusca(evento: KeyboardEvent<HTMLInputElement>) {
-    if (evento.key === 'Enter') evento.preventDefault()
-  }
-
-  return (
-    <div ref={raizRef} className="formulario-indicador__dd" onKeyDown={aoPressionarTecla}>
-      <button ref={botaoRef} type="button" className="formulario-indicador__dd-botao foco-anel" aria-expanded={aberto} onClick={onAlternar}>
-        <span>{textoBotao}</span>
-        {ICONE_SETA}
-      </button>
-      {aberto ? (
-        <div className="formulario-indicador__dd-painel">
-          <div className="formulario-indicador__dd-busca">
-            <Campo
-              rotulo={rotuloBusca}
-              rotuloOculto
-              type="search"
-              autoComplete="off"
-              placeholder={`${rotuloBusca}...`}
-              ref={buscaRef}
-              value={busca}
-              onChange={(evento) => onBusca(evento.target.value)}
-              onKeyDown={impedirEnvioPelaBusca}
-            />
-          </div>
-          <div role="listbox" aria-label={rotuloLista} className="formulario-indicador__dd-opcoes">
-            {opcoes.map((opcao) => (
-              <button
-                key={opcao.id}
-                type="button"
-                role="option"
-                aria-selected={false}
-                className="formulario-indicador__dd-opcao foco-anel"
-                onClick={() => escolher(opcao.id)}
-              >
-                <span>{opcao.nome}</span>
-                <small>{opcao.subtexto}</small>
-              </button>
-            ))}
-          </div>
-          {mensagemVazia ? <p className="formulario-indicador__dd-vazio">{mensagemVazia}</p> : null}
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 interface ItensEscolhidosProps {
@@ -413,14 +239,7 @@ export function FormularioIndicador({
   const botaoDadoExternoRef = useRef<HTMLButtonElement>(null)
   const listaApontamentosRef = useRef<HTMLUListElement>(null)
   const listaDadoExternoRef = useRef<HTMLUListElement>(null)
-  const focoPendenteRef = useRef<(() => HTMLElement | null | undefined) | null>(null)
-
-  useEffect(() => {
-    const alvo = focoPendenteRef.current
-    if (!alvo) return
-    focoPendenteRef.current = null
-    alvo()?.focus()
-  })
+  const focoPendente = useFocoPendente()
 
   // Componentes escolhidos, na ordem em que foram escolhidos (ids que sumirem da lista são ignorados).
   const escolhidosApontamento = idsApontamentos.flatMap((id) => {
@@ -473,13 +292,14 @@ export function FormularioIndicador({
   function removerApontamento(id: number) {
     const posicao = escolhidosApontamento.findIndex((item) => item.id === id)
     const restantes = escolhidosApontamento.length - 1
-    focoPendenteRef.current =
+    focoPendente.agendar(
       restantes === 0
         ? () => botaoApontamentoRef.current
         : () =>
             listaApontamentosRef.current?.querySelectorAll<HTMLButtonElement>('.formulario-indicador__remover')[
               Math.min(posicao, restantes - 1)
-            ] ?? botaoApontamentoRef.current
+            ] ?? botaoApontamentoRef.current,
+    )
     atualizarApontamentos(idsApontamentos.filter((item) => item !== id))
   }
 
@@ -492,12 +312,12 @@ export function FormularioIndicador({
     setBuscaDadoExterno('')
     limparErro('composicao')
     // O dropdown some (só cabe um dado): o foco vai para o "Remover" do dado escolhido.
-    focoPendenteRef.current = () => listaDadoExternoRef.current?.querySelector<HTMLButtonElement>('.formulario-indicador__remover')
+    focoPendente.agendar(() => listaDadoExternoRef.current?.querySelector<HTMLButtonElement>('.formulario-indicador__remover'))
   }
 
   // Sem o dado, o dropdown volta a aparecer e recebe o foco.
   function removerDadoExterno() {
-    focoPendenteRef.current = () => botaoDadoExternoRef.current
+    focoPendente.agendar(() => botaoDadoExternoRef.current)
     setIdDadoExterno(null)
   }
 
@@ -546,7 +366,7 @@ export function FormularioIndicador({
 
   return (
     <form className="formulario-indicador" onSubmit={enviar} noValidate>
-      <RegiaoStatus mensagem={carregandoComponentes ? 'Carregando apontamentos e dados externos...' : null} />
+      <RegiaoStatus mensagem={carregandoComponentes ? 'Carregando apontamentos e dados externos…' : null} />
       {erroComponentes ? <Aviso tipo="erro">{erroComponentes}</Aviso> : null}
       {erro ? <Aviso tipo="erro">{erro}</Aviso> : null}
 
@@ -609,7 +429,7 @@ export function FormularioIndicador({
           {temDadoExterno ? (
             <p className="formulario-indicador__aviso">{BLOQUEIO_APONTAMENTOS}</p>
           ) : (
-            <SeletorComponentes
+            <SeletorBusca<number>
               textoBotao="Selecionar apontamento"
               aberto={painelAberto === 'apontamentos'}
               onAlternar={() => alternarPainel('apontamentos')}
@@ -661,7 +481,7 @@ export function FormularioIndicador({
           {temApontamentos ? (
             <p className="formulario-indicador__aviso">{BLOQUEIO_DADO_EXTERNO}</p>
           ) : temDadoExterno ? null : (
-            <SeletorComponentes
+            <SeletorBusca<number>
               textoBotao="Selecionar dado externo"
               aberto={painelAberto === 'dadoExterno'}
               onAlternar={() => alternarPainel('dadoExterno')}

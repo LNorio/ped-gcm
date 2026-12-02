@@ -62,7 +62,7 @@ describe('F7.2 — Listagem de dashboards (DashboardsPage)', () => {
     await aguardarTabela()
   })
 
-  it('anuncia "Carregando dashboards..." em região de status e só mostra a tabela após a primeira carga', async () => {
+  it('anuncia "Carregando dashboards…" em região de status e só mostra a tabela após a primeira carga', async () => {
     let liberar: () => void = () => {}
     simularApi(fetchFalso, {
       [ROTA_LISTA]: () =>
@@ -72,13 +72,13 @@ describe('F7.2 — Listagem de dashboards (DashboardsPage)', () => {
     })
     renderizar()
 
-    const carregando = screen.getByText('Carregando dashboards...')
+    const carregando = screen.getByText('Carregando dashboards…')
     expect(carregando.closest('[role="status"]')).not.toBeNull()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
     liberar()
     await aguardarTabela()
-    expect(screen.queryByText('Carregando dashboards...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando dashboards…')).not.toBeInTheDocument()
   })
 
   it('lista os dashboards devolvidos pela API dentro de um Card sem padding', async () => {

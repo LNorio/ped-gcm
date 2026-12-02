@@ -61,6 +61,10 @@ const ESPERADO_CADASTRO: DadosDashboard = {
  * F7.16 — Método de pontuação do dashboard (A-08 do back-end). Interface: o `FormularioDashboard` não ganha
  * props novas.
  *
+ * Alterado em 30/11/2026: a lista oficial vem de `GET /api/ped/metodos-pontuacao` (`listas.metodosPontuacao`,
+ * ver `FormularioDashboard.metodosDaApi.test.tsx`). Estes testes renderizam **sem** essa lista, ou seja, cobrem
+ * a lista alternativa (`METODOS_PONTUACAO` / `ROTULOS_METODO_PONTUACAO`) usada quando a consulta falha.
+ *
  * - Campo obrigatório "Método de pontuação" (`Select` nativo, `aria-required`) com uma opção por método de
  *   `METODOS_PONTUACAO`, com o rótulo de `ROTULOS_METODO_PONTUACAO` (hoje só "Padrão"/`padrao`).
  * - Cadastro: começa em "Padrão"; `onSalvar` e `onPrevia` recebem `metodoDePontuacao: 'padrao'`.

@@ -79,7 +79,7 @@ describe('F2.9 — Carregamento sob demanda das abas (integração)', () => {
     vi.restoreAllMocks()
   })
 
-  it('a página de uma aba só é baixada ao abrir a aba; enquanto baixa, mostra "Carregando..." sem esconder cabeçalho e abas', async () => {
+  it('a página de uma aba só é baixada ao abrir a aba; enquanto baixa, mostra "Carregando…" sem esconder cabeçalho e abas', async () => {
     const user = usuarioRapido()
     renderizar('/')
     await screen.findByRole('heading', { level: 1, name: 'Início' })
@@ -92,7 +92,7 @@ describe('F2.9 — Carregamento sob demanda das abas (integração)', () => {
     await user.click(within(abas).getByRole('link', { name: 'Tipos' }))
 
     await waitFor(() => expect(carregamento.importacoesTipos).toBe(1))
-    expect(await within(screen.getByRole('main')).findByRole('status')).toHaveTextContent('Carregando...')
+    expect(await within(screen.getByRole('main')).findByRole('status')).toHaveTextContent('Carregando…')
     expect(screen.getByRole('banner')).toHaveTextContent('Olá, Fulano')
     expect(within(abas).getByRole('link', { name: 'Tipos' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()
@@ -104,7 +104,7 @@ describe('F2.9 — Carregamento sob demanda das abas (integração)', () => {
     })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos' })).toBeInTheDocument()
-    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
     expect(screen.getByRole('banner')).toHaveTextContent('Olá, Fulano')
   })
 

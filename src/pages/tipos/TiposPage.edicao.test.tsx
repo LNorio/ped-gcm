@@ -118,7 +118,7 @@ describe('F3.5 — Edição dos grupos e usuários vinculados a um tipo (TiposPa
     await escolherAcao(user, rotuloAcoesTipo(nome), 'Editar grupos')
     const dialogo = screen.getByRole('dialog', { name: tituloEdicao(nome) })
     await within(dialogo).findByRole('button', { name: 'Selecionar grupo' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários…')).not.toBeInTheDocument())
     return dialogo
   }
 

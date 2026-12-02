@@ -40,6 +40,10 @@ const METODO_REMOVIDO = 'regressiva_2025'
  * - Edição: o campo vem do detalhe (`null` → "Padrão") e o PUT o devolve; código fora da lista aparece como
  *   "{código} (indisponível)" e barra o envio com "Escolha um método de pontuação disponível.".
  * - Os `400` do back-end aparecem no alerta do diálogo, que continua aberto.
+ *
+ * Alterado em 30/11/2026: estes testes não simulam `GET /api/ped/metodos-pontuacao` (o `simularApi` responde 404,
+ * como antes do deploy), então cobrem a lista alternativa; a lista da API está em
+ * `DashboardsPage.metodosDaApi.integration.test.tsx`.
  */
 describe('F7.16 — Método de pontuação do dashboard (integração: /dashboards)', () => {
   let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
@@ -119,7 +123,7 @@ describe('F7.16 — Método de pontuação do dashboard (integração: /dashboar
     await screen.findByRole('table', { name: 'Dashboards' })
     await user.click(screen.getByRole('button', { name: 'Novo dashboard' }))
     const dialogo = screen.getByRole('dialog', { name: 'Novo dashboard' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário…')).not.toBeInTheDocument())
     return dialogo
   }
 
@@ -129,7 +133,7 @@ describe('F7.16 — Método de pontuação do dashboard (integração: /dashboar
     await escolherAcao(user, rotuloAcoesDashboard('PED Gerentes'), 'Editar')
     const dialogo = screen.getByRole('dialog', { name: 'Editar dashboard' })
     await waitFor(() => expect(within(dialogo).getByRole('textbox', { name: 'Nome do dashboard' })).toHaveValue('PED Gerentes'))
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário...')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialogo).queryByText('Carregando dados do formulário…')).not.toBeInTheDocument())
     return dialogo
   }
 
@@ -138,7 +142,7 @@ describe('F7.16 — Método de pontuação do dashboard (integração: /dashboar
     const d = within(dialogo)
     await colar(user, d.getByRole('textbox', { name: 'Nome do dashboard' }), 'PED Supervisores')
     await user.type(d.getByRole('textbox', { name: 'Pontuação base máxima' }), '120')
-    await user.click(d.getByRole('button', { name: 'Tipo de vínculo do dashboard' }))
+    await user.click(d.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
     await user.click(
       within(d.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', {
         name: (n) => n.startsWith('Colaboradores específicos'),

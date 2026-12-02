@@ -41,7 +41,7 @@ const PERIODO_CONGELADO = (periodo: string) =>
  * Interface:
  * - props `{ fechamento: Fechamento; previa?: PreviaFechamento | null; onCancelar: () => void;
  *   onEncerrado: (resultado: ResultadoEncerramento) => void }`;
- * - diálogo "Encerrar {nome} — {período atual}"; enquanto consulta a prévia, "Calculando as imagens...";
+ * - diálogo "Encerrar {nome} — {período atual}"; enquanto consulta a prévia, "Calculando as imagens…";
  * - "Total de imagens a gerar: {N} (uma por filial|uma por colaborador)" e a lista "Imagens por filial",
  *   com "Filial {código} - {nome}: {n} imagem(ns)" em ordem de código;
  * - "Serão congeladas as imagens do período {período atual}, que contém o mês aberto para preenchimento."
@@ -110,10 +110,10 @@ describe('F10.5 — DialogoEncerrarFechamento (encerramento manual com confirma�
   }
 
   describe('resumo da confirmação (RF-81)', () => {
-    it('aberto pelo menu (sem prévia), consulta a prévia uma vez e mostra "Calculando as imagens..." enquanto espera', async () => {
+    it('aberto pelo menu (sem prévia), consulta a prévia uma vez e mostra "Calculando as imagens…" enquanto espera', async () => {
       const { chamadas } = renderizar()
 
-      expect(within(dialogo()).getByText('Calculando as imagens...')).toBeInTheDocument()
+      expect(within(dialogo()).getByText('Calculando as imagens…')).toBeInTheDocument()
       expect(await within(dialogo()).findByText('Total de imagens a gerar: 2 (uma por filial)')).toBeInTheDocument()
       expect(gets(chamadas).map((c) => c.caminho)).toEqual(['/api/ped/fechamentos/1/previa'])
       expect(posts(chamadas)).toHaveLength(0)

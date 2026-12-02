@@ -133,7 +133,7 @@ export function ApontamentosPage() {
 
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando apontamentos..."
+        mensagemCarregando="Carregando apontamentos…"
         erro={erro}
         onTentarNovamente={() => void recarregar()}
       />

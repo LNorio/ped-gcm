@@ -51,7 +51,7 @@ export function InicioPage() {
 
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando o Início..."
+        mensagemCarregando="Carregando o Início…"
         erro={erro}
         onTentarNovamente={recarregar}
       />

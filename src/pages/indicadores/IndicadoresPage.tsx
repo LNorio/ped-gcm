@@ -383,7 +383,7 @@ export function IndicadoresPage() {
 
       <EstadoCarga
         carregando={carregando}
-        mensagemCarregando="Carregando indicadores..."
+        mensagemCarregando="Carregando indicadores…"
         erro={erro}
         onTentarNovamente={() => void recarregar()}
       />

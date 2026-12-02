@@ -51,32 +51,32 @@ function esperarLayoutVisivel() {
 }
 
 describe('F2.9 — Carregamento sob demanda das abas (LayoutPrincipal)', () => {
-  it('abrindo a URL de uma aba que ainda carrega, mostra "Carregando..." no conteúdo, mantendo cabeçalho, abas e rodapé', async () => {
+  it('abrindo a URL de uma aba que ainda carrega, mostra "Carregando…" no conteúdo, mantendo cabeçalho, abas e rodapé', async () => {
     const { Pagina } = paginaControlada()
     renderizar(Pagina, '/tipos')
 
-    expect(await within(screen.getByRole('main')).findByRole('status')).toHaveTextContent('Carregando...')
+    expect(await within(screen.getByRole('main')).findByRole('status')).toHaveTextContent('Carregando…')
     esperarLayoutVisivel()
     const abas = screen.getByRole('navigation', { name: 'Abas' })
     expect(within(abas).getByRole('link', { name: 'Tipos' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('heading', { level: 1, name: 'Tipos' })).not.toBeInTheDocument()
   })
 
-  it('ao terminar o carregamento, a página substitui o "Carregando..." dentro do layout', async () => {
+  it('ao terminar o carregamento, a página substitui o "Carregando…" dentro do layout', async () => {
     const { Pagina, concluir } = paginaControlada()
     renderizar(Pagina, '/tipos')
-    expect(await within(screen.getByRole('main')).findByRole('status')).toHaveTextContent('Carregando...')
+    expect(await within(screen.getByRole('main')).findByRole('status')).toHaveTextContent('Carregando…')
 
     await act(async () => {
       concluir()
     })
 
     expect(await within(screen.getByRole('main')).findByRole('heading', { level: 1, name: 'Tipos' })).toBeInTheDocument()
-    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
     esperarLayoutVisivel()
   })
 
-  it('ao trocar de aba pelo menu, mostra "Carregando..." no lugar da aba anterior enquanto a nova carrega', async () => {
+  it('ao trocar de aba pelo menu, mostra "Carregando…" no lugar da aba anterior enquanto a nova carrega', async () => {
     const user = usuarioRapido()
     const { Pagina, concluir } = paginaControlada()
     const roteador = renderizar(Pagina, '/')
@@ -86,7 +86,7 @@ describe('F2.9 — Carregamento sob demanda das abas (LayoutPrincipal)', () => {
     await user.click(within(abas).getByRole('link', { name: 'Tipos' }))
 
     // A aba anterior não fica na tela como se nada tivesse acontecido.
-    expect(await within(screen.getByRole('main')).findByRole('status')).toHaveTextContent('Carregando...')
+    expect(await within(screen.getByRole('main')).findByRole('status')).toHaveTextContent('Carregando…')
     expect(screen.queryByRole('heading', { level: 1, name: 'Início' })).not.toBeInTheDocument()
     expect(roteador.state.location.pathname).toBe('/tipos')
     expect(within(abas).getByRole('link', { name: 'Tipos' })).toHaveAttribute('aria-current', 'page')
@@ -97,6 +97,6 @@ describe('F2.9 — Carregamento sob demanda das abas (LayoutPrincipal)', () => {
     })
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos' })).toBeInTheDocument()
-    expect(screen.queryByText('Carregando...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
   })
 })

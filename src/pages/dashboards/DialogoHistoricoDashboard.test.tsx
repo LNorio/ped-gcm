@@ -158,7 +158,7 @@ describe('F7.9 — DialogoHistoricoDashboard: histórico de modificações (RF-5
     expect(await screen.findByText('Nenhum registro de modificação para este dashboard.')).toBeInTheDocument()
   })
 
-  it('anuncia "Carregando histórico..." e, em erro, mostra o alerta com "Tentar novamente", que repete a consulta', async () => {
+  it('anuncia "Carregando histórico…" e, em erro, mostra o alerta com "Tentar novamente", que repete a consulta', async () => {
     const user = usuarioRapido()
     let falhar = true
     const chamadas = simularApi(fetchFalso, {
@@ -166,7 +166,7 @@ describe('F7.9 — DialogoHistoricoDashboard: histórico de modificações (RF-5
     })
     renderizar()
 
-    expect(screen.getByText('Carregando histórico...').closest('[role="status"]')).not.toBeNull()
+    expect(screen.getByText('Carregando histórico…').closest('[role="status"]')).not.toBeNull()
     expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao consultar o histórico.')
 
     falhar = false

@@ -4,11 +4,13 @@
  * Campos: "Nome do tipo" (obrigatório, único na lista sem diferenciar maiúsculas) e os vínculos
  * "Grupos vinculados" / "Usuários vinculados" (ao menos um grupo ou usuário). As mensagens de
  * validação aparecem depois da primeira tentativa de envio e se atualizam enquanto o usuário corrige.
+ * Ao enviar com erros, o foco vai para o primeiro campo inválido e só a mensagem dele é anunciada
+ * como alerta (F12.8, M10); as demais ficam visíveis junto aos campos.
  * `onSalvar` recebe o nome aparado e os ids na ordem da escolha.
  *
  * As listas (grupos e colaboradores) e o envio ficam com a página; o formulário só valida e avisa.
  */
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Aviso } from '../../components/Aviso'
 import { Botao } from '../../components/Botao'
 import { Campo } from '../../components/Campo'
@@ -37,7 +39,7 @@ export interface FormularioTipoProps {
 const MENSAGEM_NOME_OBRIGATORIO = 'Informe o nome do tipo.'
 const MENSAGEM_NOME_REPETIDO = 'Já existe um tipo com esse nome.'
 const MENSAGEM_VINCULO_OBRIGATORIO = 'Vincule ao menos um grupo ou usuário.'
-const MENSAGEM_CARREGANDO_LISTAS = 'Carregando grupos e usuários...'
+const MENSAGEM_CARREGANDO_LISTAS = 'Carregando grupos e usuários…'
 
 function chaveNome(nome: string): string {
   return nome.trim().toLocaleLowerCase('pt-BR')
@@ -65,6 +67,8 @@ export function FormularioTipo({
   const [gruposEscolhidos, setGruposEscolhidos] = useState<ReferenciaNomeada[]>([])
   const [usuariosEscolhidos, setUsuariosEscolhidos] = useState<ReferenciaNomeada[]>([])
   const [tentouEnviar, setTentouEnviar] = useState(false)
+  const nomeRef = useRef<HTMLInputElement>(null)
+  const botaoGruposRef = useRef<HTMLButtonElement>(null)
 
   const erroNome = erroDoNome(nome, tiposExistentes)
   const erroVinculo = gruposEscolhidos.length === 0 && usuariosEscolhidos.length === 0 ? MENSAGEM_VINCULO_OBRIGATORIO : null
@@ -73,7 +77,14 @@ export function FormularioTipo({
     evento.preventDefault()
     if (salvando) return
     setTentouEnviar(true)
-    if (erroNome !== null || erroVinculo !== null) return
+    if (erroNome !== null) {
+      nomeRef.current?.focus()
+      return
+    }
+    if (erroVinculo !== null) {
+      botaoGruposRef.current?.focus()
+      return
+    }
     onSalvar({
       nome: nome.trim(),
       grupos: gruposEscolhidos.map((grupo) => grupo.id),
@@ -87,6 +98,7 @@ export function FormularioTipo({
       {erroListas ? <Aviso tipo="erro">{erroListas}</Aviso> : null}
 
       <Campo
+        ref={nomeRef}
         rotulo="Nome do tipo"
         obrigatorio
         placeholder="Ex.: Logística"
@@ -104,6 +116,8 @@ export function FormularioTipo({
         onGruposChange={setGruposEscolhidos}
         onUsuariosChange={setUsuariosEscolhidos}
         erro={tentouEnviar ? erroVinculo : null}
+        anunciarErro={erroNome === null}
+        refBotaoGrupos={botaoGruposRef}
       />
 
       {erro ? <Aviso tipo="erro">{erro}</Aviso> : null}

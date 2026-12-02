@@ -80,6 +80,11 @@ export interface DashboardApiFalso {
    * Ausente nos dashboards falsos anteriores a 26/11/2026 e nas respostas reais de 05/11 e 06/11/2026.
    */
   'metodo de pontuacao'?: string | null
+  /**
+   * F7.17 (D-5, Swagger de produção 2026-11-30d): `true` nos dashboards por filiais (restritos ao administrador),
+   * `false` nos demais. Ausente nos dashboards falsos anteriores a 30/11/2026 (= `false`).
+   */
+  'acesso restrito'?: boolean
   'tarefa bitrix': TarefaBitrixDashboardApiFalsa | null
   'tipo de vinculo': 'filiais' | 'cargos' | 'colaboradores'
   /** Presente na resposta real (ex.: "Filiais"); a tela não usa. */

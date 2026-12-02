@@ -36,7 +36,7 @@ describe('F12.1 — SecaoVinculo: foco ao escolher e remover (A4)', () => {
     render(<Controlado inicial={inicial} />)
   }
 
-  const botaoTipo = () => screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' })
+  const botaoTipo = () => screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ })
   const listaTipos = () => screen.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })
   const opcao = (lista: HTMLElement, rotulo: string) => within(lista).getByRole('option', { name: (nome) => nome.startsWith(rotulo) })
   const remover = (nome: string) => screen.getByRole('button', { name: `Remover ${nome}` })

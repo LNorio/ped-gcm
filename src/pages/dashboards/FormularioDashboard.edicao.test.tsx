@@ -168,7 +168,7 @@ describe('F7.8 — FormularioDashboard: edição com "Enviar tarefa à TI" e tar
       expect(screen.getByRole('combobox', { name: 'Periodicidade de lançamento' })).toHaveValue('mensal')
       expect(screen.getByRole('combobox', { name: 'Indicador base da faixa' })).toHaveValue('3')
       expect(screen.getByRole('textbox', { name: 'Fórmula de pontuação' })).toHaveValue('Atingimento médio ponderado pelos pontos base.')
-      expect(screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' })).toHaveTextContent('Cargos de colaboradores')
+      expect(screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ })).toHaveTextContent('Cargos de colaboradores')
       const cargos = within(screen.getByRole('list', { name: 'Cargos escolhidos' })).getAllByRole('listitem')
       expect(cargos.map((item) => item.textContent)).toEqual([expect.stringMatching(/^Gerente de Loja/)])
       expect(screen.getByRole('textbox', { name: 'Pontos base de Faturamento líquido mensal neste dashboard' })).toHaveValue('30')
@@ -184,7 +184,7 @@ describe('F7.8 — FormularioDashboard: edição com "Enviar tarefa à TI" e tar
         nome(),
         screen.getByRole('combobox', { name: 'Periodicidade de lançamento' }),
         pontuacao(),
-        screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' }),
+        screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }),
         grupo,
         indicadorBase(),
         screen.getByRole('textbox', { name: 'Fórmula de pontuação' }),
@@ -284,7 +284,7 @@ describe('F7.8 — FormularioDashboard: edição com "Enviar tarefa à TI" e tar
     it('a filial 100 aparece escolhida, com o nome vindo da lista de filiais ("100 - MATRIZ"), e o rótulo da API não aparece', () => {
       renderizar({ dashboard: TESTE_FILIAL, tarefas: [] })
 
-      expect(screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' })).toHaveTextContent('Filiais')
+      expect(screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ })).toHaveTextContent('Filiais')
       expect(filiaisEscolhidas()).toEqual([expect.stringMatching(/^100 - MATRIZ/)])
       expect(screen.getByRole('button', { name: 'Remover 100 - MATRIZ' })).toBeInTheDocument()
       expect(screen.queryByText('Nenhuma filial selecionada.')).not.toBeInTheDocument()
@@ -469,7 +469,7 @@ describe('F7.8 — FormularioDashboard: edição com "Enviar tarefa à TI" e tar
 
       expect(enviarTarefa()).toBeDisabled()
       expect(enviarTarefa()).toHaveAccessibleDescription(expect.stringContaining('Indisponível enquanto o dashboard está em construção.'))
-      expect(screen.getByRole('button', { name: 'Tipo de vínculo do dashboard' })).toHaveTextContent('Colaboradores específicos')
+      expect(screen.getByRole('button', { name: /^Tipo de vínculo do dashboard/ })).toHaveTextContent('Colaboradores específicos')
       const colaboradores = within(screen.getByRole('list', { name: 'Colaboradores escolhidos' })).getAllByRole('listitem')
       expect(colaboradores.map((item) => item.textContent)).toEqual([expect.stringMatching(/^Fábio Nunes/), expect.stringMatching(/^Ana Souza/)])
     })

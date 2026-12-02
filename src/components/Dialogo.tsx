@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { Botao } from './Botao'
 import './Dialogo.css'
 
@@ -41,7 +42,47 @@ function obterFocaveis(raiz: HTMLElement): HTMLElement[] {
 
 interface EntradaPilha {
   obterPainel: () => HTMLDivElement | null
+  /** Raiz do diálogo no portal (filho direto do `<body>`). */
+  obterRaiz: () => HTMLDivElement | null
   fechar: () => void
+}
+
+/**
+ * Atributo que livra um filho do `<body>` do `inert` aplicado pelo diálogo (ex.: a região da
+ * `Notificacao`, que precisa continuar sendo anunciada com um diálogo aberto).
+ */
+export const ATRIBUTO_FORA_DO_INERT = 'data-fora-do-inert'
+
+/** Elementos que receberam `inert` do diálogo (só esses perdem o atributo depois). */
+const marcadosInert = new Set<Element>()
+
+/**
+ * Deixa interativo só o diálogo do topo: todos os outros filhos do `<body>` (a página, outros
+ * portais e os diálogos de baixo da pilha) ficam `inert` (F12.7, M1). Sem diálogo aberto, o `inert`
+ * sai de todos os elementos que o diálogo marcou.
+ */
+function atualizarInert() {
+  const topo = pilhaDialogos[pilhaDialogos.length - 1]
+  const raizTopo = topo?.obterRaiz() ?? null
+  const desejados = new Set<Element>()
+  if (raizTopo) {
+    for (const filho of Array.from(document.body.children)) {
+      if (filho === raizTopo || filho.contains(raizTopo)) continue
+      if (filho.hasAttribute(ATRIBUTO_FORA_DO_INERT)) continue
+      if (filho.tagName === 'SCRIPT' || filho.tagName === 'STYLE') continue
+      desejados.add(filho)
+    }
+  }
+  for (const elemento of Array.from(marcadosInert)) {
+    if (desejados.has(elemento)) continue
+    elemento.removeAttribute('inert')
+    marcadosInert.delete(elemento)
+  }
+  for (const elemento of desejados) {
+    if (marcadosInert.has(elemento) || elemento.hasAttribute('inert')) continue
+    elemento.setAttribute('inert', '')
+    marcadosInert.add(elemento)
+  }
 }
 
 /**
@@ -116,9 +157,11 @@ function empilharDialogo(entrada: EntradaPilha): () => void {
     document.addEventListener('focusin', aoReceberFoco)
   }
   pilhaDialogos.push(entrada)
+  atualizarInert()
   return () => {
     const indice = pilhaDialogos.lastIndexOf(entrada)
     if (indice >= 0) pilhaDialogos.splice(indice, 1)
+    atualizarInert()
     if (pilhaDialogos.length === 0) {
       document.removeEventListener('keydown', aoPressionarTecla)
       document.removeEventListener('focusin', aoReceberFoco)
@@ -179,7 +222,8 @@ function vigiarSaidaDoGatilho(gatilho: HTMLElement, obterFocoAoFechar: () => HTM
 /**
  * Diálogo modal acessível: `role="dialog"`, `aria-modal`, nomeado pelo título, com botão "Fechar",
  * fechamento por Esc, foco movido para dentro ao abrir, foco preso enquanto aberto e devolvido ao
- * elemento que o abriu ao fechar.
+ * elemento que o abriu ao fechar. Renderizado em portal no `<body>`; enquanto aberto, o restante da
+ * página (e o diálogo de baixo, na pilha) fica `inert` (F12.7).
  */
 export function Dialogo({
   aberto,
@@ -194,6 +238,7 @@ export function Dialogo({
   const idTitulo = useId()
   const idDescricao = useId()
   const painelRef = useRef<HTMLDivElement>(null)
+  const raizRef = useRef<HTMLDivElement>(null)
   const elementoAnteriorRef = useRef<HTMLElement | null>(null)
 
   // Mantém as versões mais recentes de `onFechar` e `focoAoFechar` sem reinscrever o diálogo na pilha.
@@ -219,6 +264,7 @@ export function Dialogo({
     elementoAnteriorRef.current = document.activeElement as HTMLElement | null
     const desempilhar = empilharDialogo({
       obterPainel: () => painelRef.current,
+      obterRaiz: () => raizRef.current,
       fechar: () => onFecharRef.current(),
     })
     painelRef.current?.focus()
@@ -266,8 +312,9 @@ export function Dialogo({
   const classes = ['dialogo']
   if (className) classes.push(className)
 
-  return (
-    <div className="dialogo-fundo">
+  // Portal no `<body>`: fora do contêiner da página, que fica `inert` enquanto o diálogo está aberto.
+  return createPortal(
+    <div ref={raizRef} className="dialogo-fundo">
       <div
         ref={painelRef}
         role="dialog"
@@ -307,6 +354,7 @@ export function Dialogo({
         <div className="dialogo__corpo">{children}</div>
         {acoes ? <footer className="dialogo__acoes">{acoes}</footer> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
