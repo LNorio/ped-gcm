@@ -4,49 +4,44 @@ import { describe, expect, it, vi } from 'vitest'
 import { Botao } from './Botao'
 
 describe('F1.6 — Componentes base: Botao', () => {
-  it('renderiza um botão com o texto informado e type="button" por padrão', () => {
-    render(<Botao>Salvar</Botao>)
+  it('por padrão é type="button", variante "primario", sem tamanho pequeno e mantém classes extras', () => {
+    render(<Botao className="minha-classe">Salvar</Botao>)
 
     const botao = screen.getByRole('button', { name: 'Salvar' })
-    expect(botao).toBeInTheDocument()
     expect(botao).toHaveAttribute('type', 'button')
+    expect(botao).toHaveClass('botao', 'botao--primario', 'minha-classe')
+    expect(botao).not.toHaveClass('botao--pequeno')
   })
 
-  it('aceita type="submit"', () => {
-    render(<Botao type="submit">Enviar</Botao>)
+  it('aceita type="submit" e o tamanho pequeno', () => {
+    render(
+      <Botao type="submit" tamanho="pequeno">
+        Enviar
+      </Botao>,
+    )
 
-    expect(screen.getByRole('button', { name: 'Enviar' })).toHaveAttribute('type', 'submit')
+    const botao = screen.getByRole('button', { name: 'Enviar' })
+    expect(botao).toHaveAttribute('type', 'submit')
+    expect(botao).toHaveClass('botao--pequeno')
   })
 
-  it('chama onClick ao ser clicado', async () => {
+  it('chama onClick ao ser clicado e não chama quando desabilitado', async () => {
     const user = usuarioRapido()
     const onClick = vi.fn()
-    render(<Botao onClick={onClick}>Salvar</Botao>)
+    const { rerender } = render(<Botao onClick={onClick}>Salvar</Botao>)
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
-
     expect(onClick).toHaveBeenCalledTimes(1)
-  })
 
-  it('não chama onClick quando desabilitado', async () => {
-    const user = usuarioRapido()
-    const onClick = vi.fn()
-    render(
+    rerender(
       <Botao onClick={onClick} disabled>
         Salvar
       </Botao>,
     )
-
     const botao = screen.getByRole('button', { name: 'Salvar' })
     expect(botao).toBeDisabled()
     await user.click(botao)
-    expect(onClick).not.toHaveBeenCalled()
-  })
-
-  it('usa a variante "primario" por padrão', () => {
-    render(<Botao>Salvar</Botao>)
-
-    expect(screen.getByRole('button', { name: 'Salvar' })).toHaveClass('botao', 'botao--primario')
+    expect(onClick).toHaveBeenCalledTimes(1)
   })
 
   it.each(['primario', 'dourado', 'contorno', 'perigo', 'perigo-cheio', 'link'] as const)(
@@ -58,18 +53,6 @@ describe('F1.6 — Componentes base: Botao', () => {
     },
   )
 
-  it('aplica a classe de tamanho pequeno', () => {
-    render(<Botao tamanho="pequeno">Ver</Botao>)
-
-    expect(screen.getByRole('button', { name: 'Ver' })).toHaveClass('botao--pequeno')
-  })
-
-  it('não aplica classe de tamanho pequeno por padrão', () => {
-    render(<Botao>Ver</Botao>)
-
-    expect(screen.getByRole('button', { name: 'Ver' })).not.toHaveClass('botao--pequeno')
-  })
-
   it('botão de ícone recebe nome acessível por aria-label', () => {
     render(
       <Botao aria-label="Fechar">
@@ -78,11 +61,5 @@ describe('F1.6 — Componentes base: Botao', () => {
     )
 
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument()
-  })
-
-  it('mantém classes extras passadas em className', () => {
-    render(<Botao className="minha-classe">Salvar</Botao>)
-
-    expect(screen.getByRole('button', { name: 'Salvar' })).toHaveClass('botao', 'minha-classe')
   })
 })

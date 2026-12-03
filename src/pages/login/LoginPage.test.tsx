@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
-import { usuarioRapido } from '../../test/usuario'
+import { render, screen } from '@testing-library/react'
+import { colar, usuarioRapido, type Usuario } from '../../test/usuario'
 import { useState, type ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -48,108 +48,66 @@ function renderizar(sessao: Partial<Sessao> = {}) {
   )
 }
 
+/** Preenche usuário e senha de uma vez (a digitação em si não é o que se testa aqui). */
+async function preencher(user: Usuario, usuario = 'fulano', senha = 'segredo') {
+  await colar(user, screen.getByLabelText('Usuário'), usuario)
+  await colar(user, screen.getByLabelText('Senha'), senha)
+}
+
+function renderizarComErro(entrar: Sessao['entrar']) {
+  return render(
+    <ProvedorComErro entrar={entrar}>
+      <MemoryRouter initialEntries={['/login']}>
+        <Telas />
+      </MemoryRouter>
+    </ProvedorComErro>,
+  )
+}
+
 describe('F2.2 — Tela de login', () => {
-  describe('conteúdo do protótipo', () => {
-    it('mostra a marca "Comercial Mariano", a etiqueta "PED", o título e o subtítulo', () => {
-      renderizar()
+  it('conteúdo do protótipo: marca, etiqueta "PED", título, subtítulo, campos "Usuário" e "Senha", botão "Entrar" e rodapé institucional', () => {
+    renderizar()
 
-      expect(screen.getByRole('img', { name: 'Comercial Mariano' })).toBeInTheDocument()
-      expect(screen.getByText('PED')).toBeInTheDocument()
-      expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
-      expect(screen.getByText('Cadastro, preenchimento e fechamento')).toBeInTheDocument()
-    })
+    expect(screen.getByRole('img', { name: 'Comercial Mariano' })).toBeInTheDocument()
+    expect(screen.getByText('PED')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
+    expect(screen.getByText('Cadastro, preenchimento e fechamento')).toBeInTheDocument()
 
-    it('tem os campos "Usuário" (placeholder "Seu login") e "Senha" (placeholder "Sua senha", tipo password)', () => {
-      renderizar()
+    const usuario = screen.getByLabelText('Usuário')
+    expect(usuario).toHaveAttribute('placeholder', 'Seu login')
+    expect(usuario).toHaveAttribute('type', 'text')
+    const senha = screen.getByLabelText('Senha')
+    expect(senha).toHaveAttribute('placeholder', 'Sua senha')
+    expect(senha).toHaveAttribute('type', 'password')
 
-      const usuario = screen.getByLabelText('Usuário')
-      expect(usuario).toHaveAttribute('placeholder', 'Seu login')
-      expect(usuario).toHaveAttribute('type', 'text')
+    const botao = screen.getByRole('button', { name: 'Entrar' })
+    expect(botao).toHaveAttribute('type', 'submit')
+    expect(botao).toBeEnabled()
 
-      const senha = screen.getByLabelText('Senha')
-      expect(senha).toHaveAttribute('placeholder', 'Sua senha')
-      expect(senha).toHaveAttribute('type', 'password')
-    })
-
-    it('tem o botão "Entrar" que envia o formulário', () => {
-      renderizar()
-
-      const botao = screen.getByRole('button', { name: 'Entrar' })
-      expect(botao).toHaveAttribute('type', 'submit')
-      expect(botao).toBeEnabled()
-    })
-
-    it('mostra o rodapé institucional', () => {
-      renderizar()
-
-      expect(screen.getByRole('contentinfo')).toHaveTextContent(
-        'Desenvolvido pelo Departamento de TI do Grupo Comercial Mariano',
-      )
-    })
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Desenvolvido pelo Departamento de TI do Grupo Comercial Mariano')
   })
 
-  describe('mostrar/ocultar senha', () => {
-    it('o botão "Mostrar senha" troca o campo para texto e passa a se chamar "Ocultar senha"', async () => {
-      const user = usuarioRapido()
-      renderizar()
+  it('"Mostrar senha" troca o campo para texto e vira "Ocultar senha", que volta para password, sem enviar o formulário', async () => {
+    const user = usuarioRapido()
+    const entrar = vi.fn().mockResolvedValue(undefined)
+    renderizar({ entrar })
+    await colar(user, screen.getByLabelText('Senha'), 'segredo')
 
-      await user.click(screen.getByRole('button', { name: 'Mostrar senha' }))
+    await user.click(screen.getByRole('button', { name: 'Mostrar senha' }))
 
-      expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'text')
-      expect(screen.getByRole('button', { name: 'Ocultar senha' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Mostrar senha' })).not.toBeInTheDocument()
-    })
+    expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'text')
+    expect(screen.getByLabelText('Senha')).toHaveValue('segredo')
+    expect(screen.queryByRole('button', { name: 'Mostrar senha' })).not.toBeInTheDocument()
 
-    it('o botão "Ocultar senha" volta o campo para password', async () => {
-      const user = usuarioRapido()
-      renderizar()
+    await user.click(screen.getByRole('button', { name: 'Ocultar senha' }))
 
-      await user.click(screen.getByRole('button', { name: 'Mostrar senha' }))
-      await user.click(screen.getByRole('button', { name: 'Ocultar senha' }))
-
-      expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'password')
-      expect(screen.getByRole('button', { name: 'Mostrar senha' })).toBeInTheDocument()
-    })
-
-    it('mostrar a senha não envia o formulário', async () => {
-      const user = usuarioRapido()
-      const entrar = vi.fn().mockResolvedValue(undefined)
-      renderizar({ entrar })
-
-      await user.type(screen.getByLabelText('Senha'), 'segredo')
-      await user.click(screen.getByRole('button', { name: 'Mostrar senha' }))
-
-      expect(entrar).not.toHaveBeenCalled()
-      expect(screen.getByLabelText('Senha')).toHaveValue('segredo')
-    })
+    expect(screen.getByLabelText('Senha')).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('button', { name: 'Mostrar senha' })).toBeInTheDocument()
+    expect(entrar).not.toHaveBeenCalled()
   })
 
   describe('envio', () => {
-    it('chama entrar(usuario, senha) com o que foi digitado', async () => {
-      const user = usuarioRapido()
-      const entrar = vi.fn().mockResolvedValue(undefined)
-      renderizar({ entrar })
-
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'segredo')
-      await user.click(screen.getByRole('button', { name: 'Entrar' }))
-
-      expect(entrar).toHaveBeenCalledTimes(1)
-      expect(entrar).toHaveBeenCalledWith('fulano', 'segredo')
-    })
-
-    it('Enter no campo de senha envia o formulário', async () => {
-      const user = usuarioRapido()
-      const entrar = vi.fn().mockResolvedValue(undefined)
-      renderizar({ entrar })
-
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'segredo{Enter}')
-
-      expect(entrar).toHaveBeenCalledWith('fulano', 'segredo')
-    })
-
-    it('desabilita o botão "Entrar" enquanto o login está em andamento', async () => {
+    it('"Entrar" chama entrar(usuario, senha) uma vez, fica desabilitado durante o envio (cliques repetidos não reenviam) e, com sucesso, navega para "/"', async () => {
       const user = usuarioRapido()
       let concluir: () => void = () => {}
       const entrar = vi.fn(
@@ -159,92 +117,52 @@ describe('F2.2 — Tela de login', () => {
           }),
       )
       renderizar({ entrar })
+      await preencher(user)
 
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'segredo')
       await user.click(screen.getByRole('button', { name: 'Entrar' }))
-
       expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled()
-
-      concluir()
-      await waitFor(() => expect(screen.getByRole('heading', { name: 'Página inicial' })).toBeInTheDocument())
-    })
-
-    it('não envia duas vezes com cliques repetidos durante o envio', async () => {
-      const user = usuarioRapido()
-      const entrar = vi.fn(() => new Promise<void>(() => {}))
-      renderizar({ entrar })
-
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'segredo')
-      await user.click(screen.getByRole('button', { name: 'Entrar' }))
       await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
       expect(entrar).toHaveBeenCalledTimes(1)
+      expect(entrar).toHaveBeenCalledWith('fulano', 'segredo')
+
+      concluir()
+      expect(await screen.findByRole('heading', { name: 'Página inicial' })).toBeInTheDocument()
     })
 
-    it('com sucesso navega para "/"', async () => {
+    it('Enter no campo de senha envia o formulário', async () => {
       const user = usuarioRapido()
-      renderizar({ entrar: vi.fn().mockResolvedValue(undefined) })
+      const entrar = vi.fn().mockResolvedValue(undefined)
+      renderizar({ entrar })
+      await preencher(user)
 
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'segredo')
-      await user.click(screen.getByRole('button', { name: 'Entrar' }))
+      await user.keyboard('{Enter}')
 
-      expect(await screen.findByRole('heading', { name: 'Página inicial' })).toBeInTheDocument()
+      expect(entrar).toHaveBeenCalledWith('fulano', 'segredo')
     })
   })
 
   describe('erros', () => {
-    it('exibe a mensagem de erro da sessão como alerta junto ao formulário', () => {
-      renderizar({ erro: 'Usuário ou senha inválidos.' })
-
+    it('exibe a mensagem de erro da sessão como alerta junto ao formulário; sem erro, não há alerta', () => {
+      const { unmount } = renderizar({ erro: 'Usuário ou senha inválidos.' })
       expect(screen.getByRole('alert')).toHaveTextContent('Usuário ou senha inválidos.')
-    })
+      unmount()
 
-    it('sem erro, não há alerta na tela', () => {
       renderizar({ erro: null })
-
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
-    it('com credenciais inválidas mostra a mensagem da API, permanece no login e reabilita o botão', async () => {
+    it('com credenciais inválidas mostra a mensagem da API, permanece no login, mantém o usuário digitado e reabilita o botão', async () => {
       const user = usuarioRapido()
-      const entrar = vi.fn().mockRejectedValue(new ApiError(401, 'Usuário ou senha inválidos.'))
-      render(
-        <ProvedorComErro entrar={entrar}>
-          <MemoryRouter initialEntries={['/login']}>
-            <Telas />
-          </MemoryRouter>
-        </ProvedorComErro>,
-      )
+      renderizarComErro(vi.fn().mockRejectedValue(new ApiError(401, 'Usuário ou senha inválidos.')))
+      await preencher(user, 'fulano', 'errada')
 
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'errada')
       await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Usuário ou senha inválidos.')
       expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: 'Página inicial' })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
-    })
-
-    it('mantém o usuário digitado após o erro', async () => {
-      const user = usuarioRapido()
-      const entrar = vi.fn().mockRejectedValue(new ApiError(401, 'Usuário ou senha inválidos.'))
-      render(
-        <ProvedorComErro entrar={entrar}>
-          <MemoryRouter initialEntries={['/login']}>
-            <Telas />
-          </MemoryRouter>
-        </ProvedorComErro>,
-      )
-
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'errada')
-      await user.click(screen.getByRole('button', { name: 'Entrar' }))
-      await screen.findByRole('alert')
-
       expect(screen.getByLabelText('Usuário')).toHaveValue('fulano')
     })
   })

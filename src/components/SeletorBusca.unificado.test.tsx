@@ -53,7 +53,25 @@ describe('F1.22 — SeletorBusca unificado (SeletorBusca + SeletorComponentes)',
   const lista = () => screen.getByRole('listbox', { name: 'Apontamentos' })
   const opcao = (nome: string) => within(lista()).getByRole('option', { name: (texto) => texto.startsWith(nome) })
 
-  it('com ids numéricos, onEscolher recebe o id como número (sem conversão para texto)', async () => {
+  it('o botão anuncia a lista suspensa (aria-haspopup="listbox", aria-expanded) e, aberto, as opções mostram nome e subtexto, como no SeletorComponentes', async () => {
+    const user = usuarioRapido()
+    render(<ComIdsNumericos onEscolher={vi.fn()} />)
+
+    expect(botao()).toHaveAttribute('aria-haspopup', 'listbox')
+    expect(botao()).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(botao())
+
+    expect(botao()).toHaveAttribute('aria-expanded', 'true')
+    const opcoes = within(lista()).getAllByRole('option')
+    expect(opcoes).toHaveLength(2)
+    expect(opcoes[0]).toHaveTextContent('Roteiro cumprido')
+    expect(opcoes[0]).toHaveTextContent('Comercial · Percentual')
+    expect(opcoes[1]).toHaveTextContent('Treinamentos realizados')
+    expect(opcoes[1]).toHaveTextContent('RH · Número')
+  })
+
+  it('com ids numéricos, onEscolher recebe o id como número (sem conversão para texto), o painel continua aberto e o foco vai à busca', async () => {
     const user = usuarioRapido()
     const onEscolher = vi.fn<(id: number) => void>()
     render(<ComIdsNumericos onEscolher={onEscolher} />)
@@ -64,41 +82,6 @@ describe('F1.22 — SeletorBusca unificado (SeletorBusca + SeletorComponentes)',
     expect(onEscolher).toHaveBeenCalledTimes(1)
     expect(onEscolher).toHaveBeenCalledWith(12)
     expect(typeof onEscolher.mock.calls[0][0]).toBe('number')
-  })
-
-  it('com ids numéricos, as opções mostram nome e subtexto, como no SeletorComponentes', async () => {
-    const user = usuarioRapido()
-    render(<ComIdsNumericos onEscolher={vi.fn()} />)
-
-    await user.click(botao())
-
-    const opcoes = within(lista()).getAllByRole('option')
-    expect(opcoes).toHaveLength(2)
-    expect(opcoes[0]).toHaveTextContent('Roteiro cumprido')
-    expect(opcoes[0]).toHaveTextContent('Comercial · Percentual')
-    expect(opcoes[1]).toHaveTextContent('Treinamentos realizados')
-    expect(opcoes[1]).toHaveTextContent('RH · Número')
-  })
-
-  it('o botão anuncia a lista suspensa: aria-haspopup="listbox" e aria-expanded conforme o painel', async () => {
-    const user = usuarioRapido()
-    render(<ComIdsNumericos onEscolher={vi.fn()} />)
-
-    expect(botao()).toHaveAttribute('aria-haspopup', 'listbox')
-    expect(botao()).toHaveAttribute('aria-expanded', 'false')
-
-    await user.click(botao())
-
-    expect(botao()).toHaveAttribute('aria-expanded', 'true')
-  })
-
-  it('escolher com ids numéricos mantém o painel aberto e leva o foco à busca', async () => {
-    const user = usuarioRapido()
-    render(<ComIdsNumericos onEscolher={vi.fn()} />)
-
-    await user.click(botao())
-    await user.click(opcao('Roteiro cumprido'))
-
     expect(lista()).toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: 'Buscar apontamento' })).toHaveFocus()
   })

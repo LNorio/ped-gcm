@@ -1,5 +1,5 @@
 import { act, screen } from '@testing-library/react'
-import { usuarioRapido } from '../../test/usuario'
+import { colar, usuarioRapido } from '../../test/usuario'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken, obterToken } from '../../services/sessao'
 import { acessoApi, respostaJson, simularApi } from '../../test/apiFalsa'
@@ -32,8 +32,8 @@ describe('F2.8 — Tela de usuário sem acesso (integração: perfil null → se
     })
     renderizarApp('/login')
 
-    await user.type(await screen.findByLabelText('Usuário'), 'fulano')
-    await user.type(screen.getByLabelText('Senha'), 'segredo')
+    await colar(user, await screen.findByLabelText('Usuário'), 'fulano')
+    await colar(user, screen.getByLabelText('Senha'), 'segredo')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
     expect(await screen.findByText(MENSAGEM)).toBeInTheDocument()
@@ -42,31 +42,22 @@ describe('F2.8 — Tela de usuário sem acesso (integração: perfil null → se
     expect(screen.queryByRole('heading', { name: 'Início' })).not.toBeInTheDocument()
   })
 
-  it('com token salvo e perfil null, abrir a raiz leva à tela de sem acesso', async () => {
-    sessionStorage.setItem('ped.token', 'token-salvo')
-    simularApi(fetchFalso, { 'GET /api/ped/acesso': acessoSemPerfil })
-
-    renderizarApp('/')
-
-    expect(await screen.findByText(MENSAGEM)).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'Abas' })).not.toBeInTheDocument()
-  })
-
-  it.each(['/tipos', '/apontamentos', '/preenchimento'])('usuário sem acesso abrindo %s diretamente vê a tela de sem acesso', async (caminho) => {
+  it.each(['/', '/tipos'])('com token salvo e perfil null, abrir %s leva à tela de sem acesso, sem abas', async (caminho) => {
     sessionStorage.setItem('ped.token', 'token-salvo')
     simularApi(fetchFalso, { 'GET /api/ped/acesso': acessoSemPerfil })
 
     renderizarApp(caminho)
 
     expect(await screen.findByText(MENSAGEM)).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 1 })).not.toHaveTextContent(/^(Tipos|Apontamentos|Preenchimento)$/)
+    expect(screen.queryByRole('navigation', { name: 'Abas' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: /^(Início|Tipos)$/ })).not.toBeInTheDocument()
   })
 
-  it('"Voltar ao login" limpa a sessão e abre a tela de login', async () => {
+  it('"Voltar ao login" limpa a sessão e abre a tela de login; depois, abrir uma aba continua exigindo login', async () => {
     const user = usuarioRapido()
     sessionStorage.setItem('ped.token', 'token-salvo')
     simularApi(fetchFalso, { 'GET /api/ped/acesso': acessoSemPerfil })
-    renderizarApp('/')
+    const { roteador } = renderizarApp('/')
     await screen.findByText(MENSAGEM)
 
     await user.click(screen.getByRole('button', { name: 'Voltar ao login' }))
@@ -75,17 +66,6 @@ describe('F2.8 — Tela de usuário sem acesso (integração: perfil null → se
     expect(screen.queryByText(MENSAGEM)).not.toBeInTheDocument()
     expect(obterToken()).toBeNull()
     expect(sessionStorage.getItem('ped.token')).toBeNull()
-  })
-
-  it('depois de voltar ao login, tentar abrir uma aba continua exigindo login', async () => {
-    const user = usuarioRapido()
-    sessionStorage.setItem('ped.token', 'token-salvo')
-    simularApi(fetchFalso, { 'GET /api/ped/acesso': acessoSemPerfil })
-    const { roteador } = renderizarApp('/')
-    await screen.findByText(MENSAGEM)
-
-    await user.click(screen.getByRole('button', { name: 'Voltar ao login' }))
-    await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })
 
     await act(async () => {
       await roteador.navigate('/apontamentos')

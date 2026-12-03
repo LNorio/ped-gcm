@@ -40,9 +40,9 @@ const campo = (nome: 'De' | 'Até' | 'Alíquota', n: number) => screen.getByRole
 const botaoSalvar = () => screen.getByRole('button', { name: 'Salvar tabela de faixas' })
 
 async function preencherLinha(user: Usuario, n: number, de: string, ate: string, aliquota: string) {
-  await user.type(campo('De', n), de)
-  await user.type(campo('Até', n), ate)
-  await user.type(campo('Alíquota', n), aliquota)
+  await colar(user, campo('De', n), de)
+  await colar(user, campo('Até', n), ate)
+  await colar(user, campo('Alíquota', n), aliquota)
 }
 
 describe('F8.3 — FormularioTabelaFaixas (nova tabela de faixas — RF-42, RF-43, RN-14)', () => {
@@ -110,7 +110,7 @@ describe('F8.3 — FormularioTabelaFaixas (nova tabela de faixas — RF-42, RF-4
       const user = usuarioRapido()
       const { onSalvar } = renderizar({ filialFixa: CAMPO_GRANDE })
       await user.selectOptions(campoDashboard(), 'PED Gerentes')
-      await user.type(campo('De', 1), '0')
+      await colar(user, campo('De', 1), '0')
 
       await user.click(botaoSalvar())
 

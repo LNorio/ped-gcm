@@ -97,24 +97,6 @@ describe('F2.3 — Rotas e layout principal (integração: token salvo → acess
     expect(within(abas).getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current')
   })
 
-  it.each([
-    ['/tipos', 'Tipos'],
-    ['/apontamentos', 'Apontamentos'],
-    ['/dados-externos', 'Dados Externos'],
-    ['/indicadores', 'Indicadores'],
-    ['/faixas', 'Faixas'],
-    ['/preenchimento', 'Preenchimento'],
-    ['/fechamentos', 'Fechamentos'],
-  ])('a URL %s abre a aba "%s" diretamente', async (caminho, titulo) => {
-    comTokenSalvo('admin')
-
-    renderizarApp(caminho)
-
-    expect(await screen.findByRole('heading', { level: 1, name: titulo })).toBeInTheDocument()
-    const abas = screen.getByRole('navigation', { name: 'Abas' })
-    expect(within(abas).getByRole('link', { name: titulo })).toHaveAttribute('aria-current', 'page')
-  })
-
   it('navegar pelas abas troca a página e a aba ativa, sem nova chamada de acesso', async () => {
     const chamadas = comTokenSalvo('validador')
     const user = usuarioRapido()
@@ -156,8 +138,9 @@ describe('F2.3 — Rotas e layout principal (integração: token salvo → acess
   })
 
   describe('rota desconhecida (404)', () => {
-    it('com token salvo, uma URL desconhecida restaura a sessão e mostra "Página não encontrada" dentro do layout', async () => {
+    it('com token salvo, uma URL desconhecida restaura a sessão e mostra "Página não encontrada" dentro do layout; "Voltar ao Início" leva ao Início sem nova chamada de acesso', async () => {
       const chamadas = comTokenSalvo('admin')
+      const user = usuarioRapido()
 
       const { roteador } = renderizarApp('/nao-existe')
 
@@ -168,15 +151,6 @@ describe('F2.3 — Rotas e layout principal (integração: token salvo → acess
       expect(within(screen.getByRole('navigation', { name: 'Abas' })).getAllByRole('link').map((link) => link.textContent)).toEqual(ABAS_ADMIN)
       expect(screen.getByRole('contentinfo')).toBeInTheDocument()
       expect(roteador.state.location.pathname).toBe('/nao-existe')
-      expect(chamadas.filter((chamada) => chamada.caminho === '/api/ped/acesso')).toHaveLength(1)
-    })
-
-    it('"Voltar ao Início" na página não encontrada leva ao Início sem nova chamada de acesso', async () => {
-      const chamadas = comTokenSalvo('admin')
-      const user = usuarioRapido()
-
-      renderizarApp('/nao-existe')
-      await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' })
 
       await user.click(screen.getByRole('link', { name: 'Voltar ao Início' }))
 
@@ -209,9 +183,12 @@ describe('F2.3 — Rotas e layout principal (integração: token salvo → acess
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Ocorreu um erro inesperado' })).toBeInTheDocument()
       expect(screen.queryByText(/Unexpected Application Error/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Hey developer/i)).not.toBeInTheDocument()
       expect(screen.queryByText('Falha proposital de renderização')).not.toBeInTheDocument()
+      const voltar = screen.getByRole('link', { name: 'Voltar ao Início' })
+      expect(voltar).toHaveAttribute('href', CAMINHOS.inicio)
 
-      await user.click(screen.getByRole('link', { name: 'Voltar ao Início' }))
+      await user.click(voltar)
 
       expect(roteador.state.location.pathname).toBe('/')
       expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()

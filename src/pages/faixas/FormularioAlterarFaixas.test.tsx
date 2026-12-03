@@ -72,7 +72,7 @@ describe('F8.4 — FormularioAlterarFaixas ("Alterar faixas": nova versão v+1 c
     await colar(user, campoMotivo(), 'Reajuste')
 
     await user.clear(campo('De', 2))
-    await user.type(campo('De', 2), '900')
+    await colar(user, campo('De', 2), '900')
     await user.click(botaoSalvar())
 
     expect(screen.getByRole('alert')).toHaveTextContent('A faixa 2 deve começar acima do limite da faixa 1.')
@@ -93,11 +93,11 @@ describe('F8.4 — FormularioAlterarFaixas ("Alterar faixas": nova versão v+1 c
     const { onSalvar } = renderizar()
 
     await user.clear(campo('Alíquota', 3))
-    await user.type(campo('Alíquota', 3), '3,5')
+    await colar(user, campo('Alíquota', 3), '3,5')
     await user.click(screen.getByRole('button', { name: /Adicionar faixa/ }))
-    await user.type(campo('De', 4), '5.000,01')
-    await user.type(campo('Até', 4), '10.000')
-    await user.type(campo('Alíquota', 4), '4')
+    await colar(user, campo('De', 4), '5.000,01')
+    await colar(user, campo('Até', 4), '10.000')
+    await colar(user, campo('Alíquota', 4), '4')
     await colar(user, campoMotivo(), '  Reajuste do trimestre  ')
     await user.click(botaoSalvar())
 

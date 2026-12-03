@@ -5,7 +5,7 @@ import { DialogoConfirmacao } from './DialogoConfirmacao'
 
 describe('F1.8 — DialogoConfirmacao', () => {
   describe('confirmação com impacto (RNF-07)', () => {
-    it('exibe o título e a descrição do impacto em um dialog modal', () => {
+    it('exibe o título e a descrição do impacto em um dialog modal, com "Confirmar" e "Cancelar" por padrão', () => {
       render(
         <DialogoConfirmacao
           aberto
@@ -23,25 +23,18 @@ describe('F1.8 — DialogoConfirmacao', () => {
           'O apontamento sai do Preenchimento e dos próximos fechamentos. Lançamentos já feitos são mantidos.',
         ),
       ).toBeInTheDocument()
-    })
-
-    it('oferece "Confirmar" e "Cancelar" por padrão', () => {
-      render(
-        <DialogoConfirmacao aberto titulo="Abrir período" impacto="..." onConfirmar={() => {}} onCancelar={() => {}} />,
-      )
-
-      const dialogo = screen.getByRole('dialog')
-      expect(within(dialogo).getByRole('button', { name: 'Confirmar' })).toBeInTheDocument()
+      expect(within(dialogo).getByRole('button', { name: 'Confirmar' })).toBeEnabled()
       expect(within(dialogo).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
       expect(within(dialogo).queryByRole('button', { name: 'Entendi' })).not.toBeInTheDocument()
     })
 
-    it('aceita textos personalizados para confirmar e cancelar', () => {
+    it('aceita textos personalizados e, em ação perigosa, usa o botão de confirmar na variante de perigo', () => {
       render(
         <DialogoConfirmacao
           aberto
           titulo="Excluir dashboard"
-          impacto="..."
+          impacto="…"
+          perigo
           textoConfirmar="Excluir"
           textoCancelar="Manter"
           onConfirmar={() => {}}
@@ -50,16 +43,16 @@ describe('F1.8 — DialogoConfirmacao', () => {
       )
 
       const dialogo = screen.getByRole('dialog')
-      expect(within(dialogo).getByRole('button', { name: 'Excluir' })).toBeInTheDocument()
+      expect(within(dialogo).getByRole('button', { name: 'Excluir' })).toHaveClass('botao--perigo-cheio')
       expect(within(dialogo).getByRole('button', { name: 'Manter' })).toBeInTheDocument()
     })
 
-    it('chama onConfirmar ao confirmar e onCancelar ao cancelar', async () => {
+    it('chama onConfirmar ao confirmar e onCancelar ao cancelar ou com Esc', async () => {
       const user = usuarioRapido()
       const onConfirmar = vi.fn()
       const onCancelar = vi.fn()
       render(
-        <DialogoConfirmacao aberto titulo="Excluir" impacto="..." onConfirmar={onConfirmar} onCancelar={onCancelar} />,
+        <DialogoConfirmacao aberto titulo="Excluir" impacto="…" onConfirmar={onConfirmar} onCancelar={onCancelar} />,
       )
 
       await user.click(screen.getByRole('button', { name: 'Confirmar' }))
@@ -68,48 +61,15 @@ describe('F1.8 — DialogoConfirmacao', () => {
 
       await user.click(screen.getByRole('button', { name: 'Cancelar' }))
       expect(onCancelar).toHaveBeenCalledTimes(1)
-    })
-
-    it('Esc cancela', async () => {
-      const user = usuarioRapido()
-      const onConfirmar = vi.fn()
-      const onCancelar = vi.fn()
-      render(
-        <DialogoConfirmacao aberto titulo="Excluir" impacto="..." onConfirmar={onConfirmar} onCancelar={onCancelar} />,
-      )
 
       await user.keyboard('{Escape}')
-
-      expect(onCancelar).toHaveBeenCalledTimes(1)
-      expect(onConfirmar).not.toHaveBeenCalled()
-    })
-
-    it('ação perigosa usa o botão de confirmar na variante de perigo', () => {
-      render(
-        <DialogoConfirmacao
-          aberto
-          titulo="Excluir"
-          impacto="..."
-          perigo
-          textoConfirmar="Excluir"
-          onConfirmar={() => {}}
-          onCancelar={() => {}}
-        />,
-      )
-
-      expect(screen.getByRole('button', { name: 'Excluir' })).toHaveClass('botao--perigo-cheio')
+      expect(onCancelar).toHaveBeenCalledTimes(2)
+      expect(onConfirmar).toHaveBeenCalledTimes(1)
     })
 
     it('desabilita a confirmação enquanto processa', () => {
       render(
-        <DialogoConfirmacao
-          aberto
-          titulo="Excluir"
-          impacto="..."
-          processando
-          onConfirmar={() => {}}
-          onCancelar={() => {}}
-        />,
+        <DialogoConfirmacao aberto titulo="Excluir" impacto="…" processando onConfirmar={() => {}} onCancelar={() => {}} />,
       )
 
       expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
@@ -117,7 +77,7 @@ describe('F1.8 — DialogoConfirmacao', () => {
 
     it('não renderiza nada quando fechado', () => {
       render(
-        <DialogoConfirmacao aberto={false} titulo="Excluir" impacto="..." onConfirmar={() => {}} onCancelar={() => {}} />,
+        <DialogoConfirmacao aberto={false} titulo="Excluir" impacto="…" onConfirmar={() => {}} onCancelar={() => {}} />,
       )
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -125,22 +85,23 @@ describe('F1.8 — DialogoConfirmacao', () => {
   })
 
   describe('bloqueado por regra (RNF-07)', () => {
-    it('explica o motivo e oferece só o botão "Entendi"', () => {
+    it('explica o motivo e oferece só o botão "Entendi", que chama onCancelar e nunca onConfirmar', async () => {
+      const user = usuarioRapido()
+      const onConfirmar = vi.fn()
+      const onCancelar = vi.fn()
       render(
         <DialogoConfirmacao
           aberto
           titulo="Não é possível excluir"
           bloqueio="Este apontamento compõe os indicadores: Atingimento de cobertura, Mix premium."
-          onConfirmar={() => {}}
-          onCancelar={() => {}}
+          onConfirmar={onConfirmar}
+          onCancelar={onCancelar}
         />,
       )
 
       const dialogo = screen.getByRole('dialog', { name: 'Não é possível excluir' })
       expect(
-        within(dialogo).getByText(
-          'Este apontamento compõe os indicadores: Atingimento de cobertura, Mix premium.',
-        ),
+        within(dialogo).getByText('Este apontamento compõe os indicadores: Atingimento de cobertura, Mix premium.'),
       ).toBeInTheDocument()
       const ehBotaoFechar = (botao: HTMLElement) =>
         botao.getAttribute('aria-label') === 'Fechar' || botao.textContent?.trim() === 'Fechar'
@@ -151,23 +112,8 @@ describe('F1.8 — DialogoConfirmacao', () => {
       expect(botoes[0]).toHaveTextContent('Entendi')
       expect(within(dialogo).queryByRole('button', { name: 'Confirmar' })).not.toBeInTheDocument()
       expect(within(dialogo).queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument()
-    })
 
-    it('"Entendi" chama onCancelar e nunca onConfirmar', async () => {
-      const user = usuarioRapido()
-      const onConfirmar = vi.fn()
-      const onCancelar = vi.fn()
-      render(
-        <DialogoConfirmacao
-          aberto
-          titulo="Não é possível excluir"
-          bloqueio="Motivo do bloqueio."
-          onConfirmar={onConfirmar}
-          onCancelar={onCancelar}
-        />,
-      )
-
-      await user.click(screen.getByRole('button', { name: 'Entendi' }))
+      await user.click(botoes[0])
 
       expect(onCancelar).toHaveBeenCalledTimes(1)
       expect(onConfirmar).not.toHaveBeenCalled()

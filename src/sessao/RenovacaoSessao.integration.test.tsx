@@ -15,7 +15,7 @@ import {
 } from '../test/apiFalsa'
 import { rotaInicioFalsa } from '../test/inicioFalsos'
 import { renderizarApp } from '../test/renderizarApp'
-import { usuarioRapido, type Usuario } from '../test/usuario'
+import { colar, usuarioRapido, type Usuario } from '../test/usuario'
 
 /**
  * F2.15 — Renovação silenciosa da sessão e logout no back-end (integração: aplicação completa, só a rede
@@ -80,8 +80,8 @@ describe('F2.15 — Renovação silenciosa da sessão e logout no back-end (inte
   }
 
   async function entrar(user: Usuario) {
-    await user.type(screen.getByLabelText('Usuário'), 'fulano')
-    await user.type(screen.getByLabelText('Senha'), 'segredo')
+    await colar(user, screen.getByLabelText('Usuário'), 'fulano')
+    await colar(user, screen.getByLabelText('Senha'), 'segredo')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
     await screen.findByRole('heading', { level: 1, name: 'Início' })
   }
@@ -268,10 +268,18 @@ describe('F2.15 — Renovação silenciosa da sessão e logout no back-end (inte
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
-    it('logout com 401: volta ao login sem o aviso "Sua sessão expirou"', async () => {
+    it.each([
+      ['401', () => respostaErro(401, 'Unauthenticated.')],
+      [
+        'falha de rede',
+        () => {
+          throw new TypeError('Failed to fetch')
+        },
+      ],
+    ] as const)('logout com %s: volta ao login sem mensagem de erro nem o aviso "Sua sessão expirou"', async (_caso, rotaLogout) => {
       const user = usuarioRapido()
       sessaoSalva(expiraEmDaqui(12 * HORA))
-      simular({ 'POST /api/logout': () => respostaErro(401, 'Unauthenticated.') })
+      simular({ 'POST /api/logout': rotaLogout })
       renderizarApp('/')
       await screen.findByRole('heading', { level: 1, name: 'Início' })
 
@@ -283,26 +291,6 @@ describe('F2.15 — Renovação silenciosa da sessão e logout no back-end (inte
 
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(screen.queryByText(MENSAGEM_SESSAO_EXPIRADA)).not.toBeInTheDocument()
-    })
-
-    it('logout com falha de rede: volta ao login sem mensagem de erro', async () => {
-      const user = usuarioRapido()
-      sessaoSalva(expiraEmDaqui(12 * HORA))
-      simular({
-        'POST /api/logout': () => {
-          throw new TypeError('Failed to fetch')
-        },
-      })
-      renderizarApp('/')
-      await screen.findByRole('heading', { level: 1, name: 'Início' })
-
-      await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sair' }))
-      await screen.findByRole('heading', { name: TITULO_LOGIN })
-      await act(async () => {
-        await new Promise((resolver) => setTimeout(resolver, 20))
-      })
-
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
     it('Sair com o aviso do limite de 72 h: o aviso some e um novo login entra sem ele', async () => {

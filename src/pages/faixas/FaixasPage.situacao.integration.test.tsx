@@ -113,7 +113,8 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
   }
 
   describe('filtro de situação (padrão "Ativas")', () => {
-    it('abre com "Ativas": GET com situacao=ativas e só as tabelas ativas, inclusive a faixa geral', async () => {
+    it('abre com "Ativas" (situacao=ativas, faixa geral incluída); "Inativas" e "Todas" consultam situacao=inativas e situacao=todas; tabela de dashboard excluído sem "Inativar tabela"', async () => {
+      const user = usuarioRapido()
       const { chamadas } = simularSessao()
       await abrirTela()
 
@@ -123,12 +124,14 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
       expect(getsFaixas(chamadas)[0].url.searchParams.get('situacao')).toBe('ativas')
       expect(nomesNaTabela()).toEqual(NOMES_ATIVAS)
       expect(within(linha(NOME_GERAL_SUPERVISORES)).getByText('Todas as filiais (geral)')).toBeInTheDocument()
-    })
 
-    it('"Inativas" consulta situacao=inativas e mostra as inativas com a etiqueta "Inativa"; "Todas" consulta situacao=todas', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirTela()
+      // Faixa de dashboard excluído não muda de situação (contrato final): o menu não oferece "Inativar tabela".
+      expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas(ANTIGO_101))).toEqual([
+        'Ver faixas',
+        'Alterar faixas',
+        'Histórico de versões',
+        'Excluir tabela',
+      ])
 
       await filtrar(user, chamadas, 'Inativas')
 
@@ -140,6 +143,7 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
 
       expect(getsFaixas(chamadas).at(-1)!.url.searchParams.get('situacao')).toBe('todas')
       await waitFor(() => expect(nomesNaTabela()).toHaveLength(7))
+      expect(putsSituacao(chamadas)).toHaveLength(0)
     })
 
     it('com uma filial no cabeçalho, a consulta leva filial e situacao, e a faixa geral do dashboard também aparece', async () => {
@@ -157,82 +161,65 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
     })
   })
 
-  describe('inativar', () => {
-    it('Admin inativa com motivo: PUT .../{id}/situacao { ativa: false, motivo } → "Tabela de faixas inativada.", recarrega e a linha sai das ativas', async () => {
-      const user = usuarioRapido()
-      const { chamadas, api } = simularSessao()
-      await abrirTela()
+  it('inativar: "Cancelar" fecha sem chamar a API; sem motivo pede o motivo; com motivo, PUT .../{id}/situacao { ativa: false, motivo } → "Tabela de faixas inativada.", recarrega e a linha sai das ativas', async () => {
+    const user = usuarioRapido()
+    const { chamadas, api } = simularSessao()
+    await abrirTela()
 
-      await escolherAcao(user, rotuloAcoesTabelaFaixas(COMERCIAL_101), 'Inativar tabela')
-      const dialogo = screen.getByRole('dialog', { name: 'Inativar tabela de faixas' })
-      await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da inativação' }), 'passou a valer a faixa geral')
-      await user.click(within(dialogo).getByRole('button', { name: 'Inativar' }))
+    await escolherAcao(user, rotuloAcoesTabelaFaixas(COMERCIAL_101), 'Inativar tabela')
+    await user.click(within(screen.getByRole('dialog', { name: 'Inativar tabela de faixas' })).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(gatilho(COMERCIAL_101)).toBeInTheDocument()
 
-      const notificacao = await screen.findByText('Tabela de faixas inativada.')
-      expect(notificacao.closest('[role="status"]')).not.toBeNull()
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(putsSituacao(chamadas)).toHaveLength(1)
-      expect(putsSituacao(chamadas)[0].caminho).toBe(`${ROTA}/1/situacao`)
-      expect(cabecalhoDaChamada(putsSituacao(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
-      expect(corpoDaChamada(putsSituacao(chamadas)[0])).toEqual({ ativa: false, motivo: 'passou a valer a faixa geral' })
-      await waitFor(() => expect(gatilho(COMERCIAL_101)).not.toBeInTheDocument())
-      expect(getsFaixas(chamadas).length).toBeGreaterThanOrEqual(2)
-      expect(api.tabelas().find((t) => t.id === 1)?.situacao).toBe('inativa')
-    })
+    await escolherAcao(user, rotuloAcoesTabelaFaixas(COMERCIAL_101), 'Inativar tabela')
+    const dialogo = screen.getByRole('dialog', { name: 'Inativar tabela de faixas' })
+    await user.click(within(dialogo).getByRole('button', { name: 'Inativar' }))
+    expect(within(dialogo).getByText('Informe o motivo da inativação.')).toBeInTheDocument()
+    expect(putsSituacao(chamadas)).toHaveLength(0)
 
-    it('tabela de dashboard excluído: o menu não oferece "Inativar tabela" (a API não muda a situação); "Excluir tabela" continua', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirTela()
+    await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da inativação' }), 'passou a valer a faixa geral')
+    await user.click(within(dialogo).getByRole('button', { name: 'Inativar' }))
 
-      expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas(ANTIGO_101))).toEqual([
-        'Ver faixas',
-        'Alterar faixas',
-        'Histórico de versões',
-        'Excluir tabela',
-      ])
-      expect(putsSituacao(chamadas)).toHaveLength(0)
-    })
-
-    it('sem motivo, "Inativar" mostra "Informe o motivo da inativação." e não chama a API', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirTela()
-
-      await escolherAcao(user, rotuloAcoesTabelaFaixas(COMERCIAL_101), 'Inativar tabela')
-      const dialogo = screen.getByRole('dialog', { name: 'Inativar tabela de faixas' })
-      await user.click(within(dialogo).getByRole('button', { name: 'Inativar' }))
-
-      expect(within(dialogo).getByText('Informe o motivo da inativação.')).toBeInTheDocument()
-      expect(putsSituacao(chamadas)).toHaveLength(0)
-    })
-
-    it('"Cancelar" fecha sem chamar a API e a linha continua', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirTela()
-
-      await escolherAcao(user, rotuloAcoesTabelaFaixas(COMERCIAL_101), 'Inativar tabela')
-      await user.click(within(screen.getByRole('dialog', { name: 'Inativar tabela de faixas' })).getByRole('button', { name: 'Cancelar' }))
-
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(putsSituacao(chamadas)).toHaveLength(0)
-      expect(gatilho(COMERCIAL_101)).toBeInTheDocument()
-    })
+    const notificacao = await screen.findByText('Tabela de faixas inativada.')
+    expect(notificacao.closest('[role="status"]')).not.toBeNull()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(putsSituacao(chamadas)).toHaveLength(1)
+    expect(putsSituacao(chamadas)[0].caminho).toBe(`${ROTA}/1/situacao`)
+    expect(cabecalhoDaChamada(putsSituacao(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
+    expect(corpoDaChamada(putsSituacao(chamadas)[0])).toEqual({ ativa: false, motivo: 'passou a valer a faixa geral' })
+    await waitFor(() => expect(gatilho(COMERCIAL_101)).not.toBeInTheDocument())
+    expect(getsFaixas(chamadas).length).toBeGreaterThanOrEqual(2)
+    expect(api.tabelas().find((t) => t.id === 1)?.situacao).toBe('inativa')
   })
 
   describe('reativar', () => {
-    it('reativa a inativa sem conflito: PUT { ativa: true, motivo } → "Tabela de faixas reativada." e a linha sai das inativas', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
+    async function abrirInativas(user: Usuario, chamadas: ChamadaRegistrada[]) {
       await abrirTela()
       await filtrar(user, chamadas, 'Inativas')
       await waitFor(() => expect(gatilho(NOME_COMERCIAL_100_INATIVA)).toBeInTheDocument())
+    }
 
-      await escolherAcao(user, rotuloAcoesTabelaFaixas(NOME_COMERCIAL_100_INATIVA), 'Reativar tabela')
+    async function reativar(user: Usuario, nome: string, motivo: string) {
+      await escolherAcao(user, rotuloAcoesTabelaFaixas(nome), 'Reativar tabela')
       const dialogo = screen.getByRole('dialog', { name: 'Reativar tabela de faixas' })
-      await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da reativação' }), 'Filial voltou à régua própria')
+      await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da reativação' }), motivo)
       await user.click(within(dialogo).getByRole('button', { name: 'Reativar' }))
+      return dialogo
+    }
+
+    it('na inativa o menu não oferece "Alterar faixas"; reativa sem conflito: PUT { ativa: true, motivo } → "Tabela de faixas reativada." e a linha sai das inativas', async () => {
+      const user = usuarioRapido()
+      const { chamadas } = simularSessao()
+      await abrirInativas(user, chamadas)
+
+      expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas(NOME_COMERCIAL_100_INATIVA))).toEqual([
+        'Ver faixas',
+        'Histórico de versões',
+        'Reativar tabela',
+        'Excluir tabela',
+      ])
+
+      await reativar(user, NOME_COMERCIAL_100_INATIVA, 'Filial voltou à régua própria')
 
       await screen.findByText('Tabela de faixas reativada.')
       expect(putsSituacao(chamadas)[0].caminho).toBe(`${ROTA}/6/situacao`)
@@ -241,17 +228,14 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
       expect(gatilho(NOME_GERAL_GERENTES_INATIVA)).toBeInTheDocument()
     })
 
-    it('tentativa bloqueada (400 de conflito): o diálogo continua aberto com a mensagem da API, o dashboard e a tabela em conflito; sem notificação', async () => {
+    it('400 de conflito: o diálogo continua aberto com a mensagem da API, o dashboard e a tabela em conflito, sem notificação; 400 sem "conflitos" (corrida) mostra só a mensagem', async () => {
       const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirTela()
-      await filtrar(user, chamadas, 'Inativas')
-      await waitFor(() => expect(gatilho(NOME_GERAL_GERENTES_INATIVA)).toBeInTheDocument())
+      const { chamadas } = simularSessao('admin', {
+        [`PUT ${ROTA}/6/situacao`]: () => respostaErro(400, MENSAGEM_CONFLITO_CORRIDA),
+      })
+      await abrirInativas(user, chamadas)
 
-      await escolherAcao(user, rotuloAcoesTabelaFaixas(NOME_GERAL_GERENTES_INATIVA), 'Reativar tabela')
-      const dialogo = screen.getByRole('dialog', { name: 'Reativar tabela de faixas' })
-      await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da reativação' }), 'voltar à régua geral')
-      await user.click(within(dialogo).getByRole('button', { name: 'Reativar' }))
+      const dialogo = await reativar(user, NOME_GERAL_GERENTES_INATIVA, 'voltar à régua geral')
 
       const alerta = await within(dialogo).findByRole('alert')
       expect(alerta).toHaveTextContent(MENSAGEM_CONFLITO_FAIXAS_ATIVAS)
@@ -261,41 +245,15 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
       expect(within(dialogo).getByRole('textbox', { name: 'Motivo da reativação' })).toHaveValue('voltar à régua geral')
       expect(screen.queryByText('Tabela de faixas reativada.')).not.toBeInTheDocument()
       expect(putsSituacao(chamadas)).toHaveLength(1)
-    })
 
-    it('400 sem "conflitos" (corrida entre gravações): só a mensagem da API, sem a lista; o diálogo continua aberto', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao('admin', {
-        [`PUT ${ROTA}/6/situacao`]: () => respostaErro(400, MENSAGEM_CONFLITO_CORRIDA),
-      })
-      await abrirTela()
-      await filtrar(user, chamadas, 'Inativas')
-      await waitFor(() => expect(gatilho(NOME_COMERCIAL_100_INATIVA)).toBeInTheDocument())
+      await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+      const dialogoCorrida = await reativar(user, NOME_COMERCIAL_100_INATIVA, 'voltar à régua própria')
 
-      await escolherAcao(user, rotuloAcoesTabelaFaixas(NOME_COMERCIAL_100_INATIVA), 'Reativar tabela')
-      const dialogo = screen.getByRole('dialog', { name: 'Reativar tabela de faixas' })
-      await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da reativação' }), 'voltar à régua própria')
-      await user.click(within(dialogo).getByRole('button', { name: 'Reativar' }))
-
-      const alerta = await within(dialogo).findByRole('alert')
-      expect(alerta).toHaveTextContent(MENSAGEM_CONFLITO_CORRIDA)
-      expect(within(alerta).queryByRole('list')).not.toBeInTheDocument()
+      const alertaCorrida = await within(dialogoCorrida).findByRole('alert')
+      expect(alertaCorrida).toHaveTextContent(MENSAGEM_CONFLITO_CORRIDA)
+      expect(within(alertaCorrida).queryByRole('list')).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Reativar tabela de faixas' })).toBeInTheDocument()
       expect(screen.queryByText('Tabela de faixas reativada.')).not.toBeInTheDocument()
-    })
-
-    it('na tabela inativa, o menu não oferece "Alterar faixas"', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirTela()
-      await filtrar(user, chamadas, 'Inativas')
-      await waitFor(() => expect(gatilho(NOME_COMERCIAL_100_INATIVA)).toBeInTheDocument())
-
-      expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas(NOME_COMERCIAL_100_INATIVA))).toEqual([
-        'Ver faixas',
-        'Histórico de versões',
-        'Reativar tabela',
-        'Excluir tabela',
-      ])
     })
   })
 
@@ -311,15 +269,16 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
 
     async function preencher(user: Usuario, dialogo: HTMLElement, dashboard: string) {
       await user.selectOptions(within(dialogo).getByRole('combobox', { name: 'Dashboard' }), dashboard)
-      await user.type(within(dialogo).getByRole('textbox', { name: 'De, faixa 1' }), '0')
-      await user.type(within(dialogo).getByRole('textbox', { name: 'Até, faixa 1' }), '2.000')
-      await user.type(within(dialogo).getByRole('textbox', { name: 'Alíquota, faixa 1' }), '1')
+      await colar(user, within(dialogo).getByRole('textbox', { name: 'De, faixa 1' }), '0')
+      await colar(user, within(dialogo).getByRole('textbox', { name: 'Até, faixa 1' }), '2.000')
+      await colar(user, within(dialogo).getByRole('textbox', { name: 'Alíquota, faixa 1' }), '1')
     }
 
-    it('marca "Faixa geral", POST com "filial": "todas" → "Tabela de faixas cadastrada." e a linha "PED Logística · Geral" com "Todas as filiais (geral)"', async () => {
+    it('marca "Faixa geral", POST com "filial": "todas" (resposta sem a tabela) → fecha, "Tabela de faixas cadastrada." e recarrega a lista com "PED Logística · Geral"', async () => {
       const user = usuarioRapido()
       const { chamadas } = simularSessao()
       const dialogo = await abrirCadastro(user)
+      const getsAntes = getsFaixas(chamadas).length
 
       await user.click(within(dialogo).getByRole('checkbox', { name: ROTULO_GERAL }))
       const filial = within(dialogo).queryByRole('combobox', { name: 'Filial' })
@@ -328,13 +287,16 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
       await user.click(within(dialogo).getByRole('button', { name: 'Salvar tabela de faixas' }))
 
       await screen.findByText('Tabela de faixas cadastrada.')
+      expect(screen.queryByRole('dialog', { name: 'Nova tabela de faixas' })).not.toBeInTheDocument()
       const post = chamadas.find((c) => c.metodo === 'POST' && c.caminho === ROTA)!
       expect(corpoDaChamada(post)).toEqual({ dashboard: 4, filial: 'todas', descricao: null, faixas: [{ de: 0, ate: 2000, aliquota: 1 }] })
+      await waitFor(() => expect(getsFaixas(chamadas).length).toBeGreaterThan(getsAntes))
+      expect(getsFaixas(chamadas).at(-1)!.url.searchParams.get('situacao')).toBe('ativas')
       await waitFor(() => expect(gatilho('PED Logística · Geral')).toBeInTheDocument())
       expect(within(linha('PED Logística · Geral')).getByText('Todas as filiais (geral)')).toBeInTheDocument()
     })
 
-    it('faixa geral num dashboard com faixas por filial ativas: o 400 mostra a mensagem, o dashboard e as filiais em conflito no formulário, que continua aberto', async () => {
+    it('400 de conflito no formulário, que continua aberto: faixa geral com faixas por filial ativas (filiais em conflito) e faixa por filial com faixa geral ativa ("Geral (todas as filiais)")', async () => {
       const user = usuarioRapido()
       simularSessao()
       const dialogo = await abrirCadastro(user)
@@ -349,81 +311,51 @@ describe('F8.7 — Faixa geral e situação das tabelas de faixas (integração:
       expect(itensConflito(alerta)).toEqual(['Filial 101 – CAMPO GRANDE', 'Filial 102 – DOURADOS'])
       expect(screen.getByRole('dialog', { name: 'Nova tabela de faixas' })).toBeInTheDocument()
       expect(screen.queryByText('Tabela de faixas cadastrada.')).not.toBeInTheDocument()
-    })
 
-    it('faixa por filial num dashboard com faixa geral ativa: o 400 mostra a mensagem, o dashboard e "Geral (todas as filiais)" no formulário', async () => {
-      const user = usuarioRapido()
-      simularSessao()
-      const dialogo = await abrirCadastro(user)
-
-      await preencher(user, dialogo, 'PED Supervisores')
+      await user.click(within(dialogo).getByRole('checkbox', { name: ROTULO_GERAL }))
+      await user.selectOptions(within(dialogo).getByRole('combobox', { name: 'Dashboard' }), 'PED Supervisores')
       await user.selectOptions(within(dialogo).getByRole('combobox', { name: 'Filial' }), '101')
       await user.click(within(dialogo).getByRole('button', { name: 'Salvar tabela de faixas' }))
 
-      const alerta = await within(dialogo).findByRole('alert')
-      expect(alerta).toHaveTextContent(MENSAGEM_CONFLITO_GERAL_ATIVA)
-      expect(within(alerta).getByText('Dashboard: PED Supervisores')).toBeInTheDocument()
-      expect(itensConflito(alerta)).toEqual(['Geral (todas as filiais)'])
-    })
-
-    it('cadastro gravado com a resposta final (sem a tabela): fecha, notifica e recarrega a lista, que passa a mostrar a nova tabela', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      const dialogo = await abrirCadastro(user)
-      const getsAntes = getsFaixas(chamadas).length
-
-      await user.click(within(dialogo).getByRole('checkbox', { name: ROTULO_GERAL }))
-      await preencher(user, dialogo, 'PED Logística')
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar tabela de faixas' }))
-
-      await screen.findByText('Tabela de faixas cadastrada.')
-      expect(screen.queryByRole('dialog', { name: 'Nova tabela de faixas' })).not.toBeInTheDocument()
-      await waitFor(() => expect(getsFaixas(chamadas).length).toBeGreaterThan(getsAntes))
-      expect(getsFaixas(chamadas).at(-1)!.url.searchParams.get('situacao')).toBe('ativas')
-      await waitFor(() => expect(gatilho('PED Logística · Geral')).toBeInTheDocument())
+      await waitFor(() => expect(within(dialogo).getByRole('alert')).toHaveTextContent(MENSAGEM_CONFLITO_GERAL_ATIVA))
+      const alertaGeral = within(dialogo).getByRole('alert')
+      expect(within(alertaGeral).getByText('Dashboard: PED Supervisores')).toBeInTheDocument()
+      expect(itensConflito(alertaGeral)).toEqual(['Geral (todas as filiais)'])
     })
   })
 
-  describe('Validador (mesmas regras do Admin, também na faixa geral — decisão de 12/11/2026)', () => {
-    it('vê a opção "Faixa geral" no cadastro e cadastra a faixa geral com "filial": "todas"', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao('validador')
-      await abrirTela()
+  it('Validador (mesmas regras do Admin — decisão de 12/11/2026): mesmo menu na faixa geral e por filial, inativa a faixa geral com motivo e cadastra a faixa geral com "filial": "todas"', async () => {
+    const user = usuarioRapido()
+    const { chamadas } = simularSessao('validador')
+    await abrirTela()
 
-      await user.click(screen.getByRole('button', { name: 'Nova tabela de faixas' }))
-      const dialogo = screen.getByRole('dialog', { name: 'Nova tabela de faixas' })
-      const combo = await within(dialogo).findByRole('combobox', { name: 'Dashboard' })
-      await waitFor(() => expect(within(combo).getByRole('option', { name: 'PED Logística' })).toBeInTheDocument())
+    const menuAtiva = ['Ver faixas', 'Alterar faixas', 'Histórico de versões', 'Inativar tabela', 'Excluir tabela']
+    expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas(NOME_GERAL_SUPERVISORES))).toEqual(menuAtiva)
+    expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas(COMERCIAL_101))).toEqual(menuAtiva)
 
-      await user.click(within(dialogo).getByRole('checkbox', { name: ROTULO_GERAL }))
-      await user.selectOptions(combo, 'PED Logística')
-      await user.type(within(dialogo).getByRole('textbox', { name: 'De, faixa 1' }), '0')
-      await user.type(within(dialogo).getByRole('textbox', { name: 'Até, faixa 1' }), '2.000')
-      await user.type(within(dialogo).getByRole('textbox', { name: 'Alíquota, faixa 1' }), '1')
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar tabela de faixas' }))
+    await escolherAcao(user, rotuloAcoesTabelaFaixas(NOME_GERAL_SUPERVISORES), 'Inativar tabela')
+    const dialogoSituacao = screen.getByRole('dialog', { name: 'Inativar tabela de faixas' })
+    await colar(user, within(dialogoSituacao).getByRole('textbox', { name: 'Motivo da inativação' }), 'passou a valer faixa por filial')
+    await user.click(within(dialogoSituacao).getByRole('button', { name: 'Inativar' }))
 
-      await screen.findByText('Tabela de faixas cadastrada.')
-      const post = chamadas.find((c) => c.metodo === 'POST' && c.caminho === ROTA)!
-      expect(corpoDaChamada(post)).toMatchObject({ dashboard: 4, filial: 'todas' })
-    })
+    await screen.findByText('Tabela de faixas inativada.')
+    expect(putsSituacao(chamadas)[0].caminho).toBe(`${ROTA}/5/situacao`)
+    expect(corpoDaChamada(putsSituacao(chamadas)[0])).toEqual({ ativa: false, motivo: 'passou a valer faixa por filial' })
 
-    it('tem na faixa geral o mesmo menu das faixas por filial e a inativa com motivo', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao('validador')
-      await abrirTela()
+    await user.click(screen.getByRole('button', { name: 'Nova tabela de faixas' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Nova tabela de faixas' })
+    const combo = await within(dialogo).findByRole('combobox', { name: 'Dashboard' })
+    await waitFor(() => expect(within(combo).getByRole('option', { name: 'PED Logística' })).toBeInTheDocument())
 
-      const menuAtiva = ['Ver faixas', 'Alterar faixas', 'Histórico de versões', 'Inativar tabela', 'Excluir tabela']
-      expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas(NOME_GERAL_SUPERVISORES))).toEqual(menuAtiva)
-      expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas(COMERCIAL_101))).toEqual(menuAtiva)
+    await user.click(within(dialogo).getByRole('checkbox', { name: ROTULO_GERAL }))
+    await user.selectOptions(combo, 'PED Logística')
+    await colar(user, within(dialogo).getByRole('textbox', { name: 'De, faixa 1' }), '0')
+    await colar(user, within(dialogo).getByRole('textbox', { name: 'Até, faixa 1' }), '2.000')
+    await colar(user, within(dialogo).getByRole('textbox', { name: 'Alíquota, faixa 1' }), '1')
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar tabela de faixas' }))
 
-      await escolherAcao(user, rotuloAcoesTabelaFaixas(NOME_GERAL_SUPERVISORES), 'Inativar tabela')
-      const dialogo = screen.getByRole('dialog', { name: 'Inativar tabela de faixas' })
-      await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da inativação' }), 'passou a valer faixa por filial')
-      await user.click(within(dialogo).getByRole('button', { name: 'Inativar' }))
-
-      await screen.findByText('Tabela de faixas inativada.')
-      expect(putsSituacao(chamadas)[0].caminho).toBe(`${ROTA}/5/situacao`)
-      expect(corpoDaChamada(putsSituacao(chamadas)[0])).toEqual({ ativa: false, motivo: 'passou a valer faixa por filial' })
-    })
+    await screen.findByText('Tabela de faixas cadastrada.')
+    const post = chamadas.find((c) => c.metodo === 'POST' && c.caminho === ROTA)!
+    expect(corpoDaChamada(post)).toMatchObject({ dashboard: 4, filial: 'todas' })
   })
 })

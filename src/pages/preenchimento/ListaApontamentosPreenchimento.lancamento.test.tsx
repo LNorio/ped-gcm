@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { APONTAMENTO_INADIMPLENCIA, APONTAMENTO_PEDIDOS, telaMesFechado, tiposPreenchimento } from '../../test/preenchimentoTelaFalsos'
-import { usuarioRapido } from '../../test/usuario'
+import { colar, usuarioRapido } from '../../test/usuario'
 import type { ApontamentoPreenchimento, TipoPreenchimento } from '../../types/dominio'
 import { ListaApontamentosPreenchimento, type ListaApontamentosPreenchimentoProps } from './ListaApontamentosPreenchimento'
 
@@ -133,7 +133,7 @@ describe('F9.6 — ListaApontamentosPreenchimento (campos de valor e erros por a
         onVerHistorico: vi.fn(),
       }
       const { rerender } = render(<ListaApontamentosPreenchimento {...props} />)
-      await user.type(campoBusca(), 'Vitrine')
+      await colar(user, campoBusca(), 'Vitrine')
       expect(screen.queryByRole('article', { name: 'Pedidos digitados' })).not.toBeInTheDocument()
 
       rerender(<ListaApontamentosPreenchimento {...props} erros={{ [APONTAMENTO_PEDIDOS.id]: 'O valor não pode ser negativo.' }} />)
@@ -221,7 +221,7 @@ describe('F9.6 — ListaApontamentosPreenchimento (campos de valor e erros por a
       const user = usuarioRapido()
       const props = propsBase()
       const { rerender } = render(<ListaApontamentosPreenchimento {...props} />)
-      await user.type(screen.getByLabelText('Buscar apontamento ou indicador'), 'Vitrine')
+      await colar(user, screen.getByLabelText('Buscar apontamento ou indicador'), 'Vitrine')
 
       rerender(<ListaApontamentosPreenchimento {...props} erros={{ [RENEGOCIADOS.id]: 'Apontamento desativado.' }} />)
 

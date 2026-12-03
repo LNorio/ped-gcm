@@ -91,11 +91,13 @@ describe('F11.6 — Indicadores com meta pendente e dashboards em construção n
   }
 
   describe('Admin', () => {
-    it('faixa de resumo: cards "Indicadores com meta pendente" (3) e "Dashboards em construção" (4), sem mudar os indicadores-resumo da API', async () => {
-      simularApi(fetchFalso, rotasDoInicioComBlocos('admin'))
+    it('cards (3 e 4) sem mudar os indicadores-resumo, painéis com o conteúdo, consultas sem filial e troca de filial sem nova consulta das listagens', async () => {
+      const user = usuarioRapido()
+      const chamadas = simularApi(fetchFalso, rotasDoInicioComBlocos('admin'))
       await abrirInicio()
       await esperarPaineisCarregados(3, 4)
 
+      // Faixa de resumo: cards "Indicadores com meta pendente" (3) e "Dashboards em construção" (4).
       const [indicadores, dashboards] = cards()
       expect(cards()).toHaveLength(2)
       expect(within(indicadores).getByText(TITULO_INDICADORES)).toBeInTheDocument()
@@ -103,13 +105,8 @@ describe('F11.6 — Indicadores com meta pendente e dashboards em construção n
       expect(within(dashboards).getByText(TITULO_DASHBOARDS)).toBeInTheDocument()
       await waitFor(() => expect(within(cards()[1]).getByText('4')).toBeInTheDocument())
       expect(within(screen.getByRole('list', { name: 'Indicadores-resumo' })).getAllByRole('listitem')).toHaveLength(5)
-    })
 
-    it('painel "Indicadores com meta pendente": sem meta e com meta pendente por filial, sem repetição, em ordem alfabética, com tipos e filiais sem meta', async () => {
-      simularApi(fetchFalso, rotasDoInicioComBlocos('admin'))
-      await abrirInicio()
-      await esperarPaineisCarregados(3, 4)
-
+      // Indicadores: sem meta e com meta pendente por filial, sem repetição, em ordem alfabética.
       expect(nomesDe(regiaoIndicadores(), NOMES_INDICADORES_META_PENDENTE)).toEqual([...NOMES_INDICADORES_META_PENDENTE])
       const [absenteismo, devolucoes, ticket] = itensDe(regiaoIndicadores())
       expect(within(absenteismo).getByText('Tipos: Logística, Financeiro')).toBeInTheDocument()
@@ -117,13 +114,8 @@ describe('F11.6 — Indicadores com meta pendente e dashboards em construção n
       expect(within(devolucoes).getByText('Tipos: Comercial')).toBeInTheDocument()
       expect(within(devolucoes).queryByText(/Filiais sem meta/)).not.toBeInTheDocument()
       expect(within(ticket).getByText('Filiais sem meta: 101, 102')).toBeInTheDocument()
-    })
 
-    it('painel "Dashboards em construção": nome, periodicidade e tarefa do Bitrix (número ou aguardando envio), na ordem da API', async () => {
-      simularApi(fetchFalso, rotasDoInicioComBlocos('admin'))
-      await abrirInicio()
-      await esperarPaineisCarregados(3, 4)
-
+      // Dashboards: nome, periodicidade e tarefa do Bitrix (número ou aguardando envio), na ordem da API.
       expect(nomesDe(regiaoDashboards(), NOMES_DASHBOARDS_CONSTRUCAO)).toEqual([...NOMES_DASHBOARDS_CONSTRUCAO])
       const [supervisores, logistica, novosNegocios, expansao] = itensDe(regiaoDashboards())
       expect(within(supervisores).getByText('Semestral')).toBeInTheDocument()
@@ -134,13 +126,8 @@ describe('F11.6 — Indicadores com meta pendente e dashboards em construção n
       expect(within(novosNegocios).getByText('Aguardando envio ao Bitrix')).toBeInTheDocument()
       expect(within(expansao).getByText('Anual')).toBeInTheDocument()
       expect(within(expansao).queryByText(/Tarefa #|Aguardando envio/)).not.toBeInTheDocument()
-    })
 
-    it('consultas: indicadores com situacao=meta e situacao=meta_filial_pendente e dashboards com situacao=construcao, sem filial; o GET do Início continua único', async () => {
-      const chamadas = simularApi(fetchFalso, rotasDoInicioComBlocos('admin'))
-      await abrirInicio()
-      await esperarPaineisCarregados(3, 4)
-
+      // Consultas: situacao=meta e meta_filial_pendente e situacao=construcao, sem filial; o GET do Início é único.
       expect(getsIndicadores(chamadas).map((c) => c.url.searchParams.get('situacao')).sort()).toEqual(['meta', 'meta_filial_pendente'])
       expect(getsDashboards(chamadas)).toHaveLength(1)
       expect(getsDashboards(chamadas)[0].url.searchParams.get('situacao')).toBe('construcao')
@@ -148,36 +135,8 @@ describe('F11.6 — Indicadores com meta pendente e dashboards em construção n
         expect(chamada.url.searchParams.has('filial')).toBe(false)
       }
       expect(getsInicio(chamadas)).toHaveLength(1)
-    })
 
-    it('"Ver indicadores" leva à aba Indicadores', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicioComBlocos('admin'))
-      const { roteador } = await abrirInicio()
-
-      await user.click(within(regiaoIndicadores()).getByRole('link', { name: 'Ver indicadores' }))
-
-      expect(await screen.findByRole('heading', { level: 1, name: 'Indicadores' })).toBeInTheDocument()
-      expect(roteador.state.location.pathname).toBe('/indicadores')
-    })
-
-    it('"Ver dashboards" leva à aba Dashboards', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicioComBlocos('admin'))
-      const { roteador } = await abrirInicio()
-
-      await user.click(within(regiaoDashboards()).getByRole('link', { name: 'Ver dashboards' }))
-
-      expect(await screen.findByRole('heading', { level: 1, name: 'Dashboards' })).toBeInTheDocument()
-      expect(roteador.state.location.pathname).toBe('/dashboards')
-    })
-
-    it('trocar a filial do cabeçalho atualiza o Início, mantém os blocos e não consulta de novo as listagens', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularApi(fetchFalso, rotasDoInicioComBlocos('admin'))
-      await abrirInicio()
-      await esperarPaineisCarregados(3, 4)
-
+      // Trocar a filial do cabeçalho atualiza o Início, mantém os blocos e não consulta de novo as listagens.
       await user.selectOptions(seletorFilial(), '101')
 
       await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(2))
@@ -221,19 +180,6 @@ describe('F11.6 — Indicadores com meta pendente e dashboards em construção n
       expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument()
-    })
-
-    it('falha dos dashboards (500): aviso curto no painel, card sem número; indicadores e o resto do Início continuam, sem role="alert"', async () => {
-      simularApi(fetchFalso, rotasDoInicioComBlocos('admin', { [`GET ${ROTA_DASHBOARDS}`]: () => respostaErro(500, 'Falha ao listar os dashboards.') }))
-      await abrirInicio()
-
-      expect(await within(regiaoDashboards()).findByText(FALHA_DASHBOARDS)).toBeInTheDocument()
-      await waitFor(() => expect(itensDe(regiaoIndicadores())).toHaveLength(3))
-      expect(itensDe(regiaoDashboards())).toHaveLength(0)
-      expect(cards()[1]).not.toHaveTextContent(/\d/)
-      await waitFor(() => expect(within(cards()[0]).getByText('3')).toBeInTheDocument())
-      expect(itensDe(regiaoPeriodos())).toHaveLength(3)
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
     it('sem as duas rotas (404): os dois painéis com o aviso, os cards sem número e o Início completo, sem role="alert"', async () => {

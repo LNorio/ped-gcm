@@ -149,7 +149,7 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       expect(onPrevia).not.toHaveBeenCalled()
     })
 
-    it('com tudo válido, consulta a prévia 500 ms após a última alteração, com os dados do cadastro (nome aparado, ids de colaborador numéricos, pontos em número)', async () => {
+    it('com tudo válido, consulta a prévia 500 ms após a última alteração (nome aparado, ids numéricos, pontos em número) e mostra "Título" e "Descrição" no bloco; novas alterações seguidas geram uma só consulta; deixar inválido (apagar o nome) volta à orientação', async () => {
       const user = usuarioRapido()
       const { onPrevia, onSalvar } = renderizar()
 
@@ -161,15 +161,8 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       expect(onPrevia).toHaveBeenCalledWith(ESPERADO)
       expect(vi.mocked(onPrevia).mock.calls[0][0]).not.toHaveProperty('enviarTarefaTi')
       expect(onSalvar).not.toHaveBeenCalled()
-    })
 
-    it('a prévia mostra "Título" e "Descrição" (com as quebras de linha) dentro do bloco, sem esconder os campos', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await preencherTudo(user)
-      await avancar()
-
+      // A prévia mostra "Título" e "Descrição" (com as quebras de linha) dentro do bloco, sem esconder os campos.
       const b = within(bloco())
       expect(await b.findByText(PREVIA.titulo)).toBeInTheDocument()
       expect(b.getByText('Título')).toBeInTheDocument()
@@ -178,12 +171,26 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       expect(b.queryByText(ORIENTACAO)).not.toBeInTheDocument()
       expect(nome()).toHaveValue('  PED Supervisores  ')
       expect(salvar()).toBeEnabled()
+
+      // Várias alterações seguidas (cada tecla) geram uma só nova consulta, com os dados mais recentes.
+      await user.type(observacao(), ' Urgente.')
+      await avancar()
+
+      await waitFor(() => expect(onPrevia).toHaveBeenCalledTimes(2))
+      expect(onPrevia).toHaveBeenLastCalledWith({ ...ESPERADO, observacaoParaTi: 'Prioridade alta. Urgente.' })
+
+      // Deixar os dados inválidos tira o título e a descrição e volta à orientação.
+      await user.clear(nome())
+
+      expect(within(bloco()).queryByText(PREVIA.titulo)).not.toBeInTheDocument()
+      expect(within(bloco()).getByText(ORIENTACAO)).toBeInTheDocument()
     })
 
-    it('enquanto a prévia é consultada: "Gerando a prévia da tarefa…" em região de status dentro do bloco', async () => {
+    it('"Gerando a prévia da tarefa…" em região de status enquanto consulta; o indicador base faz parte dos dados exigidos: removido dos vinculados, a prévia volta à orientação até escolher outra base', async () => {
       const user = usuarioRapido()
       let liberar: (previa: PreviaTarefa) => void = () => {}
-      const onPrevia = vi.fn<(dados: DadosDashboard) => Promise<PreviaTarefa>>(
+      const onPrevia = vi.fn<(dados: DadosDashboard) => Promise<PreviaTarefa>>().mockResolvedValue(PREVIA)
+      onPrevia.mockImplementationOnce(
         () =>
           new Promise<PreviaTarefa>((resolve) => {
             liberar = resolve
@@ -202,62 +209,6 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       })
       expect(await within(bloco()).findByText(PREVIA.titulo)).toBeInTheDocument()
       expect(within(bloco()).queryByText('Gerando a prévia da tarefa…')).not.toBeInTheDocument()
-    })
-
-    it('várias alterações seguidas geram uma só nova consulta, com os dados mais recentes', async () => {
-      const user = usuarioRapido()
-      const { onPrevia } = renderizar()
-
-      await preencherTudo(user)
-      await avancar()
-      await waitFor(() => expect(onPrevia).toHaveBeenCalledTimes(1))
-
-      await user.type(observacao(), ' Urgente.')
-      await avancar()
-
-      await waitFor(() => expect(onPrevia).toHaveBeenCalledTimes(2))
-      expect(onPrevia).toHaveBeenLastCalledWith({ ...ESPERADO, observacaoParaTi: 'Prioridade alta. Urgente.' })
-    })
-
-    it('com dados insuficientes (ex.: soma dos pontos diferente da máxima) não consulta e mantém a orientação, sem mostrar erros nos campos', async () => {
-      const user = usuarioRapido()
-      const { onPrevia } = renderizar()
-
-      await colar(user, nome(), 'PED Supervisores')
-      await user.type(screen.getByRole('textbox', { name: 'Pontuação base máxima' }), '120')
-      await abrirEEscolher(user, document.body, 'Selecionar cargo de colaboradores', 'Cargos vinculados', 'Vendedor')
-      await abrirEEscolher(user, grupoIndicadores(), 'Selecionar indicador', 'Indicadores', 'Cobertura de visitas')
-      await user.type(screen.getByRole('textbox', { name: 'Pontos base de Cobertura de visitas neste dashboard' }), '70')
-      await user.selectOptions(indicadorBase(), 'Cobertura de visitas')
-      await colar(user, screen.getByRole('textbox', { name: 'Fórmula de pontuação' }), 'Soma simples.')
-      await avancar(ATRASO_PREVIA_MS + 100)
-
-      expect(onPrevia).not.toHaveBeenCalled()
-      expect(within(bloco()).getByText(ORIENTACAO)).toBeInTheDocument()
-      expect(screen.queryByText(/A soma dos pontos base dos indicadores deve ser exatamente igual/)).not.toBeInTheDocument()
-    })
-
-    it('depois da prévia, deixar os dados inválidos (ex.: apagar o nome) tira o título e a descrição e volta à orientação', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await preencherTudo(user)
-      await avancar()
-      await within(bloco()).findByText(PREVIA.titulo)
-
-      await user.clear(nome())
-
-      expect(within(bloco()).queryByText(PREVIA.titulo)).not.toBeInTheDocument()
-      expect(within(bloco()).getByText(ORIENTACAO)).toBeInTheDocument()
-    })
-
-    it('o indicador base faz parte dos dados exigidos: removido dos vinculados, a prévia volta à orientação, mesmo com o restante válido, até escolher outra base', async () => {
-      const user = usuarioRapido()
-      const { onPrevia } = renderizar()
-
-      await preencherTudo(user)
-      await avancar()
-      await within(bloco()).findByText(PREVIA.titulo)
 
       await user.click(within(grupoIndicadores()).getByRole('button', { name: 'Remover Cobertura de visitas' }))
       const pontosVendas = screen.getByRole('textbox', { name: 'Pontos base de Vendas por zona neste dashboard' })
@@ -282,7 +233,27 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       })
     })
 
-    it('erro da prévia: alerta com a mensagem da API dentro do bloco, sem impedir o restante (salvar continua possível)', async () => {
+    it('com dados insuficientes (ex.: soma dos pontos diferente da máxima) não consulta e mantém a orientação, sem mostrar erros nos campos', async () => {
+      const user = usuarioRapido()
+      const { onPrevia } = renderizar()
+
+      await colar(user, nome(), 'PED Supervisores')
+      await user.type(screen.getByRole('textbox', { name: 'Pontuação base máxima' }), '120')
+      await abrirEEscolher(user, document.body, 'Selecionar cargo de colaboradores', 'Cargos vinculados', 'Vendedor')
+      await abrirEEscolher(user, grupoIndicadores(), 'Selecionar indicador', 'Indicadores', 'Cobertura de visitas')
+      await user.type(screen.getByRole('textbox', { name: 'Pontos base de Cobertura de visitas neste dashboard' }), '70')
+      await user.selectOptions(indicadorBase(), 'Cobertura de visitas')
+      await colar(user, screen.getByRole('textbox', { name: 'Fórmula de pontuação' }), 'Soma simples.')
+      await avancar(ATRASO_PREVIA_MS + 100)
+
+      expect(onPrevia).not.toHaveBeenCalled()
+      expect(within(bloco()).getByText(ORIENTACAO)).toBeInTheDocument()
+      expect(screen.queryByText(/A soma dos pontos base dos indicadores deve ser exatamente igual/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('gravação', () => {
+    it('"Salvar e criar tarefa no Bitrix" valida e chama onSalvar direto, sem esperar a prévia; erro da prévia: alerta com a mensagem da API dentro do bloco, sem impedir salvar', async () => {
       const user = usuarioRapido()
       const onPrevia = vi
         .fn<(dados: DadosDashboard) => Promise<PreviaTarefa>>()
@@ -290,6 +261,12 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       const { onSalvar } = renderizar({ onPrevia })
 
       await preencherTudo(user)
+      await user.click(salvar())
+
+      expect(onSalvar).toHaveBeenCalledTimes(1)
+      expect(onSalvar).toHaveBeenCalledWith(ESPERADO)
+      expect(vi.mocked(onSalvar).mock.calls[0][0]).not.toHaveProperty('enviarTarefaTi')
+
       await avancar()
 
       expect(await within(bloco()).findByRole('alert')).toHaveTextContent('O indicador Vendas por zona não pode entrar neste dashboard.')
@@ -297,21 +274,8 @@ describe('F7.7 — FormularioDashboard: tarefa de construção sempre visível e
       expect(salvar()).toBeEnabled()
 
       await user.click(salvar())
-      expect(onSalvar).toHaveBeenCalledWith(ESPERADO)
-    })
-  })
-
-  describe('gravação', () => {
-    it('"Salvar e criar tarefa no Bitrix" valida e chama onSalvar direto com os dados do cadastro, sem esperar a prévia', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-
-      await preencherTudo(user)
-      await user.click(salvar())
-
-      expect(onSalvar).toHaveBeenCalledTimes(1)
-      expect(onSalvar).toHaveBeenCalledWith(ESPERADO)
-      expect(vi.mocked(onSalvar).mock.calls[0][0]).not.toHaveProperty('enviarTarefaTi')
+      expect(onSalvar).toHaveBeenCalledTimes(2)
+      expect(onSalvar).toHaveBeenLastCalledWith(ESPERADO)
     })
 
     it('observação vazia vai como null; filiais vão como códigos, pontos decimais em número e o indicador base pelo id', async () => {

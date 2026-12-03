@@ -119,7 +119,7 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
   })
 
   describe('campos', () => {
-    it('abre "Concluir construção" citando o dado, com os quatro campos obrigatórios vazios, nesta ordem e com asterisco no rótulo', () => {
+    it('abre "Concluir construção" citando o dado, com os quatro campos obrigatórios vazios, nesta ordem, com asterisco e limites do back-end; sem validação exibida e o botão desabilitado com tudo faltando', () => {
       renderizar()
 
       expect(dialogo()).toHaveTextContent('Devoluções de venda')
@@ -134,21 +134,26 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       expect(saida().tagName).toBe('TEXTAREA')
       expect(entrada().tagName).toBe('TEXTAREA')
       expect(within(dialogo()).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
-    })
-
-    it('limites do back-end no próprio campo: identificador com maxLength 60 e URL com maxLength 500', () => {
-      renderizar()
-
+      // Limites do back-end no próprio campo.
       expect(identificador()).toHaveAttribute('maxLength', '60')
       expect(url()).toHaveAttribute('maxLength', '500')
+      // Com os campos vazios, nada aparece nas validações em tempo real.
+      expect(textoDe(validacaoSaida())).toBe('')
+      expect(textoDe(validacaoEntrada())).toBe('')
+      expect(concluir()).toBeDisabled()
+      expect(within(dialogo()).getByText(FALTA_TUDO)).toBeInTheDocument()
+      expect(concluir()).toHaveAccessibleDescription(FALTA_TUDO)
     })
 
-    it('"Inserir modelo de saída" e "Inserir modelo de entrada" preenchem os modelos prontos', async () => {
+    it('"Inserir modelo de saída" gera { "codigo_filial": "string", "quantidade": "number", "data": "date" }, válido; "Inserir modelo de entrada" preenche o modelo da entrada', async () => {
       const user = usuarioRapido()
       renderizar()
 
       await user.click(within(dialogo()).getByRole('button', { name: 'Inserir modelo de saída' }))
       expect(saida()).toHaveValue(MODELO_JSON_SAIDA)
+      expect(saida().value).toBe('{\n  "codigo_filial": "string",\n  "quantidade": "number",\n  "data": "date"\n}')
+      expect(validacaoSaida()).toHaveTextContent('JSON válido')
+      expect(validacaoSaida()).toHaveTextContent('3 campos: codigo_filial (string), quantidade (number), data (date)')
       expect(entrada()).toHaveValue('')
 
       await user.click(within(dialogo()).getByRole('button', { name: 'Inserir modelo de entrada' }))
@@ -157,13 +162,6 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
   })
 
   describe('botão "Concluir e ativar" e o que falta', () => {
-    it('começa desabilitado com "falta: identificador, URL válida, JSON de saída válido, JSON de entrada válido"', () => {
-      renderizar()
-
-      expect(concluir()).toBeDisabled()
-      expect(within(dialogo()).getByText(FALTA_TUDO)).toBeInTheDocument()
-      expect(concluir()).toHaveAccessibleDescription(FALTA_TUDO)
-    })
 
     it('mostra só o que falta, na ordem, conforme os campos são preenchidos', async () => {
       const user = usuarioRapido()
@@ -187,25 +185,28 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       expect(concluir()).toHaveAccessibleDescription(TUDO_PREENCHIDO)
     })
 
-    it.each(['www.exemplo.com/consulta', 'ftp://exemplo.com', 'https://exemplo.com/minha consulta', 'https://'])(
-      'URL inválida ("%s") continua em "falta: URL válida" e bloqueia o botão',
-      async (texto) => {
-        const user = usuarioRapido()
-        renderizar()
-        await user.type(identificador(), 'devolucoes')
-        await preencherIntegracao(user)
+    it.each([
+      ['sem http:// ou https:// ou com ftp://', ['www.exemplo.com/consulta', 'ftp://exemplo.com']],
+      ['com espaço ou só "https://"', ['https://exemplo.com/minha consulta', 'https://']],
+    ] as const)('URL inválida (%s) continua em "falta: URL válida" e bloqueia o botão', async (_caso, textos) => {
+      const user = usuarioRapido()
+      renderizar()
+      // Colar (a transformação do identificador ao digitar tem os seus próprios testes).
+      await colar(user, identificador(), 'devolucoes')
+      await preencherIntegracao(user)
 
+      for (const texto of textos) {
         await substituir(user, url(), texto)
 
         expect(within(dialogo()).getByText('falta: URL válida')).toBeInTheDocument()
         expect(concluir()).toBeDisabled()
-      },
-    )
+      }
+    })
 
     it('JSON de saída inválido ou JSON de entrada com erro bloqueiam o botão', async () => {
       const user = usuarioRapido()
       renderizar()
-      await user.type(identificador(), 'devolucoes')
+      await colar(user, identificador(), 'devolucoes')
       await preencherIntegracao(user)
 
       await substituir(user, saida(), '{"valor": 1,}')
@@ -219,13 +220,12 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       expect(concluir()).toBeDisabled()
     })
 
-    it.each(['   ', 'çã !/@'])(
-      'identificador só com "%s" (descartado) continua faltando e não confirma',
-      async (texto) => {
-        const user = usuarioRapido()
-        const { onConfirmar } = renderizar()
-        await preencherIntegracao(user)
+    it('identificador só com espaços ou só com caracteres inválidos (descartados) continua faltando e não confirma', async () => {
+      const user = usuarioRapido()
+      const { onConfirmar } = renderizar()
+      await preencherIntegracao(user)
 
+      for (const texto of ['   ', 'çã !/@']) {
         await user.type(identificador(), texto)
 
         expect(identificador()).toHaveValue('')
@@ -233,8 +233,8 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
         expect(concluir()).toBeDisabled()
         await user.click(concluir())
         expect(onConfirmar).not.toHaveBeenCalled()
-      },
-    )
+      }
+    })
 
     it('Enter no identificador com campos faltando não confirma', async () => {
       const user = usuarioRapido()
@@ -280,58 +280,56 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       })
     })
 
-    it('saída com vários campos e tipos (inclusive date e boolean) confirma o texto como digitado, sem mapeamento', async () => {
+    /**
+     * Saída sem mapeamento (11/11/2026): qualquer saída válida (objeto "chave: tipo" não vazio) libera o
+     * botão, mesmo sem campos com cara de filial ou valor, e é confirmada como digitada.
+     */
+    it('qualquer saída válida (com date e boolean, sem campos de filial ou valor) libera o botão e é confirmada como digitada, sem mapeamento', async () => {
       const user = usuarioRapido()
       const { onConfirmar } = renderizar()
       await user.type(identificador(), 'devolucoes')
       await preencherIntegracao(user)
+      const saidaLivre = '{ "descricao": "string", "ativo": "boolean", "datCpt": "date" }'
 
-      await substituir(user, saida(), SAIDA_COMPLETA)
+      await substituir(user, saida(), saidaLivre)
+
+      expect(validacaoSaida()).toHaveTextContent('3 campos: descricao (string), ativo (boolean), datCpt (date)')
+      expect(within(dialogo()).getByText(TUDO_PREENCHIDO)).toBeInTheDocument()
+      expect(concluir()).toBeEnabled()
       await user.click(concluir())
-
-      expect(onConfirmar).toHaveBeenCalledWith(expect.objectContaining({ parametrosSaida: SAIDA_COMPLETA }))
+      expect(onConfirmar).toHaveBeenCalledWith(expect.objectContaining({ parametrosSaida: saidaLivre }))
       expect(vi.mocked(onConfirmar).mock.calls[0][0]).not.toHaveProperty('mapeamento')
     })
   })
 
   describe('identificador: só A–Z, 0–9, "_", "-" e "." (regra do back-end de 06/11/2026), inválidos descartados na hora', () => {
-    it.each([
+    const CASOS: Array<[string, string]> = [
       ['ação ok', 'AOOK'],
       ['NOVOS-CLIENTES 2', 'NOVOS-CLIENTES2'],
       ['novos_clientes', 'NOVOS_CLIENTES'],
       ['fat.liq-2026 /!', 'FAT.LIQ-2026'],
-    ])('ao digitar "%s" o campo mostra "%s"', async (texto, esperado) => {
+    ]
+
+    it('ao digitar, o campo mostra o texto em maiúsculas e sem os caracteres inválidos', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(identificador(), texto)
-
-      expect(identificador()).toHaveValue(esperado)
+      for (const [texto, esperado] of CASOS) {
+        await user.clear(identificador())
+        await user.type(identificador(), texto)
+        expect(identificador()).toHaveValue(esperado)
+      }
     })
 
-    it.each([
-      ['ação ok', 'AOOK'],
-      ['NOVOS-CLIENTES 2', 'NOVOS-CLIENTES2'],
-      ['novos_clientes', 'NOVOS_CLIENTES'],
-    ])('ao colar "%s" o campo mostra "%s"', async (texto, esperado) => {
+    it('ao colar, o campo mostra o texto em maiúsculas e sem os caracteres inválidos', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      await colar(user, identificador(), texto)
-
-      expect(identificador()).toHaveValue(esperado)
-    })
-
-    it('confirma com o identificador já limpo', async () => {
-      const user = usuarioRapido()
-      const { onConfirmar } = renderizar()
-
-      await colar(user, identificador(), 'Devoluções de venda-2')
-      await preencherIntegracao(user)
-      await user.click(concluir())
-
-      expect(onConfirmar).toHaveBeenCalledTimes(1)
-      expect(onConfirmar).toHaveBeenCalledWith(expect.objectContaining({ identificador: 'DEVOLUESDEVENDA-2' }))
+      for (const [texto, esperado] of [...CASOS, ['Devoluções de venda-2', 'DEVOLUESDEVENDA-2'] as [string, string]]) {
+        await user.clear(identificador())
+        await colar(user, identificador(), texto)
+        expect(identificador()).toHaveValue(esperado)
+      }
     })
 
     it('escolher uma sugestão com caracteres inválidos preenche o campo com o identificador limpo, que é o confirmado', async () => {
@@ -349,16 +347,12 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
 
     it('mostra as sugestões "{IDENTIFICADOR} — usado por 1 dado" ou "… usado por {n} dados" (singular só para 1); clicar preenche o campo', async () => {
       const user = usuarioRapido()
-      const { onConfirmar } = renderizar()
+      renderizar()
 
       const grupo = within(dialogo()).getByRole('group', { name: 'Identificadores existentes' })
       expect(within(grupo).getAllByRole('button')).toHaveLength(4)
       await user.click(within(grupo).getByRole('button', { name: 'FATURAMENTO — usado por 1 dado' }))
       expect(identificador()).toHaveValue('FATURAMENTO')
-
-      await preencherIntegracao(user)
-      await user.click(concluir())
-      expect(onConfirmar).toHaveBeenCalledWith(expect.objectContaining({ identificador: 'FATURAMENTO' }))
     })
 
     it('sem identificadores recebidos não mostra a lista de sugestões', () => {
@@ -369,12 +363,6 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
   })
 
   describe('validação em tempo real dos parâmetros de saída', () => {
-    it('com o campo vazio nada aparece', () => {
-      renderizar()
-
-      expect(textoDe(validacaoSaida())).toBe('')
-    })
-
     it('saída válida ("chave: tipo"): "JSON válido" com o resumo "N campos: campo (tipo), ..."', async () => {
       const user = usuarioRapido()
       renderizar()
@@ -387,7 +375,7 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       expect(validacao).not.toHaveTextContent('inválido')
     })
 
-    it('saída inválida: "JSON de saída inválido" com linha, coluna e explicação em português', async () => {
+    it('saída inválida: "JSON de saída inválido" com linha, coluna e explicação em português; apagar o conteúdo volta ao estado vazio', async () => {
       const user = usuarioRapido()
       renderizar()
 
@@ -396,9 +384,13 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       const validacao = validacaoSaida()!
       expect(validacao).toHaveTextContent('JSON de saída inválido')
       expect(validacao).toHaveTextContent('Linha 1, coluna 12: vírgula sobrando')
+
+      await user.clear(saida())
+
+      expect(textoDe(validacaoSaida())).toBe('')
     })
 
-    it('tipo desconhecido é inválido com a explicação', async () => {
+    it('tipo desconhecido e objeto vazio são inválidos, com a explicação', async () => {
       const user = usuarioRapido()
       renderizar()
 
@@ -406,16 +398,11 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
 
       expect(validacaoSaida()).toHaveTextContent('JSON de saída inválido')
       expect(validacaoSaida()).toHaveTextContent('O campo "codfil" da saída tem tipo "texto"; use string, number, date ou boolean')
-    })
 
-    it('apagar o conteúdo volta ao estado vazio', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      await colar(user, saida(), '{"valor": 1,}')
+      await substituir(user, saida(), '{}')
 
-      await user.clear(saida())
-
-      expect(textoDe(validacaoSaida())).toBe('')
+      expect(validacaoSaida()).toHaveTextContent('JSON de saída inválido')
+      expect(validacaoSaida()).toHaveTextContent('A saída precisa descrever ao menos um campo, ex.: { "codfil": "string", "vlrLiq": "number" }')
     })
   })
 
@@ -443,26 +430,13 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       expect(within(dialogo()).queryByText(/Lista com um item por filial/)).not.toBeInTheDocument()
     })
 
-    it('"Inserir modelo de saída" gera { "codigo_filial": "string", "quantidade": "number", "data": "date" }, válido', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await user.click(within(dialogo()).getByRole('button', { name: 'Inserir modelo de saída' }))
-
-      expect(saida()).toHaveValue(MODELO_JSON_SAIDA)
-      expect(JSON.parse(saida().value)).toEqual({ codigo_filial: 'string', quantidade: 'number', data: 'date' })
-      expect(saida().value).toBe('{\n  "codigo_filial": "string",\n  "quantidade": "number",\n  "data": "date"\n}')
-      expect(validacaoSaida()).toHaveTextContent('JSON válido')
-      expect(validacaoSaida()).toHaveTextContent('3 campos: codigo_filial (string), quantidade (number), data (date)')
-    })
-
     it.each([
-      ['lista com valores', '[{"codfil": "101", "vlrLiq": "1500,00"}]'],
-      ['lista com marcadores', '[{"codfil": "%filial%", "vlrLiq": "%valor%"}]'],
-    ])('%s (formato antigo) é inválida e bloqueia o botão', async (_nome, texto) => {
+      ['com valores', '[{"codfil": "101", "vlrLiq": "1500,00"}]'],
+      ['com marcadores', '[{"codfil": "%filial%", "vlrLiq": "%valor%"}]'],
+    ])('lista (formato antigo) %s é inválida e bloqueia o botão', async (_caso, texto) => {
       const user = usuarioRapido()
       renderizar()
-      await user.type(identificador(), 'devolucoes')
+      await colar(user, identificador(), 'devolucoes')
       await preencherIntegracao(user)
       expect(concluir()).toBeEnabled()
 
@@ -472,18 +446,32 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       expect(validacaoSaida()).toHaveTextContent(FORMATO_ANTIGO)
       expect(concluir()).toBeDisabled()
     })
+  })
 
-    it('objeto vazio → "JSON de saída inválido" com a mensagem e o exemplo', async () => {
+  /**
+   * Alteração de 11/11/2026 (saída sem mapeamento — `docs/propostas-backend/RESPOSTA-FRONT-saida-sem-mapeamento.md`):
+   * os parâmetros de saída servem só para mostrar ao back-end qual a saída esperada do web service; **não há
+   * amarração** na modal. As listas "Campo da filial", "Campo do valor", "Campo da meta" e "Campo da
+   * competência" deixam de existir, o "falta: ..." não cita mais nenhum "campo da ..." e o grupo
+   * "Marcadores da saída" (F5.21) foi retirado. Que qualquer saída válida libera o botão está em "confirmação".
+   */
+  describe('sem mapeamento da saída nem marcadores', () => {
+    it('não há listas do mapeamento, grupo "Marcadores da saída" nem botões de marcador fora das "Variáveis disponíveis"; o "falta: ..." nunca cita um "campo da ..."', async () => {
       const user = usuarioRapido()
       renderizar()
+      const rodape = () => within(dialogo()).getByText(/^(falta:|Todos os campos)/)
 
-      await colar(user, saida(), '{}')
+      expect(rodape()).not.toHaveTextContent(/campo d[ao]/)
+      await colar(user, saida(), '{"codfil": "string",')
+      expect(rodape()).not.toHaveTextContent(/campo d[ao]/)
+      await substituir(user, saida(), SAIDA_COMPLETA)
+      expect(rodape()).not.toHaveTextContent(/campo d[ao]/)
 
-      expect(validacaoSaida()).toHaveTextContent('A saída precisa descrever ao menos um campo, ex.: { "codfil": "string", "vlrLiq": "number" }')
-    })
-
-    it('não há mais o grupo "Marcadores da saída" nem botões de marcador fora das "Variáveis disponíveis"', () => {
-      renderizar()
+      for (const rotulo of ROTULOS_MAPEAMENTO) {
+        expect(within(dialogo()).queryByLabelText(new RegExp(`^${rotulo}`))).not.toBeInTheDocument()
+      }
+      expect(within(dialogo()).queryAllByRole('combobox')).toHaveLength(0)
+      expect(within(dialogo()).queryByText('Selecione o campo')).not.toBeInTheDocument()
 
       expect(within(dialogo()).queryByRole('group', { name: 'Marcadores da saída' })).not.toBeInTheDocument()
       expect(within(dialogo()).queryByRole('button', { name: /%valor%/ })).not.toBeInTheDocument()
@@ -497,61 +485,7 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
     })
   })
 
-  /**
-   * Alteração de 11/11/2026 (saída sem mapeamento — `docs/propostas-backend/RESPOSTA-FRONT-saida-sem-mapeamento.md`):
-   * os parâmetros de saída servem só para mostrar ao back-end qual a saída esperada do web service; **não há
-   * amarração** na modal. As listas "Campo da filial", "Campo do valor", "Campo da meta" e "Campo da
-   * competência" deixam de existir, o "falta: ..." não cita mais nenhum "campo da ..." e qualquer saída
-   * válida (objeto `{ "campo": "tipo" }` não vazio) libera o botão, sem exigir campos de filial ou valor.
-   */
-  describe('sem mapeamento da saída', () => {
-    it('não há as listas "Campo da filial", "Campo do valor", "Campo da meta" nem "Campo da competência"', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      await colar(user, saida(), SAIDA_COMPLETA)
-
-      for (const rotulo of ROTULOS_MAPEAMENTO) {
-        expect(within(dialogo()).queryByLabelText(new RegExp(`^${rotulo}`))).not.toBeInTheDocument()
-      }
-      expect(within(dialogo()).queryAllByRole('combobox')).toHaveLength(0)
-      expect(within(dialogo()).queryByText('Selecione o campo')).not.toBeInTheDocument()
-    })
-
-    it('qualquer saída válida libera o botão, mesmo sem campos com cara de filial ou valor', async () => {
-      const user = usuarioRapido()
-      const { onConfirmar } = renderizar()
-      await user.type(identificador(), 'devolucoes')
-      await preencherIntegracao(user)
-
-      await substituir(user, saida(), '{ "descricao": "string", "ativo": "boolean" }')
-
-      expect(validacaoSaida()).toHaveTextContent('2 campos: descricao (string), ativo (boolean)')
-      expect(within(dialogo()).getByText(TUDO_PREENCHIDO)).toBeInTheDocument()
-      expect(concluir()).toBeEnabled()
-      await user.click(concluir())
-      expect(onConfirmar).toHaveBeenCalledWith(expect.objectContaining({ parametrosSaida: '{ "descricao": "string", "ativo": "boolean" }' }))
-    })
-
-    it('o "falta: ..." nunca cita um "campo da ..." (nem com a saída vazia, inválida ou válida)', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      const rodape = () => within(dialogo()).getByText(/^(falta:|Todos os campos)/)
-
-      expect(rodape()).not.toHaveTextContent(/campo d[ao]/)
-      await colar(user, saida(), '{"codfil": "string",')
-      expect(rodape()).not.toHaveTextContent(/campo d[ao]/)
-      await substituir(user, saida(), SAIDA_COMPLETA)
-      expect(rodape()).not.toHaveTextContent(/campo d[ao]/)
-    })
-  })
-
   describe('validação em tempo real dos parâmetros de entrada', () => {
-    it('com o campo vazio nada aparece', () => {
-      renderizar()
-
-      expect(textoDe(validacaoEntrada())).toBe('')
-    })
-
     it('entrada válida (modelo SOAP do documento): variáveis usadas e prévia com valores de exemplo', async () => {
       const user = usuarioRapido()
       renderizar()
@@ -648,19 +582,21 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       expect(concluir()).toBeDisabled()
     })
 
-    it.each([
-      ['operacao com espaço', '{"operacao": "Vol Ven", "parametros": {}}', '"operacao" só aceita letras, números e _'],
-      ['operacao vazia', '{"operacao": "", "parametros": {}}', '"operacao" não pode ficar vazia'],
-      ['parametros em lista', '{"operacao": "Consulta", "parametros": []}', '"parametros" deve ser um objeto'],
-      ['chamada sem parametros', '{"operacao": "Consulta", "chamadas": [{}]}', 'Chamada 1: falta "parametros"'],
-    ])('%s → "JSON de entrada inválido" com "%s"', async (_nome, texto, mensagem) => {
+    it('operacao com espaço ou vazia, parametros em lista e chamada sem parametros → "JSON de entrada inválido" com a explicação', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      await colar(user, entrada(), texto)
+      for (const [texto, mensagem] of [
+        ['{"operacao": "Vol Ven", "parametros": {}}', '"operacao" só aceita letras, números e _'],
+        ['{"operacao": "", "parametros": {}}', '"operacao" não pode ficar vazia'],
+        ['{"operacao": "Consulta", "parametros": []}', '"parametros" deve ser um objeto'],
+        ['{"operacao": "Consulta", "chamadas": [{}]}', 'Chamada 1: falta "parametros"'],
+      ]) {
+        await substituir(user, entrada(), texto)
 
-      expect(validacaoEntrada()).toHaveTextContent('JSON de entrada inválido')
-      expect(within(validacaoEntrada()!).getAllByRole('listitem').map((item) => item.textContent)).toEqual([mensagem])
+        expect(validacaoEntrada()).toHaveTextContent('JSON de entrada inválido')
+        expect(within(validacaoEntrada()!).getAllByRole('listitem').map((item) => item.textContent)).toEqual([mensagem])
+      }
     })
 
     it('várias chamadas ("chamadas") são aceitas e os cálculos mostram o caminho da chamada', async () => {
@@ -700,7 +636,7 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
         expect(onConfirmar).toHaveBeenCalledWith(expect.objectContaining({ variaveisUsadas: ['filial', 'dataInicial'] }))
       })
 
-      it('%colaborador% e %zona% também avisam, um aviso por variável', async () => {
+      it('%colaborador% e %zona% também avisam, um aviso por variável; sem elas (com %empresas%) ou com a entrada inválida não há aviso', async () => {
         const user = usuarioRapido()
         renderizar()
 
@@ -708,23 +644,13 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
 
         expect(within(validacaoEntrada()!).getByText('%colaborador% não tem valor numa consulta que traz todas as filiais; use %empresas%.')).toBeInTheDocument()
         expect(within(validacaoEntrada()!).getByText('%zona% não tem valor numa consulta que traz todas as filiais; use %empresas%.')).toBeInTheDocument()
-      })
 
-      it('sem %filial% (com %empresas%) não há aviso', async () => {
-        const user = usuarioRapido()
-        renderizar()
-
-        await colar(user, entrada(), soap({ ECodEmp: '%empresas%' }))
+        await substituir(user, entrada(), soap({ ECodEmp: '%empresas%' }))
 
         expect(validacaoEntrada()).toHaveTextContent('JSON válido')
         expect(within(dialogo()).queryByText(/não tem valor numa consulta/)).not.toBeInTheDocument()
-      })
 
-      it('entrada inválida não mostra o aviso', async () => {
-        const user = usuarioRapido()
-        renderizar()
-
-        await colar(user, entrada(), soap({ f: '%filial%', x: '%foo%' }))
+        await substituir(user, entrada(), soap({ f: '%filial%', x: '%foo%' }))
 
         expect(validacaoEntrada()).toHaveTextContent('JSON de entrada inválido')
         expect(within(dialogo()).queryByText(AVISO_FILIAL)).not.toBeInTheDocument()
@@ -746,7 +672,7 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
   })
 
   describe('lista de variáveis (da API) e operadores', () => {
-    it('mostra as variáveis recebidas como botões com %nome% e a descrição', () => {
+    it('mostra as variáveis recebidas como botões com %nome% e a descrição, e os operadores + - * / ^ ( ), nesta ordem', () => {
       renderizar()
 
       const grupo = variaveisDisponiveis()
@@ -755,11 +681,6 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
         expect(botaoVariavel(variavel.nome)).toHaveTextContent(`%${variavel.nome}%`)
         expect(botaoVariavel(variavel.nome)).toHaveTextContent(variavel.descricao)
       }
-    })
-
-    it('mostra os operadores + - * / ^ ( ), nesta ordem', () => {
-      renderizar()
-
       expect(within(operadores()).getAllByRole('button').map((b) => b.textContent)).toEqual(['+', '-', '*', '/', '^', '(', ')'])
     })
 
@@ -790,23 +711,18 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
       expect(entrada()).toHaveValue('{"a": "%ano%"}')
     })
 
-    it.each([
-      ['+', '{"a": "1+"}'],
-      ['-', '{"a": "1-"}'],
-      ['*', '{"a": "1*"}'],
-      ['/', '{"a": "1/"}'],
-      ['^', '{"a": "1^"}'],
-      ['(', '{"a": "1("}'],
-      [')', '{"a": "1)"}'],
-    ])('operador "%s" é inserido no ponto do cursor', async (operador, esperado) => {
+    it('cada operador (+ - * / ^ ( )) é inserido no ponto do cursor', async () => {
       const user = usuarioRapido()
       renderizar()
-      await colar(user, entrada(), '{"a": "1"}')
-      await posicionarCursor(user, entrada(), 8)
 
-      await user.click(within(operadores()).getByRole('button', { name: operador }))
+      for (const operador of ['+', '-', '*', '/', '^', '(', ')']) {
+        await substituir(user, entrada(), '{"a": "1"}')
+        await posicionarCursor(user, entrada(), 8)
 
-      expect(entrada()).toHaveValue(esperado)
+        await user.click(within(operadores()).getByRole('button', { name: operador }))
+
+        expect(entrada()).toHaveValue(`{"a": "1${operador}"}`)
+      }
     })
 
     describe('onde inserir quando o usuário ainda não posicionou o cursor (decisão de 10/11/2026: no fim)', () => {
@@ -1089,18 +1005,9 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
     describe('o erro do 400 some do campo quando o usuário o altera (decisão de 10/11/2026)', () => {
       const ERRO_GERAL = 'integracao invalida: URL ...'
       const MENSAGEM_URL = 'a URL precisa comecar com http:// ou https://'
-
-      /** Preenche tudo, recebe o 400 com os erros dos quatro campos e devolve o rerender. */
-      async function comErrosDaApi(user: Usuario) {
-        const utils = renderizar()
-        await user.type(identificador(), 'xpto')
-        await preencherIntegracao(user)
-        utils.rerenderizar({ erro: ERRO_GERAL, errosCampos: ERROS })
-        for (const campo of [identificador(), url(), saida(), entrada()]) {
-          expect(campo).toHaveAttribute('aria-invalid', 'true')
-        }
-        return utils
-      }
+      const MENSAGEM_IDENTIFICADOR = 'identificador invalido'
+      const MENSAGEM_SAIDA = "virgula sobrando antes de '}'"
+      const MENSAGENS_ENTRADA = ['divisao por zero', 'variavel desconhecida: %foo%']
 
       /** O campo deixa de estar inválido (aria-invalid deixa de ser "true") e a mensagem da API some dele e da modal. */
       function semErroDaApi(campo: HTMLElement, mensagem: string) {
@@ -1109,42 +1016,19 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
         expect(within(dialogo()).queryByText(mensagem, { exact: false })).not.toBeInTheDocument()
       }
 
-      function alertaGeralContinua() {
-        expect(within(dialogo()).getByText(ERRO_GERAL).closest('[role="alert"]')).not.toBeNull()
+      function todosInvalidos() {
+        for (const campo of [identificador(), url(), saida(), entrada()]) {
+          expect(campo).toHaveAttribute('aria-invalid', 'true')
+        }
       }
 
-      it('digitar no identificador tira só o erro do identificador; os outros campos continuam com erro e o alerta geral fica', async () => {
+      it('digitar na URL tira só o erro dela; renderizar de novo com a mesma lista (sem novo 400) não o traz de volta; um novo 400 (nova lista) volta a marcar, inclusive o campo já alterado', async () => {
         const user = usuarioRapido()
-        await comErrosDaApi(user)
-
-        await user.type(identificador(), '2')
-
-        semErroDaApi(identificador(), 'identificador invalido')
-        expect(url()).toHaveAttribute('aria-invalid', 'true')
-        expect(saida()).toHaveAttribute('aria-invalid', 'true')
-        expect(entrada()).toHaveAttribute('aria-invalid', 'true')
-        alertaGeralContinua()
-      })
-
-      it('escolher uma sugestão de identificador também tira o erro do identificador', async () => {
-        const user = usuarioRapido()
-        // Sem digitar o identificador antes, para a sugestão ser a única alteração do campo.
         const { rerenderizar } = renderizar()
+        await user.type(identificador(), 'xpto')
         await preencherIntegracao(user)
         rerenderizar({ erro: ERRO_GERAL, errosCampos: ERROS })
-        expect(identificador()).toHaveAttribute('aria-invalid', 'true')
-
-        const grupo = within(dialogo()).getByRole('group', { name: 'Identificadores existentes' })
-        await user.click(within(grupo).getByRole('button', { name: 'FATURAMENTO — usado por 1 dado' }))
-
-        expect(identificador()).toHaveValue('FATURAMENTO')
-        semErroDaApi(identificador(), 'identificador invalido')
-        expect(url()).toHaveAttribute('aria-invalid', 'true')
-      })
-
-      it('digitar na URL tira só o erro da URL', async () => {
-        const user = usuarioRapido()
-        await comErrosDaApi(user)
+        todosInvalidos()
 
         await user.type(url(), '/v2')
 
@@ -1152,91 +1036,59 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
         expect(identificador()).toHaveAttribute('aria-invalid', 'true')
         expect(saida()).toHaveAttribute('aria-invalid', 'true')
         expect(entrada()).toHaveAttribute('aria-invalid', 'true')
-        alertaGeralContinua()
-      })
-
-      it('digitar na saída tira só o erro da saída', async () => {
-        const user = usuarioRapido()
-        await comErrosDaApi(user)
-
-        await user.type(saida(), ' ')
-
-        semErroDaApi(saida(), "virgula sobrando antes de '}'")
-        expect(identificador()).toHaveAttribute('aria-invalid', 'true')
-        expect(url()).toHaveAttribute('aria-invalid', 'true')
-        expect(entrada()).toHaveAttribute('aria-invalid', 'true')
-        alertaGeralContinua()
-      })
-
-      it('"Inserir modelo de saída" também tira o erro da saída', async () => {
-        const user = usuarioRapido()
-        await comErrosDaApi(user)
-
-        await user.click(within(dialogo()).getByRole('button', { name: 'Inserir modelo de saída' }))
-
-        semErroDaApi(saida(), "virgula sobrando antes de '}'")
-        expect(entrada()).toHaveAttribute('aria-invalid', 'true')
-      })
-
-      it('digitar na entrada tira todos os erros da entrada (e só eles)', async () => {
-        const user = usuarioRapido()
-        await comErrosDaApi(user)
-
-        await user.type(entrada(), ' ')
-
-        semErroDaApi(entrada(), 'divisao por zero')
-        semErroDaApi(entrada(), 'variavel desconhecida: %foo%')
-        expect(identificador()).toHaveAttribute('aria-invalid', 'true')
-        expect(url()).toHaveAttribute('aria-invalid', 'true')
-        expect(saida()).toHaveAttribute('aria-invalid', 'true')
-        alertaGeralContinua()
-      })
-
-      it('"Inserir modelo de entrada" também tira o erro da entrada', async () => {
-        const user = usuarioRapido()
-        await comErrosDaApi(user)
-
-        await user.click(within(dialogo()).getByRole('button', { name: 'Inserir modelo de entrada' }))
-
-        semErroDaApi(entrada(), 'divisao por zero')
-        expect(saida()).toHaveAttribute('aria-invalid', 'true')
-      })
-
-      it.each([
-        ['uma variável', () => botaoVariavel('mes')],
-        ['um operador', () => within(operadores()).getByRole('button', { name: '+' })],
-      ])('inserir %s tira o erro da entrada', async (_nome, botao) => {
-        const user = usuarioRapido()
-        await comErrosDaApi(user)
-
-        await user.click(botao())
-
-        semErroDaApi(entrada(), 'divisao por zero')
-        expect(saida()).toHaveAttribute('aria-invalid', 'true')
-        alertaGeralContinua()
-      })
-
-      it('renderizar de novo com a mesma lista de erros (sem novo 400) não traz de volta o erro do campo alterado', async () => {
-        const user = usuarioRapido()
-        const { rerenderizar } = await comErrosDaApi(user)
-        await user.type(url(), '/v2')
+        expect(within(dialogo()).getByText(ERRO_GERAL).closest('[role="alert"]')).not.toBeNull()
 
         rerenderizar({ erro: ERRO_GERAL, errosCampos: ERROS, concluindo: false })
-
-        semErroDaApi(url(), MENSAGEM_URL)
-      })
-
-      it('um novo 400 (nova lista errosCampos nas props) volta a mostrar os erros, inclusive do campo já alterado', async () => {
-        const user = usuarioRapido()
-        const { rerenderizar } = await comErrosDaApi(user)
-        await user.type(url(), '/v2')
         semErroDaApi(url(), MENSAGEM_URL)
 
         rerenderizar({ erro: ERRO_GERAL, errosCampos: [...ERROS] })
-
-        expect(url()).toHaveAttribute('aria-invalid', 'true')
+        todosInvalidos()
         expect(url()).toHaveAccessibleDescription(expect.stringContaining(MENSAGEM_URL))
-        expect(identificador()).toHaveAttribute('aria-invalid', 'true')
+      })
+
+      /**
+       * Cada alteração é feita com os erros dos quatro campos na tela (um novo 400 — nova lista — antes de cada
+       * uma): só o campo alterado perde o erro, os outros continuam inválidos e o alerta geral fica.
+       */
+      it.each([
+        ['identificador e saída', 'identificador-saida'],
+        ['entrada', 'entrada'],
+      ] as const)('digitar, escolher uma sugestão, "Inserir modelo" e inserir variável ou operador tiram só o erro do campo alterado; o alerta geral fica (%s)', async (_campos, grupo) => {
+        const user = usuarioRapido()
+        // Sem digitar o identificador antes, para a sugestão ser uma alteração real do campo.
+        const { rerenderizar } = renderizar()
+        await preencherIntegracao(user)
+        const casos: Array<[string, () => Promise<void>, () => HTMLElement, string[]]> = [
+          [
+            'sugestão de identificador',
+            () => user.click(within(within(dialogo()).getByRole('group', { name: 'Identificadores existentes' })).getByRole('button', { name: 'FATURAMENTO — usado por 1 dado' })),
+            identificador,
+            [MENSAGEM_IDENTIFICADOR],
+          ],
+          ['digitar no identificador', () => user.type(identificador(), '2'), identificador, [MENSAGEM_IDENTIFICADOR]],
+          ['digitar na saída', () => user.type(saida(), ' '), saida, [MENSAGEM_SAIDA]],
+          ['"Inserir modelo de saída"', () => user.click(within(dialogo()).getByRole('button', { name: 'Inserir modelo de saída' })), saida, [MENSAGEM_SAIDA]],
+          ['digitar na entrada', () => user.type(entrada(), ' '), entrada, MENSAGENS_ENTRADA],
+          ['"Inserir modelo de entrada"', () => user.click(within(dialogo()).getByRole('button', { name: 'Inserir modelo de entrada' })), entrada, MENSAGENS_ENTRADA],
+          ['inserir uma variável', () => user.click(botaoVariavel('mes')), entrada, MENSAGENS_ENTRADA],
+          ['inserir um operador', () => user.click(within(operadores()).getByRole('button', { name: '+' })), entrada, MENSAGENS_ENTRADA],
+        ]
+        // Dividido em dois testes (estabilidade sob carga): os quatro primeiros casos mexem no identificador e na saída.
+        const doGrupo = grupo === 'identificador-saida' ? casos.slice(0, 4) : casos.slice(4)
+
+        for (const [, alterar, campoAlterado, mensagens] of doGrupo) {
+          rerenderizar({ erro: ERRO_GERAL, errosCampos: [...ERROS] })
+          todosInvalidos()
+
+          await alterar()
+
+          for (const mensagem of mensagens) semErroDaApi(campoAlterado(), mensagem)
+          for (const campo of [identificador(), url(), saida(), entrada()].filter((c) => c !== campoAlterado())) {
+            expect(campo).toHaveAttribute('aria-invalid', 'true')
+          }
+          expect(within(dialogo()).getByText(ERRO_GERAL).closest('[role="alert"]')).not.toBeNull()
+        }
+        if (grupo === 'identificador-saida') expect(identificador()).toHaveValue('FATURAMENTO2')
       })
     })
 
@@ -1245,28 +1097,19 @@ describe('F5.7 — DialogoConcluirConstrucao (Admin registra a integração e co
      * `campo` `"campo da filial"`, `"campo do valor"`, `"campo da meta"` ou `"campo da competencia"` (back-end
      * ainda sem a versão nova) vai para a lista do **alerta geral**, sem marcar a saída nem outro campo.
      */
-    describe('erros do 400 com "campo da ..." (mapeamento que deixou de existir)', () => {
-      it.each(['campo da filial', 'campo do valor', 'campo da meta', 'campo da competencia'])(
-        '"%s" vai para o alerta geral',
-        async (campo) => {
-          const user = usuarioRapido()
-          const { rerenderizar } = renderizar()
-          await user.type(identificador(), 'xpto')
-          await preencherIntegracao(user)
+    it('erros do 400 com "campo da filial", "campo do valor", "campo da meta" ou "campo da competencia" vão para o alerta geral, sem marcar campos', () => {
+      const campos = ['campo da filial', 'campo do valor', 'campo da meta', 'campo da competencia']
+      renderizar({
+        erro: 'integracao invalida: ...',
+        errosCampos: campos.map((campo) => ({ campo, mensagem: `informe o "${campo}"`, linha: null, coluna: null, caminho: null, expressao: null })),
+      })
 
-          rerenderizar({
-            erro: 'integracao invalida: ...',
-            errosCampos: [{ campo, mensagem: `informe o "${campo}"`, linha: null, coluna: null, caminho: null, expressao: null }],
-          })
-
-          const alerta = within(dialogo()).getByRole('alert')
-          expect(alerta).toHaveTextContent('integracao invalida: ...')
-          expect(alerta).toHaveTextContent(`informe o "${campo}"`)
-          for (const elemento of [identificador(), url(), saida(), entrada()]) {
-            expect(elemento).not.toHaveAttribute('aria-invalid', 'true')
-          }
-        },
-      )
+      const alerta = within(dialogo()).getByRole('alert')
+      expect(alerta).toHaveTextContent('integracao invalida: ...')
+      for (const campo of campos) expect(alerta).toHaveTextContent(`informe o "${campo}"`)
+      for (const elemento of [identificador(), url(), saida(), entrada()]) {
+        expect(elemento).not.toHaveAttribute('aria-invalid', 'true')
+      }
     })
 
     it('só os campos com erro ficam marcados como inválidos', () => {

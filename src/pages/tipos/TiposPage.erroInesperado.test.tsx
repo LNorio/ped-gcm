@@ -46,23 +46,16 @@ describe('F3.2 — Listagem de tipos: erro inesperado (não ApiError) na carga',
     expect(result.current.tipos).toEqual([])
   })
 
-  it('TiposPage: mostra a mensagem unificada em um alerta de erro com "Tentar novamente", sem vazar o texto técnico', async () => {
-    listarTiposFalso.mockRejectedValue(new Error('detalhe técnico interno'))
+  it('TiposPage: mostra a mensagem unificada em um alerta de erro, sem vazar o texto técnico; "Tentar novamente" recupera a listagem e remove o alerta', async () => {
+    const user = usuarioRapido()
+    listarTiposFalso.mockRejectedValueOnce(new Error('detalhe técnico interno')).mockResolvedValueOnce(tiposDominio())
     renderizar()
 
     const alerta = await screen.findByRole('alert')
     expect(alerta).toHaveTextContent(MENSAGEM_UNIFICADA)
     expect(alerta).not.toHaveTextContent('detalhe técnico interno')
     expect(alerta).toHaveClass('aviso--erro')
-    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-  })
-
-  it('"Tentar novamente" depois do erro inesperado recupera a listagem e remove o alerta', async () => {
-    const user = usuarioRapido()
-    listarTiposFalso.mockRejectedValueOnce(new Error('falha interna')).mockResolvedValueOnce(tiposDominio())
-    renderizar()
-    await screen.findByRole('alert')
 
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 

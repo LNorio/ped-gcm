@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { APONTAMENTO_INADIMPLENCIA, APONTAMENTO_VISITAS, tiposPreenchimento } from '../../test/preenchimentoTelaFalsos'
-import { usuarioRapido } from '../../test/usuario'
+import { colar, usuarioRapido } from '../../test/usuario'
 import { ListaApontamentosPreenchimento, type ListaApontamentosPreenchimentoProps } from './ListaApontamentosPreenchimento'
 
 /**
@@ -33,25 +33,16 @@ describe('F12.10 — ListaApontamentosPreenchimento: contexto nos botões "Corri
   const aba = (tipo: string) =>
     within(screen.getByRole('tablist', { name: 'Tipos de apontamento' })).getByRole('tab', { name: (nome) => nome.startsWith(tipo) })
 
-  it('"Corrigir" tem nome acessível que começa por "Corrigir" e contém o nome do apontamento', () => {
-    renderizar()
-
-    const botao = within(linha('Visitas a clientes')).getByRole('button', { name: /^Corrigir\b/ })
-    expect(botao).toHaveAccessibleName(/^Corrigir\b.*Visitas a clientes/)
-    expect(botao).toHaveTextContent(/^Corrigir$/)
-  })
-
-  it('"Histórico" tem nome acessível que começa por "Histórico" e contém o nome do apontamento', () => {
-    renderizar()
-
-    const botao = within(linha('Visitas a clientes')).getByRole('button', { name: /^Histórico\b/ })
-    expect(botao).toHaveAccessibleName(/^Histórico\b.*Visitas a clientes/)
-    expect(botao).toHaveTextContent(/^Histórico$/)
-  })
-
-  it('fora da linha, cada botão é encontrado pelo nome do apontamento', async () => {
+  it('"Corrigir" e "Histórico": nome acessível começa pelo texto visível e contém o apontamento; fora da linha, cada botão é encontrado pelo nome do apontamento', async () => {
     const user = usuarioRapido()
     const props = renderizar()
+
+    const corrigir = within(linha('Visitas a clientes')).getByRole('button', { name: /^Corrigir\b/ })
+    expect(corrigir).toHaveAccessibleName(/^Corrigir\b.*Visitas a clientes/)
+    expect(corrigir).toHaveTextContent(/^Corrigir$/)
+    const historico = within(linha('Visitas a clientes')).getByRole('button', { name: /^Histórico\b/ })
+    expect(historico).toHaveAccessibleName(/^Histórico\b.*Visitas a clientes/)
+    expect(historico).toHaveTextContent(/^Histórico$/)
 
     await user.click(screen.getByRole('button', { name: /^Corrigir\b.*Visitas a clientes/ }))
     expect(props.onCorrigir).toHaveBeenCalledWith(APONTAMENTO_VISITAS)
@@ -73,7 +64,7 @@ describe('F12.10 — ListaApontamentosPreenchimento: contexto nos botões "Corri
     const user = usuarioRapido()
     renderizar()
 
-    await user.type(screen.getByLabelText('Buscar apontamento ou indicador'), 'Inadimpl')
+    await colar(user, screen.getByLabelText('Buscar apontamento ou indicador'), 'Inadimpl')
 
     expect(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ })).toHaveAccessibleName(/^Corrigir\b.*Inadimplência/)
   })

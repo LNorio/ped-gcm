@@ -111,14 +111,11 @@ describe('F12.10 — Contraste do rodapé do login (mínimo 4,5:1)', () => {
     return lerCor(resolverVariaveis(cor, variaveis))
   }
 
-  it('o rodapé claro declara a cor do texto e há ao menos um fundo para comparar', () => {
-    expect(corDoTexto()).toBeDefined()
-    expect(fundos().length).toBeGreaterThan(0)
-  })
-
-  it('o texto do rodapé claro tem contraste de pelo menos 4,5:1 com todo o fundo em que aparece', () => {
+  it('o rodapé claro declara a cor do texto e tem contraste de pelo menos 4,5:1 com todo o fundo em que aparece', () => {
     const texto = corDoTexto()
-    const piores = fundos().map((fundo) => contraste(compor(texto, fundo), fundo))
+    const cores = fundos()
+    expect(cores.length).toBeGreaterThan(0)
+    const piores = cores.map((fundo) => contraste(compor(texto, fundo), fundo))
 
     expect(Math.min(...piores)).toBeGreaterThanOrEqual(4.5)
   })

@@ -29,74 +29,40 @@ const campo = (nome: 'De' | 'Até' | 'Alíquota', n: number) => screen.getByRole
  * - o foco nunca fica no `<body>`.
  */
 describe('F12.1 — EditorFaixas: foco ao remover e adicionar faixas (A4)', () => {
-  it('remover a faixa 1 de 3 leva o foco ao "De" da nova faixa 1 (a antiga faixa 2)', async () => {
-    const user = usuarioRapido()
-    render(<EditorComEstado inicial={LINHAS} />)
-
-    await user.click(screen.getByRole('button', { name: 'Remover faixa 1' }))
-
-    expect(campo('De', 1)).toHaveValue('1.000,01')
-    expect(campo('De', 1)).toHaveFocus()
-  })
-
-  it('remover a faixa do meio leva o foco ao "De" da seguinte, renumerada', async () => {
+  it('remover a faixa do meio leva o foco ao "De" da seguinte (renumerada); sem seguinte, ao "De" da anterior, também quando sobra só uma (com "Remover faixa 1" desabilitado)', async () => {
     const user = usuarioRapido()
     render(<EditorComEstado inicial={LINHAS} />)
 
     await user.click(screen.getByRole('button', { name: 'Remover faixa 2' }))
-
     expect(campo('De', 2)).toHaveValue('2.000,01')
     expect(campo('De', 2)).toHaveFocus()
-  })
-
-  it('remover a última faixa (sem seguinte) leva o foco ao "De" da anterior', async () => {
-    const user = usuarioRapido()
-    render(<EditorComEstado inicial={LINHAS} />)
-
-    await user.click(screen.getByRole('button', { name: 'Remover faixa 3' }))
-
-    expect(screen.queryByRole('textbox', { name: 'De, faixa 3' })).not.toBeInTheDocument()
-    expect(campo('De', 2)).toHaveFocus()
-  })
-
-  it('remover até sobrar uma faixa: o foco vai para o "De" da faixa 1 (o "Remover faixa 1" fica desabilitado)', async () => {
-    const user = usuarioRapido()
-    render(<EditorComEstado inicial={LINHAS.slice(0, 2)} />)
 
     await user.click(screen.getByRole('button', { name: 'Remover faixa 2' }))
-
+    expect(screen.queryByRole('textbox', { name: 'De, faixa 2' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remover faixa 1' })).toBeDisabled()
     expect(campo('De', 1)).toHaveFocus()
-    expect(document.activeElement).not.toBe(document.body)
   })
 
-  it('remover pelo teclado (Enter no "Remover faixa N") também move o foco', async () => {
+  it('remover a faixa 1 pelo teclado (Enter) leva o foco ao "De" da nova faixa 1 (a antiga faixa 2)', async () => {
     const user = usuarioRapido()
     render(<EditorComEstado inicial={LINHAS} />)
 
     screen.getByRole('button', { name: 'Remover faixa 1' }).focus()
     await user.keyboard('{Enter}')
 
+    expect(campo('De', 1)).toHaveValue('1.000,01')
     expect(campo('De', 1)).toHaveFocus()
   })
 
-  it('"+ Adicionar faixa" leva o foco ao "De" da nova linha', async () => {
+  it('"+ Adicionar faixa" leva o foco ao "De" da nova linha, sempre a última criada', async () => {
     const user = usuarioRapido()
     render(<EditorComEstado inicial={LINHAS.slice(0, 1)} />)
 
     await user.click(screen.getByRole('button', { name: '+ Adicionar faixa' }))
-
     expect(campo('De', 2)).toHaveValue('')
     expect(campo('De', 2)).toHaveFocus()
-  })
-
-  it('adicionar duas faixas seguidas leva o foco sempre à última criada', async () => {
-    const user = usuarioRapido()
-    render(<EditorComEstado inicial={LINHAS.slice(0, 1)} />)
 
     await user.click(screen.getByRole('button', { name: '+ Adicionar faixa' }))
-    await user.click(screen.getByRole('button', { name: '+ Adicionar faixa' }))
-
     expect(campo('De', 3)).toHaveFocus()
   })
 })

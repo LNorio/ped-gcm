@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { NovoTipo } from '../../services/tiposService'
 import { colaboradoresDominio, gruposDominio, tiposDominio } from '../../test/tiposFalsos'
-import { type Usuario, usuarioRapido } from '../../test/usuario'
+import { colar, type Usuario, usuarioRapido } from '../../test/usuario'
 import { FormularioTipo } from './FormularioTipo'
 
 /**
@@ -77,89 +77,55 @@ describe('F12.8 — FormularioTipo: foco no primeiro campo inválido e anúncios
   }
 
   describe('M10 — foco e alertas ao enviar com erros', () => {
-    it('enviar vazio leva o foco a "Nome do tipo", com a mensagem chegando ao leitor', async () => {
+    it('enviar vazio: foco em "Nome do tipo" com a mensagem chegando ao leitor, as duas mensagens visíveis e no máximo um alerta; um novo envio volta o foco ao primeiro inválido; com o nome preenchido, o foco vai para "Selecionar grupo"', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
 
       await user.click(salvar())
-
       expect(nome()).toHaveFocus()
       expect(mensagemChegaAoLeitor(MSG_NOME)).toBe(true)
       expect(onSalvar).not.toHaveBeenCalled()
-    })
-
-    it('enviar vazio não deixa mais de um role="alert" na tela; as duas mensagens continuam visíveis', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await user.click(salvar())
-
       expect(screen.queryAllByRole('alert').length).toBeLessThanOrEqual(1)
       expect(screen.getByText(MSG_NOME)).toBeInTheDocument()
       expect(screen.getByText(MSG_VINCULO)).toBeInTheDocument()
-    })
 
-    it('com o nome preenchido e sem vínculo, o foco vai para "Selecionar grupo", com a mensagem chegando ao leitor', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await user.type(nome(), 'Compras')
+      await user.click(botaoGrupo())
       await user.click(salvar())
+      expect(nome()).toHaveFocus()
+      expect(screen.queryAllByRole('alert').length).toBeLessThanOrEqual(1)
 
+      await colar(user, nome(), 'Compras')
+      await user.click(salvar())
       expect(botaoGrupo()).toHaveFocus()
       expect(mensagemChegaAoLeitor(MSG_VINCULO)).toBe(true)
       expect(screen.queryAllByRole('alert').length).toBeLessThanOrEqual(1)
+      expect(onSalvar).not.toHaveBeenCalled()
     })
 
     it('nome repetido (de um tipo fixo, outra caixa) com vínculo: foco em "Nome do tipo" com "Já existe um tipo com esse nome."', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(nome(), 'fiscal')
+      await colar(user, nome(), 'fiscal')
       await escolherGrupo(user, 'DEF_ANALISTA FINANCEIRO')
       await user.click(salvar())
 
       expect(nome()).toHaveFocus()
       expect(mensagemChegaAoLeitor(MSG_DUPLICADO)).toBe(true)
     })
-
-    it('um novo envio com erro leva o foco de novo ao primeiro campo inválido', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await user.click(salvar())
-      await user.click(botaoGrupo())
-      await user.click(salvar())
-
-      expect(nome()).toHaveFocus()
-      expect(screen.queryAllByRole('alert').length).toBeLessThanOrEqual(1)
-    })
   })
 
-  describe('M11 — validação em tempo real depois do envio', () => {
-    it('ao digitar um nome repetido, "Já existe um tipo com esse nome." aparece no campo sem ser anunciado', async () => {
-      const user = usuarioRapido()
-      renderizar()
+  it('M11 — depois do envio, digitar um nome repetido e depois apagá-lo atualiza a mensagem no campo sem anunciá-la', async () => {
+    const user = usuarioRapido()
+    renderizar()
 
-      await user.click(salvar())
-      await user.type(nome(), 'fiscal')
+    await user.click(salvar())
+    await user.type(nome(), 'fiscal')
+    expect(emRegiaoAnunciada(screen.getByText(MSG_DUPLICADO))).toBe(false)
+    expect(descricaoDe(nome())).toContain(MSG_DUPLICADO)
 
-      const mensagem = screen.getByText(MSG_DUPLICADO)
-      expect(emRegiaoAnunciada(mensagem)).toBe(false)
-      expect(descricaoDe(nome())).toContain(MSG_DUPLICADO)
-    })
-
-    it('ao apagar o nome digitado, "Informe o nome do tipo." volta sem ser anunciado', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await user.click(salvar())
-      await user.type(nome(), 'Co')
-      await user.clear(nome())
-
-      const mensagem = screen.getByText(MSG_NOME)
-      expect(emRegiaoAnunciada(mensagem)).toBe(false)
-      expect(descricaoDe(nome())).toContain(MSG_NOME)
-    })
+    await user.clear(nome())
+    expect(emRegiaoAnunciada(screen.getByText(MSG_NOME))).toBe(false)
+    expect(descricaoDe(nome())).toContain(MSG_NOME)
   })
 })

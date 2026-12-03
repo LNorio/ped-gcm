@@ -56,37 +56,25 @@ describe('F12.1 — DialogoPreviaFechamento: foco e anúncio na navegação das 
   const anterior = (dialogo: HTMLElement) => within(dialogo).getByRole('button', { name: 'Imagem anterior' })
   const proxima = (dialogo: HTMLElement) => within(dialogo).getByRole('button', { name: 'Próxima imagem' })
 
-  it('"Próxima imagem" até a última: o botão fica desabilitado e o foco vai para "Imagem anterior"', async () => {
+  it('posição em região status dentro do diálogo; nas pontas o botão usado fica desabilitado e o foco vai para o outro (clique e Enter)', async () => {
     const user = usuarioRapido()
     const dialogo = await renderizar(COMERCIAL, 1, previaComercialApi())
 
-    await user.click(proxima(dialogo))
+    const regiao = within(dialogo).getByText('Imagem 1 de 2 · Filial 101').closest('[role="status"]')
+    expect(regiao).not.toBeNull()
+    expect(dialogo.contains(regiao)).toBe(true)
 
-    expect(within(dialogo).getByText('Imagem 2 de 2 · Filial 102')).toBeInTheDocument()
+    await user.click(proxima(dialogo))
+    expect(within(dialogo).getByText('Imagem 2 de 2 · Filial 102').closest('[role="status"]')).not.toBeNull()
     expect(proxima(dialogo)).toBeDisabled()
     expect(anterior(dialogo)).toHaveFocus()
-    expect(document.activeElement).not.toBe(document.body)
-  })
-
-  it('"Imagem anterior" até a primeira: o botão fica desabilitado e o foco vai para "Próxima imagem"', async () => {
-    const user = usuarioRapido()
-    const dialogo = await renderizar(COMERCIAL, 1, previaComercialApi())
-    await user.click(proxima(dialogo))
 
     await user.click(anterior(dialogo))
-
     expect(within(dialogo).getByText('Imagem 1 de 2 · Filial 101')).toBeInTheDocument()
     expect(anterior(dialogo)).toBeDisabled()
     expect(proxima(dialogo)).toHaveFocus()
-  })
 
-  it('pelo teclado (Enter): chegar à última imagem também leva o foco a "Imagem anterior"', async () => {
-    const user = usuarioRapido()
-    const dialogo = await renderizar(COMERCIAL, 1, previaComercialApi())
-
-    proxima(dialogo).focus()
     await user.keyboard('{Enter}')
-
     expect(within(dialogo).getByText('Imagem 2 de 2 · Filial 102')).toBeInTheDocument()
     expect(anterior(dialogo)).toHaveFocus()
   })
@@ -100,19 +88,5 @@ describe('F12.1 — DialogoPreviaFechamento: foco e anúncio na navegação das 
     expect(within(dialogo).getByText(/^Imagem 2 de 4/)).toBeInTheDocument()
     expect(proxima(dialogo)).toBeEnabled()
     expect(proxima(dialogo)).toHaveFocus()
-  })
-
-  it('a posição "Imagem X de N · Filial F" fica numa região status dentro do diálogo e acompanha a navegação', async () => {
-    const user = usuarioRapido()
-    const dialogo = await renderizar(COMERCIAL, 1, previaComercialApi())
-
-    const posicao = within(dialogo).getByText('Imagem 1 de 2 · Filial 101')
-    const regiao = posicao.closest('[role="status"]')
-    expect(regiao).not.toBeNull()
-    expect(dialogo.contains(regiao)).toBe(true)
-
-    await user.click(proxima(dialogo))
-
-    expect(within(dialogo).getByText('Imagem 2 de 2 · Filial 102').closest('[role="status"]')).not.toBeNull()
   })
 })

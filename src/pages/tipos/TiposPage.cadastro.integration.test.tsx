@@ -3,17 +3,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken, obterToken } from '../../services/sessao'
 import {
   FILIAIS_API,
+  TIPOS_COM_DEPARTAMENTO_PESSOAL_ACESSO_API,
+  TIPOS_FIXOS_ACESSO_API,
   acessoApi,
   cabecalhoDaChamada,
   corpoDaChamada,
   respostaErro,
   respostaJson,
+  rotaEmSequencia,
   simularApi,
   type ChamadaRegistrada,
+  type RotaFalsa,
 } from '../../test/apiFalsa'
+import { apontamentosApi, rotaListarApontamentos } from '../../test/apontamentosFalsos'
 import { renderizarApp } from '../../test/renderizarApp'
 import { colaboradoresApi, gruposApi, tiposApi, type TipoApontamentoApiFalso } from '../../test/tiposFalsos'
-import { type Usuario, usuarioRapido } from '../../test/usuario'
+import { aguardarListasDoDialogo, celulaGruposDoTipo, escolherVinculo } from '../../test/tiposApontamentosTela'
+import { type Usuario, colar, usuarioRapido } from '../../test/usuario'
 
 const TITULO = 'Novo tipo de apontamento'
 const MENSAGEM_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre novamente.'
@@ -34,38 +40,50 @@ describe('F3.4 — Cadastro de tipo personalizado (integração: /tipos com Admi
     vi.restoreAllMocks()
   })
 
-  /** Sessão do perfil + API de tipos com estado (o POST acrescenta o tipo à lista do GET). */
-  function simularSessao(perfil: 'admin' | 'validador', aoCriar?: () => Response | undefined) {
+  const acesso = (perfil: 'admin' | 'validador', tipos: Array<{ id: number; nome: string }>) =>
+    acessoApi({ perfil, tipos, 'todas as filiais': true, filiais: FILIAIS_API })
+
+  /**
+   * Sessão do perfil (7 tipos fixos no login) + API de tipos com estado: o POST acrescenta o tipo à
+   * lista do GET e responde só com a mensagem ("2xx = gravado": a tela recarrega a lista).
+   * `releituras`: respostas de GET /api/ped/acesso depois do login, em sequência (padrão: o acesso com
+   * "Departamento Pessoal"). `aoCriar` substitui o POST.
+   */
+  function simularSessao(opcoes: { perfil?: 'admin' | 'validador'; releituras?: RotaFalsa[]; aoCriar?: () => Response } = {}) {
+    const perfil = opcoes.perfil ?? 'admin'
     let lista: TipoApontamentoApiFalso[] = tiposApi()
+    const releituras = opcoes.releituras ?? [() => respostaJson(acesso(perfil, TIPOS_COM_DEPARTAMENTO_PESSOAL_ACESSO_API))]
     return simularApi(fetchFalso, {
-      'GET /api/ped/acesso': () => respostaJson(acessoApi({ perfil, 'todas as filiais': true, filiais: FILIAIS_API })),
+      'GET /api/ped/acesso': rotaEmSequencia(() => respostaJson(acesso(perfil, TIPOS_FIXOS_ACESSO_API)), ...releituras),
       'GET /api/ped/tipos-apontamento': () => respostaJson(lista),
       'GET /api/ped/grupos': () => respostaJson(gruposApi()),
       'GET /api/ped/vinculos': (_init, url) =>
         url.searchParams.get('tipo') === 'colaboradores' ? respostaJson(colaboradoresApi()) : respostaErro(400, 'tipo inválido'),
+      'GET /api/ped/apontamentos': rotaListarApontamentos(() => apontamentosApi()),
       'POST /api/ped/tipos-apontamento': (init) => {
-        const personalizada = aoCriar?.()
-        if (personalizada) return personalizada
+        if (opcoes.aoCriar) return opcoes.aoCriar()
         const corpo = JSON.parse(String(init?.body)) as { nome: string; grupos: number[]; usuarios: number[] }
         const nomesGrupos = new Map(gruposApi().map((grupo) => [grupo.id, grupo.nome]))
         const nomesUsuarios = new Map(colaboradoresApi().map((c) => [c['id colaborador'], c.nome]))
-        const novo: TipoApontamentoApiFalso = {
-          id: 10,
-          nome: corpo.nome,
-          origem: 'Personalizado',
-          'quantidade usuarios': 38,
-          'quantidade apontamentos': 0,
-          grupos: corpo.grupos.map((id) => ({ id, nome: nomesGrupos.get(id) ?? '' })),
-          usuarios: corpo.usuarios.map((id) => ({ id, nome: nomesUsuarios.get(id) ?? '' })),
-        }
-        lista = [...lista, novo]
-        // A API pode responder só com a mensagem ("2xx = gravado"): a tela recarrega a lista.
+        lista = [
+          ...lista,
+          {
+            id: 8,
+            nome: corpo.nome,
+            origem: 'Personalizado',
+            'quantidade usuarios': 38,
+            'quantidade apontamentos': 0,
+            grupos: corpo.grupos.map((id) => ({ id, nome: nomesGrupos.get(id) ?? '' })),
+            usuarios: corpo.usuarios.map((id) => ({ id, nome: nomesUsuarios.get(id) ?? '' })),
+          },
+        ]
         return respostaJson({ mensagem: 'tipo cadastrado' }, 201)
       },
     })
   }
 
   const posts = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'POST')
+  const getsAcesso = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'GET' && c.caminho === '/api/ped/acesso')
 
   async function abrirTipos() {
     renderizarApp('/tipos')
@@ -75,29 +93,40 @@ describe('F3.4 — Cadastro de tipo personalizado (integração: /tipos com Admi
 
   async function abrirCadastro(user: Usuario) {
     await user.click(screen.getByRole('button', { name: 'Novo tipo' }))
-    const dialogo = screen.getByRole('dialog', { name: TITULO })
-    await within(dialogo).findByRole('button', { name: 'Selecionar grupo' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários…')).not.toBeInTheDocument())
+    return aguardarListasDoDialogo(TITULO)
+  }
+
+  /** Abre o cadastro, preenche o nome e um grupo e salva. */
+  async function cadastrar(user: Usuario, nome = 'Departamento Pessoal') {
+    const dialogo = await abrirCadastro(user)
+    await colar(user, within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), nome)
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_OPERADOR DE CAIXA')
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar tipo' }))
     return dialogo
   }
 
-  async function escolher(user: Usuario, dialogo: HTMLElement, grupo: 'Grupos vinculados' | 'Usuários vinculados', rotulo: string) {
-    const campo = within(dialogo).getByRole('group', { name: grupo })
-    const botao = grupo === 'Grupos vinculados' ? 'Selecionar grupo' : 'Selecionar usuário'
-    if (within(campo).queryByRole('listbox') === null) await user.click(within(campo).getByRole('button', { name: botao }))
-    await user.click(within(campo).getByRole('option', { name: (nome) => nome.startsWith(rotulo) }))
-  }
-
-  it('Admin cadastra um tipo com grupos e um usuário: POST com o token → "Tipo cadastrado." → lista recarregada com o novo tipo e seus vínculos', async () => {
+  it('401 ao cadastrar (token recusado) encerra a sessão e volta ao login', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao('admin')
+    simularSessao({ aoCriar: () => respostaErro(401) })
+    await abrirTipos()
+
+    await cadastrar(user, 'Compras')
+
+    expect(await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_SESSAO_EXPIRADA)
+    expect(obterToken()).toBeNull()
+  })
+
+  it('Admin cadastra com grupos e um usuário: POST com o token → "Tipo cadastrado." → lista recarregada com o novo tipo e seus vínculos', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao()
     await abrirTipos()
 
     const dialogo = await abrirCadastro(user)
-    await user.type(within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), 'Compras')
-    await escolher(user, dialogo, 'Grupos vinculados', 'DEF_OPERADOR DE CAIXA')
-    await escolher(user, dialogo, 'Grupos vinculados', 'DEF_GERENTE DE LOJA')
-    await escolher(user, dialogo, 'Usuários vinculados', 'Maria Souza')
+    await colar(user, within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), 'Compras')
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_OPERADOR DE CAIXA')
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_GERENTE DE LOJA')
+    await escolherVinculo(user, dialogo, 'Usuários vinculados', 'Maria Souza')
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar tipo' }))
 
     expect(await screen.findByText('Tipo cadastrado.')).toBeInTheDocument()
@@ -106,121 +135,109 @@ describe('F3.4 — Cadastro de tipo personalizado (integração: /tipos com Admi
     expect(corpoDaChamada(posts(chamadas)[0])).toEqual({ nome: 'Compras', grupos: [4, 7], usuarios: [30] })
     expect(cabecalhoDaChamada(posts(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
 
-    const linha = (await screen.findByRole('cell', { name: 'Compras' })).closest('tr')!
-    const grupos = within(linha).getAllByRole('cell')[2]
+    await screen.findByRole('cell', { name: 'Compras' })
+    const grupos = celulaGruposDoTipo('Compras')
     expect(grupos).toHaveTextContent('DEF_OPERADOR DE CAIXA')
     expect(grupos).toHaveTextContent('DEF_GERENTE DE LOJA')
     expect(grupos).toHaveTextContent('1 usuário vinculado')
   })
 
-  it('Validador também cadastra (A-02): só com usuário, sem grupo', async () => {
+  it('Admin cadastra: o acesso é relido com o Bearer, sem deslogar nem voltar ao "Carregando…"', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao('validador')
+    const chamadas = simularSessao()
     await abrirTipos()
+    const antes = getsAcesso(chamadas).length
+
+    await cadastrar(user, 'Compras')
+    await screen.findByText('Tipo cadastrado.')
+
+    await waitFor(() => expect(getsAcesso(chamadas)).toHaveLength(antes + 1))
+    expect(new Headers(getsAcesso(chamadas).at(-1)!.init?.headers).get('Authorization')).toBe('Bearer token-salvo')
+    expect(screen.queryByText('Carregando…')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByText('Olá, Fulano')).toBeInTheDocument()
+  })
+
+  it('Validador também cadastra (A-02), só com usuário; falha (500) na releitura do acesso não mostra erro nem desloga', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao({ perfil: 'validador', releituras: [() => respostaErro(500)] })
+    await abrirTipos()
+    const antes = getsAcesso(chamadas).length
 
     const dialogo = await abrirCadastro(user)
-    await user.type(within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), 'Auditoria')
-    await escolher(user, dialogo, 'Usuários vinculados', 'Beltrano')
+    await colar(user, within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), 'Auditoria')
+    await escolherVinculo(user, dialogo, 'Usuários vinculados', 'Beltrano')
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar tipo' }))
 
     await screen.findByText('Tipo cadastrado.')
     expect(corpoDaChamada(posts(chamadas)[0])).toEqual({ nome: 'Auditoria', grupos: [], usuarios: [20] })
     expect(await screen.findByRole('cell', { name: 'Auditoria' })).toBeInTheDocument()
+    await waitFor(() => expect(getsAcesso(chamadas)).toHaveLength(antes + 1))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByText('Olá, Fulano')).toBeInTheDocument()
+    expect(obterToken()).toBe('token-salvo')
   })
 
-  it('nome repetido de um tipo fixo (outra caixa) é recusado na tela, sem POST', async () => {
+  it('o tipo criado já aparece no "Novo apontamento" da aba Apontamentos, mesmo que a releitura ao abrir o diálogo falhe (vale a releitura feita depois de criar)', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao('admin')
+    simularSessao({
+      releituras: [() => respostaJson(acesso('admin', TIPOS_COM_DEPARTAMENTO_PESSOAL_ACESSO_API)), () => respostaErro(500)],
+    })
     await abrirTipos()
 
-    const dialogo = await abrirCadastro(user)
-    await user.type(within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), 'fiscal')
-    await escolher(user, dialogo, 'Grupos vinculados', 'DEF_ANALISTA FINANCEIRO')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar tipo' }))
+    await cadastrar(user)
+    await screen.findByText('Tipo cadastrado.')
 
-    expect(within(dialogo).getByText('Já existe um tipo com esse nome.')).toBeInTheDocument()
-    expect(posts(chamadas)).toHaveLength(0)
+    await user.click(within(screen.getByRole('navigation', { name: 'Abas' })).getByRole('link', { name: 'Apontamentos' }))
+    await screen.findByRole('table', { name: 'Apontamentos' })
+    await user.click(screen.getByRole('button', { name: 'Novo apontamento' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Novo apontamento' })
+    const selectTipo = within(dialogo).getByRole('combobox', { name: 'Tipo' })
+
+    expect(await within(selectTipo).findByRole('option', { name: 'Departamento Pessoal' })).toBeInTheDocument()
   })
 
-  it('400 da API "informe ao menos um grupo ou usuario" aparece no diálogo, que continua aberto', async () => {
+  it('400 da API "informe ao menos um grupo ou usuario" aparece no diálogo, que continua aberto; a tabela não muda e o acesso não é relido', async () => {
     const user = usuarioRapido()
-    simularSessao('admin', () => respostaErro(400, 'informe ao menos um grupo ou usuario'))
+    const chamadas = simularSessao({ aoCriar: () => respostaErro(400, 'informe ao menos um grupo ou usuario') })
     await abrirTipos()
+    const antes = getsAcesso(chamadas).length
 
-    const dialogo = await abrirCadastro(user)
-    await user.type(within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), 'Compras')
-    await escolher(user, dialogo, 'Grupos vinculados', 'DEF_OPERADOR DE CAIXA')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar tipo' }))
+    const dialogo = await cadastrar(user, 'Compras')
 
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('informe ao menos um grupo ou usuario')
     expect(screen.getByRole('dialog', { name: TITULO })).toBeInTheDocument()
     expect(screen.queryByRole('cell', { name: 'Compras' })).not.toBeInTheDocument()
+    expect(getsAcesso(chamadas)).toHaveLength(antes)
   })
 
-  it('401 ao cadastrar (token recusado) encerra a sessão e volta ao login', async () => {
+  it('dropdowns de vínculo fecham ao clicar fora e com Esc, sem fechar o diálogo (alteração de 18/11/2026): clique no título, clique em "Nome do tipo" depois de escolher (a lista continua aberta ao escolher) e Esc em "Buscar usuário" com o foco de volta ao botão', async () => {
     const user = usuarioRapido()
-    simularSessao('admin', () => respostaErro(401))
+    simularSessao({ perfil: 'validador' })
     await abrirTipos()
-
     const dialogo = await abrirCadastro(user)
-    await user.type(within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }), 'Compras')
-    await escolher(user, dialogo, 'Grupos vinculados', 'DEF_OPERADOR DE CAIXA')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar tipo' }))
+    const grupos = within(dialogo).getByRole('group', { name: 'Grupos vinculados' })
+    const botaoGrupo = within(grupos).getByRole('button', { name: 'Selecionar grupo' })
 
-    expect(await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_SESSAO_EXPIRADA)
-    expect(obterToken()).toBeNull()
-  })
+    await user.click(botaoGrupo)
+    expect(within(grupos).getByRole('listbox')).toBeInTheDocument()
+    await user.click(within(dialogo).getByRole('heading', { name: TITULO }))
+    expect(within(grupos).queryByRole('listbox')).not.toBeInTheDocument()
+    expect(botaoGrupo).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('dialog', { name: TITULO })).toBeInTheDocument()
 
-  describe('dropdowns de vínculo fecham ao clicar fora e com Esc (alteração de 18/11/2026)', () => {
-    it('com "Selecionar grupo" aberto, clicar no título do diálogo fecha a lista e o diálogo continua aberto', async () => {
-      const user = usuarioRapido()
-      simularSessao('admin')
-      await abrirTipos()
-      const dialogo = await abrirCadastro(user)
-      const campo = within(dialogo).getByRole('group', { name: 'Grupos vinculados' })
-      const botao = within(campo).getByRole('button', { name: 'Selecionar grupo' })
-      await user.click(botao)
-      expect(within(campo).getByRole('listbox')).toBeInTheDocument()
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_OPERADOR DE CAIXA')
+    expect(within(grupos).getByRole('listbox')).toBeInTheDocument()
+    await user.click(within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }))
+    expect(within(grupos).queryByRole('listbox')).not.toBeInTheDocument()
+    expect(grupos).toHaveTextContent('DEF_OPERADOR DE CAIXA')
 
-      await user.click(within(dialogo).getByRole('heading', { name: TITULO }))
-
-      expect(within(campo).queryByRole('listbox')).not.toBeInTheDocument()
-      expect(botao).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.getByRole('dialog', { name: TITULO })).toBeInTheDocument()
-    })
-
-    it('escolher um grupo mantém a lista aberta; clicar no campo "Nome do tipo" (fora) a fecha, com o grupo escolhido', async () => {
-      const user = usuarioRapido()
-      simularSessao('admin')
-      await abrirTipos()
-      const dialogo = await abrirCadastro(user)
-      const campo = within(dialogo).getByRole('group', { name: 'Grupos vinculados' })
-
-      await escolher(user, dialogo, 'Grupos vinculados', 'DEF_OPERADOR DE CAIXA')
-      expect(within(campo).getByRole('listbox')).toBeInTheDocument()
-
-      await user.click(within(dialogo).getByRole('textbox', { name: 'Nome do tipo' }))
-
-      expect(within(campo).queryByRole('listbox')).not.toBeInTheDocument()
-      expect(campo).toHaveTextContent('DEF_OPERADOR DE CAIXA')
-    })
-
-    it('Esc na busca "Buscar usuário" fecha só a lista: o diálogo continua aberto e o foco volta a "Selecionar usuário"', async () => {
-      const user = usuarioRapido()
-      simularSessao('validador')
-      await abrirTipos()
-      const dialogo = await abrirCadastro(user)
-      const campo = within(dialogo).getByRole('group', { name: 'Usuários vinculados' })
-      const botao = within(campo).getByRole('button', { name: 'Selecionar usuário' })
-      await user.click(botao)
-      await user.click(within(campo).getByRole('searchbox', { name: 'Buscar usuário' }))
-
-      await user.keyboard('{Escape}')
-
-      expect(within(campo).queryByRole('listbox')).not.toBeInTheDocument()
-      expect(screen.getByRole('dialog', { name: TITULO })).toBeInTheDocument()
-      expect(botao).toHaveFocus()
-    })
+    const usuarios = within(dialogo).getByRole('group', { name: 'Usuários vinculados' })
+    const botaoUsuario = within(usuarios).getByRole('button', { name: 'Selecionar usuário' })
+    await user.click(botaoUsuario)
+    await user.click(within(usuarios).getByRole('searchbox', { name: 'Buscar usuário' }))
+    await user.keyboard('{Escape}')
+    expect(within(usuarios).queryByRole('listbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: TITULO })).toBeInTheDocument()
+    expect(botaoUsuario).toHaveFocus()
   })
 })

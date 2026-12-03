@@ -50,7 +50,7 @@ describe('F7.9 — Ver pesos dos indicadores e histórico de modificações (int
 
   const linha = (tabela: HTMLElement, nome: string) => within(tabela).getByText(nome).closest('tr')!
 
-  it('"Ver pesos dos indicadores" abre os pesos abaixo da linha (detalhe da API) e o item passa a "Ocultar pesos"; ocultar fecha', async () => {
+  it('"Ver pesos dos indicadores" abre os pesos abaixo da linha (detalhe da API) e o item passa a "Ocultar pesos"; várias linhas podem ficar abertas ao mesmo tempo; ocultar fecha só a da linha', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     const tabela = await abrirTela()
@@ -64,25 +64,19 @@ describe('F7.9 — Ver pesos dos indicadores e histórico de modificações (int
     const detalhe = chamadas.find((c) => c.caminho === `${ROTA}/1`)!
     expect(cabecalhoDaChamada(detalhe, 'Authorization')).toBe('Bearer token-salvo')
 
+    // Várias linhas podem ficar com os pesos abertos ao mesmo tempo.
+    await escolherAcao(user, rotuloAcoesDashboard('PED Gerentes'), 'Ver pesos dos indicadores')
+    const pesosGerentes = await screen.findByRole('list', { name: 'Pesos dos indicadores de PED Gerentes' })
+    expect(screen.getByRole('list', { name: 'Pesos dos indicadores de PED Comercial' })).toBeInTheDocument()
+    expect(within(pesosGerentes).getByText('Todos os apontamentos estão desativados')).toBeInTheDocument()
+
     const menu = await abrirMenuAcoes(user, rotuloAcoesDashboard('PED Comercial'))
     expect(within(menu).getByRole('menuitem', { name: 'Ocultar pesos' })).toBeInTheDocument()
     await user.click(within(menu).getByRole('menuitem', { name: 'Ocultar pesos' }))
 
     await waitFor(() => expect(screen.queryByRole('list', { name: 'Pesos dos indicadores de PED Comercial' })).not.toBeInTheDocument())
     expect(await itensDoMenuAcoes(user, rotuloAcoesDashboard('PED Comercial'))).toContain('Ver pesos dos indicadores')
-  })
-
-  it('várias linhas podem ficar com os pesos abertos ao mesmo tempo', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    await abrirTela()
-
-    await escolherAcao(user, rotuloAcoesDashboard('PED Comercial'), 'Ver pesos dos indicadores')
-    await escolherAcao(user, rotuloAcoesDashboard('PED Gerentes'), 'Ver pesos dos indicadores')
-
-    const pesosGerentes = await screen.findByRole('list', { name: 'Pesos dos indicadores de PED Gerentes' })
-    expect(screen.getByRole('list', { name: 'Pesos dos indicadores de PED Comercial' })).toBeInTheDocument()
-    expect(within(pesosGerentes).getByText('Todos os apontamentos estão desativados')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Pesos dos indicadores de PED Gerentes' })).toBeInTheDocument()
   })
 
   it('"Histórico de modificações" abre o diálogo com os registros da API (ação, data, usuário, alterações, tarefa e observação)', async () => {

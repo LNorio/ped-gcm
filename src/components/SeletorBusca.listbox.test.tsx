@@ -68,7 +68,7 @@ describe('F12.9 — SeletorBusca: listbox/option com teclado (M12)', () => {
     return id ? document.getElementById(id) : null
   }
 
-  it('o botão aponta para a lista aberta por aria-controls', async () => {
+  it('o botão aponta para a lista aberta por aria-controls e as opções têm aria-selected', async () => {
     const user = usuarioRapido()
     render(<Controlado onEscolher={vi.fn()} />)
 
@@ -77,68 +77,12 @@ describe('F12.9 — SeletorBusca: listbox/option com teclado (M12)', () => {
     const id = lista().getAttribute('id')
     expect(id).toBeTruthy()
     expect(botao()).toHaveAttribute('aria-controls', id)
-  })
-
-  it('as opções têm aria-selected', async () => {
-    const user = usuarioRapido()
-    render(<Controlado onEscolher={vi.fn()} />)
-
-    await user.click(botao())
-
     for (const item of within(lista()).getAllByRole('option')) {
       expect(item).toHaveAttribute('aria-selected', 'false')
     }
   })
 
-  it('na busca, ↓ ativa a primeira opção e Enter a escolhe', async () => {
-    const user = usuarioRapido()
-    const onEscolher = vi.fn<(id: string) => void>()
-    render(<Controlado onEscolher={onEscolher} />)
-
-    await user.click(botao())
-    await user.click(screen.getByRole('searchbox', { name: 'Buscar indicador' }))
-    await user.keyboard('{ArrowDown}')
-
-    expect(opcaoAtiva()).toBe(opcao('Cobertura de visitas'))
-
-    await user.keyboard('{Enter}')
-
-    expect(onEscolher).toHaveBeenCalledTimes(1)
-    expect(onEscolher).toHaveBeenCalledWith('1')
-  })
-
-  it('↓ pula a opção desabilitada e ↑ volta para a anterior habilitada', async () => {
-    const user = usuarioRapido()
-    const onEscolher = vi.fn<(id: string) => void>()
-    render(<Controlado onEscolher={onEscolher} />)
-
-    await user.click(botao())
-    await user.click(screen.getByRole('searchbox', { name: 'Buscar indicador' }))
-    await user.keyboard('{ArrowDown}')
-    await user.keyboard('{ArrowDown}')
-
-    expect(opcaoAtiva()).toBe(opcao('Faturamento líquido mensal'))
-
-    await user.keyboard('{ArrowUp}')
-
-    expect(opcaoAtiva()).toBe(opcao('Cobertura de visitas'))
-    expect(onEscolher).not.toHaveBeenCalled()
-  })
-
-  it('Enter na opção ativa depois de navegar escolhe a opção certa', async () => {
-    const user = usuarioRapido()
-    const onEscolher = vi.fn<(id: string) => void>()
-    render(<Controlado onEscolher={onEscolher} />)
-
-    await user.click(botao())
-    await user.click(screen.getByRole('searchbox', { name: 'Buscar indicador' }))
-    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
-
-    expect(onEscolher).toHaveBeenCalledTimes(1)
-    expect(onEscolher).toHaveBeenCalledWith('2')
-  })
-
-  it('o Enter na busca não envia o formulário em volta', async () => {
+  it('na busca, ↓ ativa a primeira opção, ↓ pula a desabilitada, ↑ volta à anterior e Enter escolhe a ativa sem enviar o formulário em volta', async () => {
     const user = usuarioRapido()
     const onEscolher = vi.fn<(id: string) => void>()
     const onSubmit = vi.fn((evento: { preventDefault: () => void }) => evento.preventDefault())
@@ -150,9 +94,22 @@ describe('F12.9 — SeletorBusca: listbox/option com teclado (M12)', () => {
 
     await user.click(botao())
     await user.click(screen.getByRole('searchbox', { name: 'Buscar indicador' }))
-    await user.keyboard('{ArrowDown}{Enter}')
+    await user.keyboard('{ArrowDown}')
+    expect(opcaoAtiva()).toBe(opcao('Cobertura de visitas'))
+    await user.keyboard('{ArrowDown}')
+    expect(opcaoAtiva()).toBe(opcao('Faturamento líquido mensal'))
+    await user.keyboard('{ArrowUp}')
+    expect(opcaoAtiva()).toBe(opcao('Cobertura de visitas'))
+    expect(onEscolher).not.toHaveBeenCalled()
 
-    expect(onEscolher).toHaveBeenCalledWith('1')
+    await user.keyboard('{Enter}')
+    expect(onEscolher).toHaveBeenCalledTimes(1)
+    expect(onEscolher).toHaveBeenLastCalledWith('1')
+
+    await user.click(screen.getByRole('searchbox', { name: 'Buscar indicador' }))
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(onEscolher).toHaveBeenCalledTimes(2)
+    expect(onEscolher).toHaveBeenLastCalledWith('2')
     expect(onSubmit).not.toHaveBeenCalled()
   })
 

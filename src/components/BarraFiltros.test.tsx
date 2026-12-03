@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { usuarioRapido } from '../test/usuario'
 import { describe, expect, it, vi } from 'vitest'
 import { BarraFiltros } from './BarraFiltros'
@@ -15,23 +16,25 @@ const tipos = [
   { valor: '2', rotulo: 'Financeiro', contagem: 6 },
 ]
 
+type Props = Partial<ComponentProps<typeof BarraFiltros>>
+
+function renderizar(props: Props = {}) {
+  return render(<BarraFiltros busca="" onBuscaChange={() => {}} {...props} />)
+}
+
+const opcao = (nome: RegExp) => screen.getByRole('option', { name: nome })
+
 describe('F1.10 — BarraFiltros', () => {
   describe('busca', () => {
-    it('exibe um campo de busca rotulado "Buscar" por padrão', () => {
-      render(<BarraFiltros busca="" onBuscaChange={() => {}} />)
+    it('exibe um campo de busca rotulado "Buscar" por padrão, com o valor atual, e sem seletor de situação quando não há situações', () => {
+      renderizar({ busca: 'cobertura' })
 
-      expect(screen.getByRole('searchbox', { name: 'Buscar' })).toBeInTheDocument()
+      expect(screen.getByRole('searchbox', { name: 'Buscar' })).toHaveValue('cobertura')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
     })
 
     it('aceita rótulo e placeholder personalizados', () => {
-      render(
-        <BarraFiltros
-          busca=""
-          onBuscaChange={() => {}}
-          rotuloBusca="Buscar apontamento"
-          placeholderBusca="Nome, tipo, descrição ou tipo de valor"
-        />,
-      )
+      renderizar({ rotuloBusca: 'Buscar apontamento', placeholderBusca: 'Nome, tipo, descrição ou tipo de valor' })
 
       expect(screen.getByRole('searchbox', { name: 'Buscar apontamento' })).toHaveAttribute(
         'placeholder',
@@ -39,118 +42,55 @@ describe('F1.10 — BarraFiltros', () => {
       )
     })
 
-    it('exibe o valor atual da busca', () => {
-      render(<BarraFiltros busca="cobertura" onBuscaChange={() => {}} />)
+    it.each([
+      ['', 'Ç', 'Ç', 'c'],
+      ['Faturamento Líquid', 'o', 'Faturamento Líquido', 'faturamento liquido'],
+    ])(
+      'ao digitar (busca "%s" + "%s"), chama onBuscaChange com o texto e a versão normalizada (sem acento e minúscula)',
+      async (busca, tecla, texto, normalizado) => {
+        const user = usuarioRapido()
+        const onBuscaChange = vi.fn()
+        renderizar({ busca, onBuscaChange })
 
-      expect(screen.getByRole('searchbox', { name: 'Buscar' })).toHaveValue('cobertura')
-    })
+        await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), tecla)
 
-    it('ao digitar, chama onBuscaChange com o texto digitado e a versão normalizada (sem acento e minúscula)', async () => {
-      const user = usuarioRapido()
-      const onBuscaChange = vi.fn()
-      render(<BarraFiltros busca="" onBuscaChange={onBuscaChange} />)
-
-      await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'Ç')
-
-      expect(onBuscaChange).toHaveBeenLastCalledWith('Ç', 'c')
-    })
-
-    it('normaliza acentos e maiúsculas no segundo argumento', async () => {
-      const user = usuarioRapido()
-      const onBuscaChange = vi.fn()
-      render(<BarraFiltros busca="Faturamento Líquid" onBuscaChange={onBuscaChange} />)
-
-      await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'o')
-
-      expect(onBuscaChange).toHaveBeenLastCalledWith('Faturamento Líquido', 'faturamento liquido')
-    })
+        expect(onBuscaChange).toHaveBeenLastCalledWith(texto, normalizado)
+      },
+    )
   })
 
   describe('situação (seletor com papel de lista)', () => {
-    it('exibe as situações em um listbox rotulado "Situação", com uma opção por item e a contagem', () => {
-      render(
-        <BarraFiltros busca="" onBuscaChange={() => {}} situacoes={situacoes} situacao="todas" onSituacaoChange={() => {}} />,
-      )
+    it('exibe as situações em um listbox rotulado "Situação", com a contagem e a selecionada marcada por aria-selected', () => {
+      renderizar({ situacoes, situacao: 'ativos', onSituacaoChange: () => {} })
 
       const lista = screen.getByRole('listbox', { name: 'Situação' })
-      const opcoes = within(lista).getAllByRole('option')
-      expect(opcoes).toHaveLength(4)
+      expect(within(lista).getAllByRole('option')).toHaveLength(4)
       expect(within(lista).getByRole('option', { name: /Ativos/ })).toHaveTextContent('7')
       expect(within(lista).getByRole('option', { name: /Com problemas/ })).toHaveTextContent('0')
-    })
-
-    it('marca a situação selecionada com aria-selected', () => {
-      render(
-        <BarraFiltros
-          busca=""
-          onBuscaChange={() => {}}
-          situacoes={situacoes}
-          situacao="ativos"
-          onSituacaoChange={() => {}}
-        />,
-      )
-
-      const lista = screen.getByRole('listbox', { name: 'Situação' })
-      expect(within(lista).getByRole('option', { name: /Ativos/ })).toHaveAttribute('aria-selected', 'true')
-      expect(within(lista).getByRole('option', { name: /Todas/ })).toHaveAttribute('aria-selected', 'false')
-      expect(within(lista).getByRole('option', { name: /Inativos/ })).toHaveAttribute('aria-selected', 'false')
+      expect(opcao(/Ativos/)).toHaveAttribute('aria-selected', 'true')
+      expect(opcao(/Todas/)).toHaveAttribute('aria-selected', 'false')
+      expect(opcao(/Inativos/)).toHaveAttribute('aria-selected', 'false')
     })
 
     it('ao clicar em uma situação, chama onSituacaoChange com o valor', async () => {
       const user = usuarioRapido()
       const onSituacaoChange = vi.fn()
-      render(
-        <BarraFiltros
-          busca=""
-          onBuscaChange={() => {}}
-          situacoes={situacoes}
-          situacao="todas"
-          onSituacaoChange={onSituacaoChange}
-        />,
-      )
+      renderizar({ situacoes, situacao: 'todas', onSituacaoChange })
 
-      await user.click(screen.getByRole('option', { name: /Inativos/ }))
+      await user.click(opcao(/Inativos/))
 
       expect(onSituacaoChange).toHaveBeenCalledWith('inativos')
     })
 
     it('aceita rótulo personalizado para o seletor de situação', () => {
-      render(
-        <BarraFiltros
-          busca=""
-          onBuscaChange={() => {}}
-          situacoes={situacoes}
-          situacao="todas"
-          onSituacaoChange={() => {}}
-          rotuloSituacoes="Situação do período"
-        />,
-      )
+      renderizar({ situacoes, situacao: 'todas', onSituacaoChange: () => {}, rotuloSituacoes: 'Situação do período' })
 
       expect(screen.getByRole('listbox', { name: 'Situação do período' })).toBeInTheDocument()
     })
 
-    it('não exibe o seletor de situação quando não há situações', () => {
-      render(<BarraFiltros busca="" onBuscaChange={() => {}} />)
-
-      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-    })
-
     describe('navegação por teclado no listbox', () => {
-      function renderizarComSituacao(situacao: string, onSituacaoChange = vi.fn()) {
-        render(
-          <BarraFiltros
-            busca=""
-            onBuscaChange={() => {}}
-            situacoes={situacoes}
-            situacao={situacao}
-            onSituacaoChange={onSituacaoChange}
-          />,
-        )
-        return { onSituacaoChange, opcao: (nome: RegExp) => screen.getByRole('option', { name: nome }) }
-      }
-
       it('somente a opção selecionada entra na ordem de tabulação (tabIndex 0); as demais ficam em -1', () => {
-        const { opcao } = renderizarComSituacao('ativos')
+        renderizar({ situacoes, situacao: 'ativos', onSituacaoChange: vi.fn() })
 
         expect(opcao(/Ativos/)).toHaveAttribute('tabindex', '0')
         expect(opcao(/Todas/)).toHaveAttribute('tabindex', '-1')
@@ -158,76 +98,30 @@ describe('F1.10 — BarraFiltros', () => {
         expect(opcao(/Com problemas/)).toHaveAttribute('tabindex', '-1')
       })
 
-      it('ArrowRight avança para a próxima situação e move o foco', async () => {
+      it.each([
+        ['ArrowRight avança', 'todas', /Todas/, '{ArrowRight}', 'ativos', /Ativos/],
+        ['ArrowDown avança', 'ativos', /Ativos/, '{ArrowDown}', 'inativos', /Inativos/],
+        ['ArrowRight na última volta para a primeira (ciclo)', 'problemas', /Com problemas/, '{ArrowRight}', 'todas', /Todas/],
+        ['ArrowLeft volta', 'inativos', /Inativos/, '{ArrowLeft}', 'ativos', /Ativos/],
+        ['ArrowUp volta', 'ativos', /Ativos/, '{ArrowUp}', 'todas', /Todas/],
+        ['ArrowLeft na primeira vai para a última (ciclo)', 'todas', /Todas/, '{ArrowLeft}', 'problemas', /Com problemas/],
+      ])('%s: seleciona a situação e move o foco', async (_caso, situacao, atual, tecla, esperado, destino) => {
         const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('todas')
+        const onSituacaoChange = vi.fn()
+        renderizar({ situacoes, situacao, onSituacaoChange })
 
-        opcao(/Todas/).focus()
-        await user.keyboard('{ArrowRight}')
+        opcao(atual).focus()
+        await user.keyboard(tecla)
 
         expect(onSituacaoChange).toHaveBeenCalledTimes(1)
-        expect(onSituacaoChange).toHaveBeenCalledWith('ativos')
-        expect(opcao(/Ativos/)).toHaveFocus()
-      })
-
-      it('ArrowDown avança para a próxima situação', async () => {
-        const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('ativos')
-
-        opcao(/Ativos/).focus()
-        await user.keyboard('{ArrowDown}')
-
-        expect(onSituacaoChange).toHaveBeenCalledWith('inativos')
-        expect(opcao(/Inativos/)).toHaveFocus()
-      })
-
-      it('ArrowRight na última situação volta para a primeira (ciclo)', async () => {
-        const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('problemas')
-
-        opcao(/Com problemas/).focus()
-        await user.keyboard('{ArrowRight}')
-
-        expect(onSituacaoChange).toHaveBeenCalledWith('todas')
-        expect(opcao(/Todas/)).toHaveFocus()
-      })
-
-      it('ArrowLeft volta para a situação anterior e move o foco', async () => {
-        const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('inativos')
-
-        opcao(/Inativos/).focus()
-        await user.keyboard('{ArrowLeft}')
-
-        expect(onSituacaoChange).toHaveBeenCalledWith('ativos')
-        expect(opcao(/Ativos/)).toHaveFocus()
-      })
-
-      it('ArrowUp volta para a situação anterior', async () => {
-        const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('ativos')
-
-        opcao(/Ativos/).focus()
-        await user.keyboard('{ArrowUp}')
-
-        expect(onSituacaoChange).toHaveBeenCalledWith('todas')
-        expect(opcao(/Todas/)).toHaveFocus()
-      })
-
-      it('ArrowLeft na primeira situação vai para a última (ciclo)', async () => {
-        const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('todas')
-
-        opcao(/Todas/).focus()
-        await user.keyboard('{ArrowLeft}')
-
-        expect(onSituacaoChange).toHaveBeenCalledWith('problemas')
-        expect(opcao(/Com problemas/)).toHaveFocus()
+        expect(onSituacaoChange).toHaveBeenCalledWith(esperado)
+        expect(opcao(destino)).toHaveFocus()
       })
 
       it('Home vai para a primeira situação e End para a última', async () => {
         const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('ativos')
+        const onSituacaoChange = vi.fn()
+        renderizar({ situacoes, situacao: 'ativos', onSituacaoChange })
 
         opcao(/Ativos/).focus()
         await user.keyboard('{End}')
@@ -239,31 +133,25 @@ describe('F1.10 — BarraFiltros', () => {
         expect(opcao(/Todas/)).toHaveFocus()
       })
 
-      it('Enter seleciona a situação em foco', async () => {
+      it.each([
+        ['Enter', '{Enter}', /Inativos/, 'inativos'],
+        ['Espaço', ' ', /Com problemas/, 'problemas'],
+      ])('%s seleciona a situação em foco', async (_caso, tecla, emFoco, esperado) => {
         const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('todas')
+        const onSituacaoChange = vi.fn()
+        renderizar({ situacoes, situacao: 'todas', onSituacaoChange })
 
-        opcao(/Inativos/).focus()
-        await user.keyboard('{Enter}')
+        opcao(emFoco).focus()
+        await user.keyboard(tecla)
 
         expect(onSituacaoChange).toHaveBeenCalledTimes(1)
-        expect(onSituacaoChange).toHaveBeenCalledWith('inativos')
-      })
-
-      it('Espaço seleciona a situação em foco', async () => {
-        const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('todas')
-
-        opcao(/Com problemas/).focus()
-        await user.keyboard(' ')
-
-        expect(onSituacaoChange).toHaveBeenCalledTimes(1)
-        expect(onSituacaoChange).toHaveBeenCalledWith('problemas')
+        expect(onSituacaoChange).toHaveBeenCalledWith(esperado)
       })
 
       it('outras teclas não alteram a situação', async () => {
         const user = usuarioRapido()
-        const { onSituacaoChange, opcao } = renderizarComSituacao('todas')
+        const onSituacaoChange = vi.fn()
+        renderizar({ situacoes, situacao: 'todas', onSituacaoChange })
 
         opcao(/Todas/).focus()
         await user.keyboard('{Tab}')
@@ -272,8 +160,11 @@ describe('F1.10 — BarraFiltros', () => {
         expect(onSituacaoChange).not.toHaveBeenCalled()
       })
 
-      it('com situação de valor inexistente, ainda há exatamente uma opção tabulável (a primeira)', () => {
-        const { opcao } = renderizarComSituacao('valor-que-nao-existe')
+      it.each([
+        ['com situação de valor inexistente', 'valor-que-nao-existe'],
+        ['sem situação informada', undefined],
+      ])('%s, há exatamente uma opção tabulável (a primeira) e nenhuma selecionada', (_caso, situacao) => {
+        renderizar({ situacoes, situacao, onSituacaoChange: () => {} })
 
         const lista = screen.getByRole('listbox', { name: 'Situação' })
         const tabulaveis = within(lista)
@@ -283,75 +174,35 @@ describe('F1.10 — BarraFiltros', () => {
         expect(tabulaveis[0]).toBe(opcao(/Todas/))
         expect(within(lista).queryByRole('option', { selected: true })).not.toBeInTheDocument()
       })
-
-      it('sem situação informada, a primeira opção é a tabulável', () => {
-        render(<BarraFiltros busca="" onBuscaChange={() => {}} situacoes={situacoes} onSituacaoChange={() => {}} />)
-
-        const lista = screen.getByRole('listbox', { name: 'Situação' })
-        const tabulaveis = within(lista)
-          .getAllByRole('option')
-          .filter((item) => item.getAttribute('tabindex') === '0')
-        expect(tabulaveis).toHaveLength(1)
-        expect(tabulaveis[0]).toHaveTextContent('Todas')
-      })
     })
   })
 
   describe('botões com contagem (ex.: por tipo)', () => {
-    it('exibe os botões em um grupo rotulado "Tipo" por padrão, com a contagem', () => {
-      render(
-        <BarraFiltros busca="" onBuscaChange={() => {}} botoes={tipos} botaoAtivo={null} onBotaoChange={() => {}} />,
-      )
+    it('exibe os botões em um grupo rotulado "Tipo" por padrão, com a contagem e o ativo marcado por aria-pressed', () => {
+      renderizar({ botoes: tipos, botaoAtivo: '2', onBotaoChange: () => {} })
 
       const grupo = screen.getByRole('group', { name: 'Tipo' })
       expect(within(grupo).getByRole('button', { name: /Comercial/ })).toHaveTextContent('4')
       expect(within(grupo).getByRole('button', { name: /Financeiro/ })).toHaveTextContent('6')
-    })
-
-    it('marca o botão ativo com aria-pressed', () => {
-      render(
-        <BarraFiltros busca="" onBuscaChange={() => {}} botoes={tipos} botaoAtivo="2" onBotaoChange={() => {}} />,
-      )
-
       expect(screen.getByRole('button', { name: /Financeiro/ })).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('button', { name: /Comercial/ })).toHaveAttribute('aria-pressed', 'false')
     })
 
-    it('ao clicar em um botão inativo, chama onBotaoChange com o valor', async () => {
+    it.each([
+      ['inativo, chama onBotaoChange com o valor', null, '1'],
+      ['já ativo, chama onBotaoChange com null (desmarca)', '1', null],
+    ])('ao clicar em um botão %s', async (_caso, botaoAtivo, esperado) => {
       const user = usuarioRapido()
       const onBotaoChange = vi.fn()
-      render(
-        <BarraFiltros busca="" onBuscaChange={() => {}} botoes={tipos} botaoAtivo={null} onBotaoChange={onBotaoChange} />,
-      )
+      renderizar({ botoes: tipos, botaoAtivo, onBotaoChange })
 
       await user.click(screen.getByRole('button', { name: /Comercial/ }))
 
-      expect(onBotaoChange).toHaveBeenCalledWith('1')
-    })
-
-    it('ao clicar no botão já ativo, chama onBotaoChange com null (desmarca)', async () => {
-      const user = usuarioRapido()
-      const onBotaoChange = vi.fn()
-      render(
-        <BarraFiltros busca="" onBuscaChange={() => {}} botoes={tipos} botaoAtivo="1" onBotaoChange={onBotaoChange} />,
-      )
-
-      await user.click(screen.getByRole('button', { name: /Comercial/ }))
-
-      expect(onBotaoChange).toHaveBeenCalledWith(null)
+      expect(onBotaoChange).toHaveBeenCalledWith(esperado)
     })
 
     it('aceita rótulo personalizado para o grupo de botões', () => {
-      render(
-        <BarraFiltros
-          busca=""
-          onBuscaChange={() => {}}
-          botoes={tipos}
-          botaoAtivo={null}
-          onBotaoChange={() => {}}
-          rotuloBotoes="Periodicidade"
-        />,
-      )
+      renderizar({ botoes: tipos, botaoAtivo: null, onBotaoChange: () => {}, rotuloBotoes: 'Periodicidade' })
 
       expect(screen.getByRole('group', { name: 'Periodicidade' })).toBeInTheDocument()
     })
@@ -359,55 +210,25 @@ describe('F1.10 — BarraFiltros', () => {
 
   describe('limpar filtros', () => {
     it('não exibe "Limpar filtros" quando nenhum filtro está ativo', () => {
-      render(
-        <BarraFiltros
-          busca=""
-          onBuscaChange={() => {}}
-          situacoes={situacoes}
-          situacao="todas"
-          onSituacaoChange={() => {}}
-          botoes={tipos}
-          botaoAtivo={null}
-          onBotaoChange={() => {}}
-          onLimpar={() => {}}
-        />,
-      )
+      renderizar({
+        situacoes,
+        situacao: 'todas',
+        onSituacaoChange: () => {},
+        botoes: tipos,
+        botaoAtivo: null,
+        onBotaoChange: () => {},
+        onLimpar: () => {},
+      })
 
       expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
     })
 
-    it('exibe "Limpar filtros" quando há busca digitada', () => {
-      render(<BarraFiltros busca="cob" onBuscaChange={() => {}} onLimpar={() => {}} />)
-
-      expect(screen.getByRole('button', { name: 'Limpar filtros' })).toBeInTheDocument()
-    })
-
-    it('exibe "Limpar filtros" quando a situação não é a primeira (padrão)', () => {
-      render(
-        <BarraFiltros
-          busca=""
-          onBuscaChange={() => {}}
-          situacoes={situacoes}
-          situacao="ativos"
-          onSituacaoChange={() => {}}
-          onLimpar={() => {}}
-        />,
-      )
-
-      expect(screen.getByRole('button', { name: 'Limpar filtros' })).toBeInTheDocument()
-    })
-
-    it('exibe "Limpar filtros" quando há um botão ativo', () => {
-      render(
-        <BarraFiltros
-          busca=""
-          onBuscaChange={() => {}}
-          botoes={tipos}
-          botaoAtivo="1"
-          onBotaoChange={() => {}}
-          onLimpar={() => {}}
-        />,
-      )
+    it.each<[string, Props]>([
+      ['há busca digitada', { busca: 'cob' }],
+      ['a situação não é a primeira (padrão)', { situacoes, situacao: 'ativos', onSituacaoChange: () => {} }],
+      ['há um botão ativo', { botoes: tipos, botaoAtivo: '1', onBotaoChange: () => {} }],
+    ])('exibe "Limpar filtros" quando %s', (_caso, props) => {
+      renderizar({ ...props, onLimpar: () => {} })
 
       expect(screen.getByRole('button', { name: 'Limpar filtros' })).toBeInTheDocument()
     })
@@ -415,7 +236,7 @@ describe('F1.10 — BarraFiltros', () => {
     it('ao clicar em "Limpar filtros", chama onLimpar', async () => {
       const user = usuarioRapido()
       const onLimpar = vi.fn()
-      render(<BarraFiltros busca="cob" onBuscaChange={() => {}} onLimpar={onLimpar} />)
+      renderizar({ busca: 'cob', onLimpar })
 
       await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
 
@@ -423,7 +244,7 @@ describe('F1.10 — BarraFiltros', () => {
     })
 
     it('não exibe "Limpar filtros" quando onLimpar não é informado, mesmo com filtros ativos', () => {
-      render(<BarraFiltros busca="cob" onBuscaChange={() => {}} />)
+      renderizar({ busca: 'cob' })
 
       expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
     })

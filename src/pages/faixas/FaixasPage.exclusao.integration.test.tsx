@@ -65,12 +65,28 @@ describe('F8.6 — Excluir tabela de faixas (integração: /faixas — RF-46, RN
     await user.click(within(janela).getByRole('button', { name: 'Excluir' }))
   }
 
-  it('Admin exclui a tabela de dashboard excluído: confirmação com o impacto e o motivo → DELETE com { motivo } → "Tabela de faixas excluída." e a linha sai', async () => {
+  it('Admin: tabela de dashboard existente só tem "Entendi" (sem DELETE); na de dashboard excluído, "Cancelar" fecha, sem motivo pede o motivo e com motivo → DELETE com { motivo } → "Tabela de faixas excluída." e a linha sai', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
-    const janela = await pedirExclusao(user, ANTIGO_101)
+    const bloqueada = await pedirExclusao(user, COMERCIAL_101)
 
+    expect(bloqueada).toHaveTextContent('Esta tabela pertence a um dashboard existente e não pode ser excluída')
+    expect(within(bloqueada).queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
+    await user.click(within(bloqueada).getByRole('button', { name: 'Entendi' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await escolherAcao(user, rotuloAcoesTabelaFaixas(ANTIGO_101), 'Excluir tabela')
+    await user.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await escolherAcao(user, rotuloAcoesTabelaFaixas(ANTIGO_101), 'Excluir tabela')
+    const janela = dialogo()
     expect(janela).toHaveTextContent('Imagens já congeladas mantêm as faixas vigentes no fechamento.')
+    await user.click(within(janela).getByRole('button', { name: 'Excluir' }))
+    expect(within(janela).getByText('Informe o motivo da exclusão.')).toBeInTheDocument()
+    expect(deletes(chamadas)).toHaveLength(0)
+    expect(gatilho(ANTIGO_101)).toBeInTheDocument()
+
     await confirmarComMotivo(user, janela)
 
     const notificacao = await screen.findByText('Tabela de faixas excluída.')
@@ -82,44 +98,6 @@ describe('F8.6 — Excluir tabela de faixas (integração: /faixas — RF-46, RN
     expect(corpoDaChamada(deletes(chamadas)[0])).toEqual({ motivo: MOTIVO })
     await waitFor(() => expect(gatilho(ANTIGO_101)).not.toBeInTheDocument())
     expect(gatilho(COMERCIAL_101)).toBeInTheDocument()
-  })
-
-  it('tabela de dashboard existente: o diálogo explica o bloqueio, só "Entendi", e nenhum DELETE', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const janela = await pedirExclusao(user, COMERCIAL_101)
-
-    expect(janela).toHaveTextContent('Esta tabela pertence a um dashboard existente e não pode ser excluída')
-    expect(within(janela).queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
-    await user.click(within(janela).getByRole('button', { name: 'Entendi' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(deletes(chamadas)).toHaveLength(0)
-    expect(gatilho(COMERCIAL_101)).toBeInTheDocument()
-  })
-
-  it('sem motivo, "Excluir" mostra "Informe o motivo da exclusão." no diálogo e não faz DELETE', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const janela = await pedirExclusao(user, ANTIGO_101)
-
-    await user.click(within(janela).getByRole('button', { name: 'Excluir' }))
-
-    expect(within(dialogo()).getByText('Informe o motivo da exclusão.')).toBeInTheDocument()
-    expect(deletes(chamadas)).toHaveLength(0)
-    expect(gatilho(ANTIGO_101)).toBeInTheDocument()
-  })
-
-  it('"Cancelar" fecha sem DELETE e a linha continua', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const janela = await pedirExclusao(user, ANTIGO_101)
-
-    await user.click(within(janela).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(deletes(chamadas)).toHaveLength(0)
-    expect(gatilho(ANTIGO_101)).toBeInTheDocument()
   })
 
   it('400 da API: o diálogo fecha, a página mostra o Aviso de erro com a mensagem da API e a linha continua, sem notificação', async () => {
@@ -137,10 +115,10 @@ describe('F8.6 — Excluir tabela de faixas (integração: /faixas — RF-46, RN
     expect(screen.queryByText('Tabela de faixas excluída.')).not.toBeInTheDocument()
   })
 
-  it('clique duplo em "Excluir" gera um único DELETE', async () => {
+  it('Validador também exclui tabela de dashboard excluído (P-04), e o clique duplo em "Excluir" gera um único DELETE', async () => {
     const user = usuarioRapido()
     let liberar: () => void = () => {}
-    const chamadas = simularSessao('admin', {
+    const chamadas = simularSessao('validador', {
       [`DELETE ${ROTA}/4`]: () =>
         new Promise<Response>((resolver) => {
           liberar = () => resolver(new Response(null, { status: 204 }))
@@ -149,22 +127,11 @@ describe('F8.6 — Excluir tabela de faixas (integração: /faixas — RF-46, RN
     const janela = await pedirExclusao(user, ANTIGO_101)
 
     await colar(user, within(janela).getByRole('textbox', { name: 'Motivo da exclusão' }), MOTIVO)
-    const excluir = within(janela).getByRole('button', { name: 'Excluir' })
-    await user.dblClick(excluir)
+    await user.dblClick(within(janela).getByRole('button', { name: 'Excluir' }))
     liberar()
 
     await screen.findByText('Tabela de faixas excluída.')
     expect(deletes(chamadas)).toHaveLength(1)
-  })
-
-  it('Validador também exclui tabela de dashboard excluído (documento prevalece — P-04)', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('validador')
-    const janela = await pedirExclusao(user, ANTIGO_101)
-
-    await confirmarComMotivo(user, janela)
-
-    await screen.findByText('Tabela de faixas excluída.')
     expect(deletes(chamadas)[0].caminho).toBe(`${ROTA}/4`)
   })
 })

@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TIPOS_DO_USUARIO_API } from '../../test/apontamentosFalsos'
-import { usuarioRapido } from '../../test/usuario'
+import { colar, usuarioRapido } from '../../test/usuario'
 import type { NovoApontamento } from '../../types/dominio'
 import { FormularioApontamento } from './FormularioApontamento'
 
@@ -48,50 +48,28 @@ describe('F12.8 — FormularioApontamento: foco no primeiro campo inválido e um
   const selectTipoValor = () => screen.getByRole('combobox', { name: 'Tipo de valor' })
   const botaoSalvar = () => screen.getByRole('button', { name: 'Salvar' })
 
-  it('enviar vazio leva o foco a "Nome", com "Informe o nome." chegando ao leitor', async () => {
+  it('enviar com erros leva o foco ao primeiro campo inválido na ordem da tela (Nome → Tipo → Tipo de valor), com a mensagem chegando ao leitor e no máximo um alerta', async () => {
     const user = usuarioRapido()
     const { onSalvar } = renderizar()
 
     await user.click(botaoSalvar())
-
     expect(campoNome()).toHaveFocus()
     expect(mensagemChegaAoLeitor(MSG_NOME)).toBe(true)
-    expect(onSalvar).not.toHaveBeenCalled()
-  })
-
-  it('enviar vazio mostra as três mensagens, mas no máximo um role="alert"', async () => {
-    const user = usuarioRapido()
-    renderizar()
-
-    await user.click(botaoSalvar())
-
     expect(screen.getByText(MSG_NOME)).toBeInTheDocument()
     expect(screen.getByText(MSG_TIPO)).toBeInTheDocument()
     expect(screen.getByText(MSG_TIPO_VALOR)).toBeInTheDocument()
     expect(screen.queryAllByRole('alert').length).toBeLessThanOrEqual(1)
-  })
 
-  it('com o nome preenchido, o foco vai para "Tipo", com "Selecione o tipo." chegando ao leitor', async () => {
-    const user = usuarioRapido()
-    renderizar()
-
-    await user.type(campoNome(), 'Visitas')
+    await colar(user, campoNome(), 'Visitas')
     await user.click(botaoSalvar())
-
     expect(selectTipo()).toHaveFocus()
     expect(mensagemChegaAoLeitor(MSG_TIPO)).toBe(true)
     expect(screen.queryAllByRole('alert').length).toBeLessThanOrEqual(1)
-  })
 
-  it('com nome e tipo preenchidos, o foco vai para "Tipo de valor", com a mensagem chegando ao leitor', async () => {
-    const user = usuarioRapido()
-    renderizar()
-
-    await user.type(campoNome(), 'Visitas')
     await user.selectOptions(selectTipo(), within(selectTipo()).getByRole('option', { name: 'Comercial' }))
     await user.click(botaoSalvar())
-
     expect(selectTipoValor()).toHaveFocus()
     expect(mensagemChegaAoLeitor(MSG_TIPO_VALOR)).toBe(true)
+    expect(onSalvar).not.toHaveBeenCalled()
   })
 })

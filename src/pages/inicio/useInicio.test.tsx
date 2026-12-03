@@ -8,6 +8,8 @@ import { ProvedorSessaoFalso } from '../../test/ProvedorSessaoFalso'
 import { respostaErro, respostaJson, simularApi, type ChamadaRegistrada } from '../../test/apiFalsa'
 import { adiado, inicioAdminApi, inicioAdminFilial101Api, inicioPreenchedorApi } from '../../test/inicioFalsos'
 import { FILIAIS, acessoFalso } from '../../test/sessaoFalsa'
+import type { Acesso } from '../../types/dominio'
+import { liberarPreConsultaInicio, liberarPreConsultaPendencias, preConsultarInicio, verPreConsultaInicio, verPreConsultaPendencias } from './consultasInicio'
 import { useInicio } from './useInicio'
 
 const ROTA = '/api/ped/inicio'
@@ -139,6 +141,35 @@ describe('F11.1 — useInicio (dados da tela Início pela filial do cabeçalho)'
     expect(result.current.carregando).toBe(false)
   })
 
+  it('falha tardia da consulta antiga não é aplicada (recarregar() com a primeira consulta pendente, que depois falha)', async () => {
+    const primeira = adiado<Response>()
+    let tentativas = 0
+    const chamadas = simularApi(fetchFalso, {
+      [`GET ${ROTA}`]: () => {
+        tentativas += 1
+        return tentativas === 1 ? primeira.promessa : respostaJson(inicioAdminApi())
+      },
+    })
+    const { result } = renderizar()
+    await waitFor(() => expect(gets(chamadas)).toHaveLength(1))
+
+    act(() => {
+      result.current.recarregar()
+    })
+    await waitFor(() => expect(result.current.inicio?.perfil).toBe('admin'))
+
+    await act(async () => {
+      primeira.resolver(respostaErro(500, 'Falha da consulta antiga.'))
+      await primeira.promessa
+      await new Promise((resolver) => setTimeout(resolver, 0))
+    })
+
+    expect(gets(chamadas)).toHaveLength(2)
+    expect(result.current.erro).toBeNull()
+    expect(result.current.inicio?.perfil).toBe('admin')
+    expect(result.current.carregando).toBe(false)
+  })
+
   it('erro da API: erro com a mensagem, sem dados; recarregar() consulta de novo e limpa o erro no sucesso', async () => {
     let tentativas = 0
     const chamadas = simularApi(fetchFalso, {
@@ -168,5 +199,91 @@ describe('F11.1 — useInicio (dados da tela Início pela filial do cabeçalho)'
     const { result } = renderizar()
 
     await waitFor(() => expect(result.current.erro).toBe(MENSAGEM_SEM_CONEXAO))
+  })
+})
+
+/**
+ * F11.1 — useInicio em <StrictMode> com a pré-consulta da primeira abertura (revisão de 16/11/2026).
+ *
+ * `main.tsx` usa <StrictMode>, que executa o efeito duas vezes na montagem. A pré-consulta antecipada ao
+ * obter o acesso vale para a primeira abertura: com ela (já respondida ou ainda pendente), sai um único
+ * GET /api/ped/inicio — o da pré-consulta —, sem nova consulta na re-execução do efeito.
+ */
+describe('F11.1 — useInicio em <StrictMode> (pré-consulta sem GET duplicado)', () => {
+  let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
+  let acesso: Acesso
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    limparToken()
+    definirToken('token-123')
+    vi.stubEnv('VITE_API_URL', undefined)
+    fetchFalso = vi.spyOn(globalThis, 'fetch')
+    acesso = acessoFalso({ perfil: 'admin', todasAsFiliais: true, filiais: FILIAIS })
+  })
+
+  afterEach(() => {
+    // Não deixa pré-consulta para os testes seguintes (estado do módulo).
+    const preInicio = verPreConsultaInicio(acesso, null)
+    if (preInicio) liberarPreConsultaInicio(preInicio)
+    const prePendencias = verPreConsultaPendencias(acesso)
+    if (prePendencias) liberarPreConsultaPendencias(prePendencias)
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+    limparToken()
+  })
+
+  /** Raiz em <StrictMode>, como em `main.tsx` (efeitos executados duas vezes na montagem). */
+  function renderizarEmStrictMode() {
+    const sessao: Partial<Sessao> = { acesso, filialSelecionada: 'todas' }
+    const wrapper = ({ children }: { children: ReactNode }) => <ProvedorSessaoFalso sessao={sessao}>{children}</ProvedorSessaoFalso>
+    return renderHook(() => useInicio(), { wrapper, reactStrictMode: true })
+  }
+
+  const gets = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)
+
+  async function aguardarEfeitos() {
+    await act(async () => {
+      await new Promise((resolver) => setTimeout(resolver, 20))
+    })
+  }
+
+  it('pré-consulta já respondida: os dados saem na primeira renderização e há um único GET /api/ped/inicio', async () => {
+    const chamadas = simularApi(fetchFalso, { [`GET ${ROTA}`]: () => respostaJson(inicioAdminApi()) })
+    preConsultarInicio({ acesso, filialSelecionada: 'todas' })
+    await waitFor(() => expect(verPreConsultaInicio(acesso, null)?.consulta.resultado).toBeTruthy())
+    expect(gets(chamadas)).toHaveLength(1)
+
+    const { result } = renderizarEmStrictMode()
+
+    expect(result.current.inicio?.perfil).toBe('admin')
+    expect(result.current.carregando).toBe(false)
+    await aguardarEfeitos()
+    expect(gets(chamadas)).toHaveLength(1)
+    expect(result.current.inicio?.perfil).toBe('admin')
+    expect(result.current.carregando).toBe(false)
+    expect(result.current.erro).toBeNull()
+  })
+
+  it('pré-consulta ainda pendente: aguarda a mesma consulta, sem novo GET /api/ped/inicio', async () => {
+    const liberacao = adiado<void>()
+    const chamadas = simularApi(fetchFalso, {
+      [`GET ${ROTA}`]: () => liberacao.promessa.then(() => respostaJson(inicioAdminApi())),
+    })
+    preConsultarInicio({ acesso, filialSelecionada: 'todas' })
+    expect(gets(chamadas)).toHaveLength(1)
+
+    const { result } = renderizarEmStrictMode()
+    expect(result.current.carregando).toBe(true)
+    await aguardarEfeitos()
+
+    await act(async () => {
+      liberacao.resolver()
+    })
+
+    await waitFor(() => expect(result.current.inicio?.perfil).toBe('admin'))
+    expect(result.current.carregando).toBe(false)
+    await aguardarEfeitos()
+    expect(gets(chamadas)).toHaveLength(1)
   })
 })

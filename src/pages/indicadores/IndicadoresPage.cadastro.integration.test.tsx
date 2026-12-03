@@ -134,7 +134,7 @@ describe('F6.4 — Cadastro de indicador (integração: /indicadores)', () => {
     await user.click(within(dialogo).getByRole('checkbox', { name: 'Meta editável no preenchimento' }))
   }
 
-  it('"Novo indicador" abre o diálogo largo e carrega só os apontamentos e dados externos ativos (situacao=ativos)', async () => {
+  it('"Novo indicador" abre o diálogo largo e carrega os apontamentos e dados externos com situacao=ativos', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao('admin')
     const dialogo = await abrirCadastro(user)
@@ -144,6 +144,12 @@ describe('F6.4 — Cadastro de indicador (integração: /indicadores)', () => {
     const getDados = chamadas.find((c) => c.metodo === 'GET' && c.caminho === ROTA_DADOS_EXTERNOS)!
     expect(getApontamentos.url.searchParams.get('situacao')).toBe('ativos')
     expect(getDados.url.searchParams.get('situacao')).toBe('ativos')
+  })
+
+  it('as listas da composição oferecem só os apontamentos e dados externos ativos', async () => {
+    const user = usuarioRapido()
+    simularSessao('admin')
+    const dialogo = await abrirCadastro(user)
 
     await user.click(within(grupo(dialogo, 'Apontamentos')).getByRole('button', { name: 'Selecionar apontamento' }))
     const opcoesApontamentos = within(grupo(dialogo, 'Apontamentos')).getByRole('listbox', { name: 'Apontamentos' })
@@ -158,18 +164,7 @@ describe('F6.4 — Cadastro de indicador (integração: /indicadores)', () => {
     expect(within(opcoesDados).queryByRole('option', { name: /Devoluções de venda/ })).not.toBeInTheDocument()
   })
 
-  it('Cancelar fecha sem chamar o POST', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('admin')
-    const dialogo = await abrirCadastro(user)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(posts(chamadas)).toHaveLength(0)
-  })
-
-  it('validação local impede o POST quando faltam campos obrigatórios ou a composição', async () => {
+  it('validação local impede o POST quando faltam campos obrigatórios ou a composição; Cancelar fecha sem chamar o POST', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao('admin')
     const dialogo = await abrirCadastro(user)
@@ -178,6 +173,11 @@ describe('F6.4 — Cadastro de indicador (integração: /indicadores)', () => {
 
     expect(within(dialogo).getByText('Informe o nome.')).toBeInTheDocument()
     expect(within(dialogo).getByText('Escolha ao menos um apontamento ou um dado externo.')).toBeInTheDocument()
+    expect(posts(chamadas)).toHaveLength(0)
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(posts(chamadas)).toHaveLength(0)
   })
 
@@ -284,9 +284,16 @@ describe('F6.4 — Cadastro de indicador (integração: /indicadores)', () => {
     await waitFor(() => expect(within(screen.getByRole('table', { name: 'Indicadores' })).getByText('Positivação da carteira')).toBeInTheDocument())
   })
 
-  it('400 da API aparece no formulário com a mensagem, sem fechar nem perder os dados', async () => {
+  it('400 da API aparece no formulário com a mensagem, sem fechar nem perder os dados; falha de rede no novo envio mostra "Não foi possível conectar ao servidor."', async () => {
     const user = usuarioRapido()
-    simularSessao('admin', { aoCriar: () => respostaErro(400, MENSAGEM_COMPOSICAO) })
+    let tentativas = 0
+    simularSessao('admin', {
+      aoCriar: () => {
+        tentativas += 1
+        if (tentativas === 1) return respostaErro(400, MENSAGEM_COMPOSICAO)
+        throw new TypeError('Failed to fetch')
+      },
+    })
     const dialogo = await abrirCadastro(user)
     await preencherPorApontamentos(user, dialogo)
 
@@ -298,21 +305,10 @@ describe('F6.4 — Cadastro de indicador (integração: /indicadores)', () => {
     expect(within(dialogo).getByRole('list', { name: 'Apontamentos escolhidos' })).toHaveTextContent('Roteiro de visitas elaborado')
     expect(within(dialogo).getByRole('button', { name: 'Salvar' })).toBeEnabled()
     expect(screen.queryByText('Indicador cadastrado.')).not.toBeInTheDocument()
-  })
-
-  it('falha de rede no POST mostra "Não foi possível conectar ao servidor." no formulário', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin', {
-      aoCriar: () => {
-        throw new TypeError('Failed to fetch')
-      },
-    })
-    const dialogo = await abrirCadastro(user)
-    await preencherPorApontamentos(user, dialogo)
 
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
 
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Não foi possível conectar ao servidor.')
+    await waitFor(() => expect(within(dialogo).getByRole('alert')).toHaveTextContent('Não foi possível conectar ao servidor.'))
   })
 
   it('erro ao carregar os apontamentos ou dados externos aparece no diálogo e Salvar não envia sem composição', async () => {
@@ -339,5 +335,80 @@ describe('F6.4 — Cadastro de indicador (integração: /indicadores)', () => {
     expect(await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_SESSAO_EXPIRADA)
     await waitFor(() => expect(obterToken()).toBeNull())
+  })
+
+  /**
+   * Alteração de 19/11/2026: os dropdowns da composição ("Selecionar apontamento" e "Selecionar dado
+   * externo") fecham ao clicar fora e com Esc, como os demais dropdowns do sistema. O formulário abre
+   * num Dialogo: clicar fora do dropdown ou pressionar Esc fecha só a lista.
+   */
+  describe('dropdowns da composição fecham ao clicar fora (alteração de 19/11/2026)', () => {
+    const titulo = (dialogo: HTMLElement) => within(dialogo).getByRole('heading', { name: 'Novo indicador' })
+    const dialogoAberto = () => expect(screen.getByRole('dialog', { name: 'Novo indicador' })).toBeInTheDocument()
+
+    it('apontamentos: clicar no título fecha a lista; escolher mantém a lista aberta e clicar no Nome a fecha; Esc na busca fecha só a lista e devolve o foco', async () => {
+      const user = usuarioRapido()
+      simularSessao('admin')
+      const dialogo = await abrirCadastro(user)
+      const apontamentos = grupo(dialogo, 'Apontamentos')
+      const botao = within(apontamentos).getByRole('button', { name: 'Selecionar apontamento' })
+      const lista = () => within(apontamentos).queryByRole('listbox', { name: 'Apontamentos' })
+      expect(botao).toHaveAttribute('aria-expanded', 'false')
+
+      // Clique no título do diálogo (fora do dropdown).
+      await user.click(botao)
+      expect(lista()).toBeInTheDocument()
+      await user.click(titulo(dialogo))
+      expect(lista()).not.toBeInTheDocument()
+      expect(botao).toHaveAttribute('aria-expanded', 'false')
+      dialogoAberto()
+
+      // Escolher mantém a lista aberta; clicar no campo Nome a fecha e o escolhido continua.
+      await user.click(botao)
+      await user.click(opcao(lista()!, 'Roteiro de visitas elaborado'))
+      expect(lista()).toBeInTheDocument()
+      await user.click(within(dialogo).getByRole('textbox', { name: 'Nome' }))
+      expect(lista()).not.toBeInTheDocument()
+      expect(within(apontamentos).getByRole('list', { name: 'Apontamentos escolhidos' })).toHaveTextContent('Roteiro de visitas elaborado')
+
+      // Esc na busca fecha só a lista e devolve o foco ao botão.
+      await user.click(botao)
+      await user.click(within(apontamentos).getByRole('searchbox', { name: 'Buscar apontamento' }))
+      await user.keyboard('{Escape}')
+      expect(lista()).not.toBeInTheDocument()
+      dialogoAberto()
+      expect(botao).toHaveFocus()
+    })
+
+    it('dado externo: clicar no título fecha a lista e, ao reabrir, a busca está vazia; Esc fecha só a lista e um segundo Esc fecha o diálogo', async () => {
+      const user = usuarioRapido()
+      simularSessao('admin')
+      const dialogo = await abrirCadastro(user)
+      const dadoExterno = grupo(dialogo, 'Dado externo')
+      const botao = within(dadoExterno).getByRole('button', { name: 'Selecionar dado externo' })
+      const lista = () => within(dadoExterno).queryByRole('listbox', { name: 'Dados externos' })
+      const busca = () => within(dadoExterno).getByRole('searchbox', { name: 'Buscar dado externo' })
+
+      // Com uma busca digitada, clicar no título fecha a lista; ao reabrir, a busca está vazia.
+      await user.click(botao)
+      await user.type(busca(), 'fatur')
+      await user.click(titulo(dialogo))
+      expect(lista()).not.toBeInTheDocument()
+      expect(botao).toHaveAttribute('aria-expanded', 'false')
+      dialogoAberto()
+      await user.click(botao)
+      expect(busca()).toHaveValue('')
+
+      // Esc na busca fecha só a lista e devolve o foco ao botão.
+      await user.click(busca())
+      await user.keyboard('{Escape}')
+      expect(lista()).not.toBeInTheDocument()
+      dialogoAberto()
+      expect(botao).toHaveFocus()
+
+      // Um segundo Esc fecha o diálogo.
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog', { name: 'Novo indicador' })).not.toBeInTheDocument()
+    })
   })
 })

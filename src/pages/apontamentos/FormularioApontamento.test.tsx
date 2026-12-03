@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
-import { type Usuario, usuarioRapido } from '../../test/usuario'
+import { type Usuario, colar, usuarioRapido } from '../../test/usuario'
 import { describe, expect, it, vi } from 'vitest'
 import { TIPOS_DO_USUARIO_API } from '../../test/apontamentosFalsos'
 import type { NovoApontamento } from '../../types/dominio'
@@ -28,7 +28,7 @@ describe('F4.4 — FormularioApontamento (cadastro de apontamento)', () => {
   const botaoSalvar = () => screen.getByRole('button', { name: 'Salvar' })
 
   async function preencherValido(user: Usuario) {
-    await user.type(campoNome(), 'Visitas a clientes novos')
+    await colar(user, campoNome(), 'Visitas a clientes novos')
     await user.selectOptions(selectTipo(), within(selectTipo()).getByRole('option', { name: 'Comercial' }))
     await user.selectOptions(selectTipoValor(), within(selectTipoValor()).getByRole('option', { name: 'Numeral' }))
   }
@@ -111,7 +111,7 @@ describe('F4.4 — FormularioApontamento (cadastro de apontamento)', () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
 
-      await user.type(campoNome(), '   ')
+      await colar(user, campoNome(), '   ')
       await user.selectOptions(selectTipo(), within(selectTipo()).getByRole('option', { name: 'Comercial' }))
       await user.selectOptions(selectTipoValor(), within(selectTipoValor()).getByRole('option', { name: 'Numeral' }))
       await user.click(botaoSalvar())
@@ -124,7 +124,7 @@ describe('F4.4 — FormularioApontamento (cadastro de apontamento)', () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
 
-      await user.type(campoNome(), 'Visitas')
+      await colar(user, campoNome(), 'Visitas')
       await user.selectOptions(selectTipoValor(), within(selectTipoValor()).getByRole('option', { name: 'Booleano' }))
       await user.click(botaoSalvar())
 
@@ -138,7 +138,7 @@ describe('F4.4 — FormularioApontamento (cadastro de apontamento)', () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
 
-      await user.type(campoNome(), 'Visitas')
+      await colar(user, campoNome(), 'Visitas')
       await user.selectOptions(selectTipo(), within(selectTipo()).getByRole('option', { name: 'Financeiro' }))
       await user.click(botaoSalvar())
 
@@ -182,7 +182,7 @@ describe('F4.4 — FormularioApontamento (cadastro de apontamento)', () => {
       const { onSalvar } = renderizar()
 
       await preencherValido(user)
-      await user.type(campoDescricao(), 'Clientes novos visitados no mês.')
+      await colar(user, campoDescricao(), 'Clientes novos visitados no mês.')
       await user.click(botaoSalvar())
 
       expect(onSalvar).toHaveBeenCalledTimes(1)
@@ -198,7 +198,7 @@ describe('F4.4 — FormularioApontamento (cadastro de apontamento)', () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
 
-      await user.type(campoNome(), 'Conciliação diária')
+      await colar(user, campoNome(), 'Conciliação diária')
       await user.selectOptions(selectTipo(), within(selectTipo()).getByRole('option', { name: 'Tecnologia da Informação' }))
       await user.selectOptions(selectTipoValor(), within(selectTipoValor()).getByRole('option', { name: 'Booleano' }))
       await user.click(botaoSalvar())
@@ -213,7 +213,7 @@ describe('F4.4 — FormularioApontamento (cadastro de apontamento)', () => {
       await preencherValido(user)
       await user.click(botaoSalvar())
 
-      const dados = onSalvar.mock.calls[0][0]
+      const dados = vi.mocked(onSalvar).mock.calls[0][0]
       expect([undefined, null, '']).toContain(dados.descricao)
     })
 

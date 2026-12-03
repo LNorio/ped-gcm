@@ -15,7 +15,7 @@ describe('RF-00 — Tela inicial', () => {
     vi.restoreAllMocks()
   })
 
-  it('sem sessão, abre na tela de login do PED', async () => {
+  it('sem sessão, abre na tela de login do PED (sem o cabeçalho antigo "PED / Sistema de Cadastro") e não chama a API', async () => {
     render(<App />)
 
     expect(
@@ -23,20 +23,8 @@ describe('RF-00 — Tela inicial', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
     expect(screen.getByText('Desenvolvido pelo Departamento de TI do Grupo Comercial Mariano')).toBeInTheDocument()
-  })
-
-  it('não mostra mais o cabeçalho antigo "PED / Sistema de Cadastro"', async () => {
-    render(<App />)
-
-    await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })
     expect(screen.queryByText('Sistema de Cadastro')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'PED' })).not.toBeInTheDocument()
-  })
-
-  it('sem sessão, não chama a API ao abrir', async () => {
-    render(<App />)
-
-    await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 })

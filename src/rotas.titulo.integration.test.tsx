@@ -17,8 +17,8 @@ import { usuarioRapido } from './test/usuario'
  * - página não encontrada (404): "Página não encontrada · PED".
  * Antes, o título era sempre "PED - Sistema de Cadastro" (`index.html`).
  *
- * Ao navegar pelas abas, o foco vai para o `<h1>` da página nova. O link "Pular para o conteúdo"
- * aparece no layout e leva o foco ao `<main>`.
+ * Ao navegar pelas abas, o foco vai para o `<h1>` da página nova. O link "Pular para o conteúdo" e os
+ * títulos das demais abas são cobertos no layout (`src/layout/LayoutPrincipal.acessibilidade.test.tsx`).
  */
 describe('F12.1 — Título do documento por rota e foco ao navegar (integração)', () => {
   let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
@@ -53,22 +53,6 @@ describe('F12.1 — Título do documento por rota e foco ao navegar (integraçã
     await waitFor(() => expect(document.title).toBe('Entrar · PED'))
   })
 
-  it('Início: título "Início · PED"', async () => {
-    comTokenSalvo()
-    renderizarApp('/')
-
-    await screen.findByRole('heading', { level: 1, name: 'Início' })
-    await waitFor(() => expect(document.title).toBe('Início · PED'))
-  })
-
-  it('abrir /tipos direto: título "Tipos · PED"', async () => {
-    comTokenSalvo()
-    renderizarApp('/tipos')
-
-    await screen.findByRole('heading', { level: 1, name: 'Tipos' })
-    await waitFor(() => expect(document.title).toBe('Tipos · PED'))
-  })
-
   it('URL inexistente (404): título "Página não encontrada · PED"', async () => {
     comTokenSalvo()
     renderizarApp('/nao-existe')
@@ -77,43 +61,22 @@ describe('F12.1 — Título do documento por rota e foco ao navegar (integraçã
     await waitFor(() => expect(document.title).toBe('Página não encontrada · PED'))
   })
 
-  it('do Início para Tipos pela aba: o título passa a "Tipos · PED" e o foco vai para o <h1> "Tipos"', async () => {
+  it('Início → Tipos → Início pelas abas: o título acompanha a página ("Início · PED", "Tipos · PED") e o foco vai para o <h1> da página nova', async () => {
     const user = usuarioRapido()
     comTokenSalvo()
     renderizarApp('/')
     await screen.findByRole('heading', { level: 1, name: 'Início' })
+    await waitFor(() => expect(document.title).toBe('Início · PED'))
+    const abas = () => within(screen.getByRole('navigation', { name: 'Abas' }))
 
-    await user.click(within(screen.getByRole('navigation', { name: 'Abas' })).getByRole('link', { name: /^Tipos/ }))
-
-    const titulo = await screen.findByRole('heading', { level: 1, name: 'Tipos' })
-    await waitFor(() => expect(titulo).toHaveFocus())
+    await user.click(abas().getByRole('link', { name: /^Tipos/ }))
+    const tipos = await screen.findByRole('heading', { level: 1, name: 'Tipos' })
+    await waitFor(() => expect(tipos).toHaveFocus())
     expect(document.title).toBe('Tipos · PED')
-  })
 
-  it('voltar ao Início pela aba leva o foco ao <h1> "Início" e o título a "Início · PED"', async () => {
-    const user = usuarioRapido()
-    comTokenSalvo()
-    renderizarApp('/tipos')
-    await screen.findByRole('heading', { level: 1, name: 'Tipos' })
-
-    await user.click(within(screen.getByRole('navigation', { name: 'Abas' })).getByRole('link', { name: /^Início/ }))
-
-    const titulo = await screen.findByRole('heading', { level: 1, name: 'Início' })
-    await waitFor(() => expect(titulo).toHaveFocus())
+    await user.click(abas().getByRole('link', { name: /^Início/ }))
+    const inicio = await screen.findByRole('heading', { level: 1, name: 'Início' })
+    await waitFor(() => expect(inicio).toHaveFocus())
     expect(document.title).toBe('Início · PED')
-  })
-
-  it('"Pular para o conteúdo" é o primeiro Tab da tela e leva o foco ao <main>', async () => {
-    const user = usuarioRapido()
-    comTokenSalvo()
-    renderizarApp('/tipos')
-    await screen.findByRole('heading', { level: 1, name: 'Tipos' })
-
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    await user.tab()
-    expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveFocus()
-    await user.keyboard('{Enter}')
-
-    expect(screen.getByRole('main')).toHaveFocus()
   })
 })

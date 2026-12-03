@@ -77,34 +77,28 @@ describe('F7.4 — FormularioDashboard: dados básicos do cadastro (RF-49, RF-54
   }
 
   describe('campos', () => {
-    it('tem Nome do dashboard, Periodicidade de lançamento, Pontuação base máxima, Indicador base da faixa, Fórmula de pontuação e Observação para a TI (opcional)', () => {
+    it('tem Nome, Periodicidade, Pontuação base máxima, Indicador base da faixa, Fórmula e Observação para a TI (opcional); obrigatórios (RF-49), placeholders do protótipo, as cinco periodicidades do RN-16 começando em Mensal e a dica da pontuação (RN-15)', () => {
       renderizar()
 
       for (const campo of [nome, periodicidade, pontuacao, indicadorBase, formula, observacao]) expect(campo()).toBeInTheDocument()
       expect(formula().tagName).toBe('TEXTAREA')
       expect(observacao().tagName).toBe('TEXTAREA')
       expect(pontuacao()).toHaveAttribute('inputmode', 'decimal')
-    })
 
-    it('Nome, Pontuação base máxima, Indicador base da faixa e Fórmula são obrigatórios; Observação para a TI não (RF-49)', () => {
-      renderizar()
-
+      // Nome, Pontuação base máxima, Indicador base da faixa e Fórmula são obrigatórios; Observação para a TI não.
       for (const campo of [nome, pontuacao, indicadorBase, formula]) expect(campo()).toHaveAttribute('aria-required', 'true')
       expect(observacao()).not.toHaveAttribute('aria-required', 'true')
-    })
-
-    it('placeholders do protótipo: "Ex.: PED Supervisor Comercial" no nome e "Ex.: 120" na pontuação', () => {
-      renderizar()
 
       expect(nome()).toHaveAttribute('placeholder', 'Ex.: PED Supervisor Comercial')
       expect(pontuacao()).toHaveAttribute('placeholder', 'Ex.: 120')
-    })
 
-    it('Periodicidade de lançamento oferece só as cinco periodicidades do RN-16 e começa em Mensal (sem "Selecione")', () => {
-      renderizar()
-
+      // Só as cinco periodicidades, sem "Selecione".
       expect(textos(periodicidade())).toEqual(['Mensal', 'Bimestral', 'Trimestral', 'Semestral', 'Anual'])
       expect(periodicidade()).toHaveValue('mensal')
+
+      // A pontuação explica que não muda depois do cadastro e que a soma dos pontos precisa ser igual a ela.
+      expect(pontuacao()).toHaveAccessibleDescription(expect.stringContaining(DICA_PONTUACAO))
+      expect(pontuacao()).not.toHaveAttribute('readonly')
     })
 
     it('ordem na tela: dados básicos (nome, periodicidade, pontuação), vínculo, "Indicadores vinculados", depois "Indicador base da faixa" e "Fórmula de pontuação", depois o bloco da tarefa', () => {
@@ -122,13 +116,6 @@ describe('F7.4 — FormularioDashboard: dados básicos do cadastro (RF-49, RF-54
       ]
       for (let i = 1; i < sequencia.length; i++) vemDepois(sequencia[i - 1], sequencia[i])
       expect(grupoIndicadores()).not.toContainElement(formula())
-    })
-
-    it('Pontuação base máxima explica que não muda depois do cadastro e que a soma dos pontos precisa ser igual a ela (RN-15)', () => {
-      renderizar()
-
-      expect(pontuacao()).toHaveAccessibleDescription(expect.stringContaining(DICA_PONTUACAO))
-      expect(pontuacao()).not.toHaveAttribute('readonly')
     })
 
     it('no cadastro, o botão principal é "Salvar e criar tarefa no Bitrix" (submit), sem "Ver prévia da tarefa", e há "Cancelar", que chama onCancelar', async () => {
@@ -172,24 +159,26 @@ describe('F7.4 — FormularioDashboard: dados básicos do cadastro (RF-49, RF-54
       expect(screen.getByText('Informe a fórmula de pontuação.')).toBeInTheDocument()
     })
 
-    it.each(['0', '-5', 'abc', '0,00'])('pontuação "%s" é recusada (deve ser maior que zero)', async (valor) => {
+    it('pontuação: "0", "-5", "abc" e "0,00" são recusadas (deve ser maior que zero); "120", "90,5" e "1.000" (formato pt-BR) são aceitas', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(pontuacao(), valor)
-      await user.click(enviar())
+      for (const [valor, aceita] of [
+        ['0', false],
+        ['-5', false],
+        ['abc', false],
+        ['0,00', false],
+        ['120', true],
+        ['90,5', true],
+        ['1.000', true],
+      ] as const) {
+        await user.clear(pontuacao())
+        await user.type(pontuacao(), valor)
+        await user.click(enviar())
 
-      expect(screen.getByText(ERRO_PONTUACAO)).toBeInTheDocument()
-    })
-
-    it.each(['120', '90,5', '1.000'])('pontuação "%s" (formato pt-BR) é aceita', async (valor) => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await user.type(pontuacao(), valor)
-      await user.click(enviar())
-
-      expect(screen.queryByText(ERRO_PONTUACAO)).not.toBeInTheDocument()
+        if (aceita) expect(screen.queryByText(ERRO_PONTUACAO), valor).not.toBeInTheDocument()
+        else expect(screen.getByText(ERRO_PONTUACAO), valor).toBeInTheDocument()
+      }
     })
 
     it('dados básicos válidos não mostram erros desses campos', async () => {
@@ -255,7 +244,7 @@ describe('F7.4 — FormularioDashboard: dados básicos do cadastro (RF-49, RF-54
       expect(screen.queryByText(ORIENTACAO_BASE)).not.toBeInTheDocument()
     })
 
-    it('as opções acompanham a lista: indicador vinculado depois também passa a ser opção, sem perder a base escolhida', async () => {
+    it('as opções acompanham a lista: indicador vinculado depois também vira opção sem perder a base; remover outro indicador mantém a base; remover todos volta a desabilitar o campo, vazio e com a orientação', async () => {
       const user = usuarioRapido()
       renderizar()
 
@@ -265,6 +254,18 @@ describe('F7.4 — FormularioDashboard: dados básicos do cadastro (RF-49, RF-54
 
       expect(textos(indicadorBase())).toEqual(['Selecione', 'Cobertura de visitas', 'Faturamento líquido mensal'])
       expect(indicadorBase()).toHaveValue('1')
+
+      await user.selectOptions(indicadorBase(), 'Faturamento líquido mensal')
+      await removerIndicador(user, 'Cobertura de visitas')
+
+      expect(indicadorBase()).toHaveValue('3')
+      expect(textos(indicadorBase())).toEqual(['Selecione', 'Faturamento líquido mensal'])
+
+      await removerIndicador(user, 'Faturamento líquido mensal')
+
+      expect(indicadorBase()).toBeDisabled()
+      expect(indicadorBase()).toHaveValue('')
+      expect(screen.getByText(ORIENTACAO_BASE)).toBeInTheDocument()
     })
 
     it('remover dos vinculados o indicador escolhido como base deixa o campo vazio, sem ele nas opções; ao salvar, aparece o erro obrigatório do campo', async () => {
@@ -288,42 +289,6 @@ describe('F7.4 — FormularioDashboard: dados básicos do cadastro (RF-49, RF-54
       expect(onSalvar).not.toHaveBeenCalled()
     })
 
-    it('remover outro indicador mantém o indicador base escolhido', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await escolherIndicador(user, 'Cobertura de visitas')
-      await escolherIndicador(user, 'Faturamento líquido mensal')
-      await user.selectOptions(indicadorBase(), 'Faturamento líquido mensal')
-      await removerIndicador(user, 'Cobertura de visitas')
-
-      expect(indicadorBase()).toHaveValue('3')
-      expect(textos(indicadorBase())).toEqual(['Selecione', 'Faturamento líquido mensal'])
-    })
-
-    it('remover todos os indicadores vinculados volta a desabilitar o campo, vazio e com a orientação', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await escolherIndicador(user, 'Cobertura de visitas')
-      await user.selectOptions(indicadorBase(), 'Cobertura de visitas')
-      await removerIndicador(user, 'Cobertura de visitas')
-
-      expect(indicadorBase()).toBeDisabled()
-      expect(indicadorBase()).toHaveValue('')
-      expect(screen.getByText(ORIENTACAO_BASE)).toBeInTheDocument()
-    })
-
-    it('com indicadores vinculados e sem base escolhida, enviar mostra "Selecione o indicador base da faixa." no campo', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-
-      await escolherIndicador(user, 'Cobertura de visitas')
-      await user.click(enviar())
-
-      expect(indicadorBase()).toHaveAccessibleDescription(expect.stringContaining(ERRO_BASE))
-      expect(onSalvar).not.toHaveBeenCalled()
-    })
   })
 
   describe('estados recebidos da página', () => {

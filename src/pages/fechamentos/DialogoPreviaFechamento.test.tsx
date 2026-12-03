@@ -20,7 +20,12 @@ import {
   simularUrlsDeObjeto,
   tituloPdf,
 } from '../../test/pdfFalsos'
-import { carregarFechamentoDominio, previaGerentesComEquipeApi } from '../../test/previaFalsos'
+import {
+  AVISO_DRG_API,
+  carregarFechamentoDominio,
+  previaComercialComResumoRealApi,
+  previaGerentesComEquipeApi,
+} from '../../test/previaFalsos'
 import { usuarioRapido } from '../../test/usuario'
 import { DialogoPreviaFechamento, type DialogoPreviaFechamentoProps } from './DialogoPreviaFechamento'
 
@@ -149,8 +154,17 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
     return elemento
   }
 
+  const TITULO_GERENTES = 'Pré-visualização — PED Gerentes · 11/2026'
+  const NOMES = ['Ana Souza', 'Bruno Lima', 'Márcia Lopes']
+
+  async function abrirGerentes() {
+    const resultado = renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
+    const atual = await esperarPrevia(TITULO_GERENTES)
+    return { ...resultado, atual }
+  }
+
   describe('carregamento', () => {
-    it('consulta a prévia do dashboard uma vez ao abrir e mostra "Calculando as imagens…" enquanto espera', async () => {
+    it('consulta a prévia uma vez ("Calculando as imagens…" enquanto espera) e mostra progresso, filiais, avisos e "Nada é gravado"', async () => {
       const { chamadas } = renderizar()
 
       expect(within(dialogo()).getByText('Calculando as imagens…')).toBeInTheDocument()
@@ -159,17 +173,22 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       const previas = chamadas.filter((c) => c.metodo === 'GET' && c.caminho === '/api/ped/fechamentos/1/previa')
       expect(previas).toHaveLength(1)
       expect(within(dialogo()).queryByText('Calculando as imagens…')).not.toBeInTheDocument()
-    })
-
-    it('nada é gravado: só há o GET da prévia e o diálogo diz "Nada é gravado na pré-visualização."', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = renderizar()
-      await esperarPrevia()
-
-      await user.click(within(dialogo()).getByRole('button', { name: 'Próxima imagem' }))
-
       expect(within(dialogo()).getByText('Nada é gravado na pré-visualização.')).toBeInTheDocument()
-      expect(naoGets(chamadas)).toHaveLength(0)
+      expect(within(dialogo()).getByText('Progresso de lançamentos: 5 de 6')).toBeInTheDocument()
+
+      // Filiais com quantidade de imagens, lançamentos, falta de faixas e a já encerrada (vínculo por filiais).
+      expect(opcoesFilial()).toEqual([
+        'Filial 100 · já encerrada',
+        'Filial 101 - CAMPO GRANDE · 1 imagem · lançamentos completos',
+        'Filial 102 - DOURADOS · 1 imagem · lançamentos pendentes · sem tabela de faixas',
+      ])
+      expect(within(filial()).getByRole('option', { name: 'Filial 100 · já encerrada' })).toBeDisabled()
+      // Começa na primeira filial com imagens.
+      expect(filial()).toHaveValue('101')
+      expect(within(dialogo()).getByText('1 nesta filial · 2 no total')).toBeInTheDocument()
+
+      expect(within(dialogo()).getByText(AVISO_PENDENCIAS('102'))).toBeInTheDocument()
+      expect(within(dialogo()).getByText(AVISO_SEM_FAIXAS('102'))).toBeInTheDocument()
     })
 
     it('erro da API aparece dentro do diálogo, sem a lista de imagens e sem o botão de encerrar', async () => {
@@ -180,104 +199,14 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       expect(within(dialogo()).queryByRole('button', { name: /^Encerrar e gerar/ })).not.toBeInTheDocument()
       expect(within(dialogo()).getByRole('button', { name: 'Fechar pré-visualização' })).toBeInTheDocument()
     })
-
-    it('mostra o progresso de lançamentos do dashboard', async () => {
-      renderizar()
-      await esperarPrevia()
-
-      expect(within(dialogo()).getByText('Progresso de lançamentos: 5 de 6')).toBeInTheDocument()
-    })
   })
 
-  describe('escolha da filial', () => {
-    it('lista as filiais com quantidade de imagens, lançamentos, falta de faixas e a já encerrada (vínculo por filiais)', async () => {
-      renderizar()
-      await esperarPrevia()
-
-      expect(opcoesFilial()).toEqual([
-        'Filial 100 · já encerrada',
-        'Filial 101 - CAMPO GRANDE · 1 imagem · lançamentos completos',
-        'Filial 102 - DOURADOS · 1 imagem · lançamentos pendentes · sem tabela de faixas',
-      ])
-      expect(within(filial()).getByRole('option', { name: 'Filial 100 · já encerrada' })).toBeDisabled()
-    })
-
-    it('começa na primeira filial com imagens e mostra a quantidade nesta filial e no total', async () => {
-      renderizar()
-      await esperarPrevia()
-
-      expect(filial()).toHaveValue('101')
-      expect(within(dialogo()).getByText('1 nesta filial · 2 no total')).toBeInTheDocument()
-      expect(imagem()).toHaveTextContent('Imagem da filial')
-    })
-
-    it('ao trocar a filial, mostra a lista e a primeira imagem da filial escolhida', async () => {
+  describe('imagens de filial (vínculo por filiais)', () => {
+    it('lista "Imagem" com "Imagem da filial", PED e pontuação; navegação entre filiais e troca de filial, sem gravar nada', async () => {
       const user = usuarioRapido()
-      renderizar()
+      const { chamadas } = renderizar()
       await esperarPrevia()
-
-      await user.selectOptions(filial(), '102')
-
-      expect(await pdfExibido(tituloPdf('102'))).toBeInTheDocument()
-      await abrirImagens(user)
-      expect(opcoesImagem()).toHaveLength(1)
-      // F7.16 (26/11/2026): a 102 vem com { calculada: false, motivo } — o motivo aparece no lugar de "Sem pontuação".
-      expect(opcaoImagem('Imagem da filial')).toHaveTextContent(`0,00% · Não calculada: ${MOTIVO_SEM_FAIXA}`)
-      expect(within(dialogo()).getByText('Imagem 2 de 2 · Filial 102')).toBeInTheDocument()
-    })
-
-    it('vínculo por cargos: várias imagens na mesma filial, contadas na opção e no total', async () => {
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-
-      const dialogoGerentes = dialogo('Pré-visualização — PED Gerentes · 11/2026')
-      const opcoes = within(within(dialogoGerentes).getByRole('combobox', { name: 'Filial' }))
-        .getAllByRole('option')
-        .map((opcao) => opcao.textContent)
-      expect(opcoes).toEqual([
-        'Filial 100 - MATRIZ · 3 imagens · lançamentos pendentes',
-        'Filial 102 - DOURADOS · 1 imagem · lançamentos pendentes · sem tabela de faixas',
-      ])
-      expect(within(dialogoGerentes).getByText('3 nesta filial · 4 no total')).toBeInTheDocument()
-    })
-  })
-
-  describe('lista pesquisável "Imagem" (no lugar da tabela e da busca — alteração de 17/11/2026)', () => {
-    it('não há mais a tabela "Imagens da filial", o botão "Visualizar" nem o campo "Buscar colaborador ou cargo"', async () => {
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-
-      expect(imagem()).toBeInTheDocument()
-      semTabelaNemBusca()
-    })
-
-    it('o campo "Imagem" não é editável: é um botão que mostra a imagem exibida; a busca só existe com o dropdown aberto', async () => {
-      const user = usuarioRapido()
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-
-      expect(imagem().tagName).toBe('BUTTON')
-      expect(imagem()).toHaveAttribute('aria-expanded', 'false')
-      expect(imagem()).toHaveTextContent('Ana Souza')
-      expect(within(dialogoAberto()).queryByRole('textbox')).not.toBeInTheDocument()
-      expect(within(dialogoAberto()).queryByRole('searchbox')).not.toBeInTheDocument()
-
-      await abrirImagens(user)
-
-      expect(imagem()).toHaveAttribute('aria-expanded', 'true')
-      expect(buscaImagem()).toHaveFocus()
-      expect(buscaImagem()).toHaveValue('')
-      expect(buscaImagem()).toHaveAttribute('placeholder', 'Buscar colaborador ou cargo')
-
-      await user.keyboard('{Escape}')
-      expect(within(dialogoAberto()).queryByRole('searchbox')).not.toBeInTheDocument()
-      expect(imagem()).toHaveFocus()
-    })
-
-    it('imagem de filial: rótulo "Imagem da filial" e descrição com PED e pontuação (ou "Não calculada: {motivo}")', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      await esperarPrevia()
+      // A tabela e a busca de colaborador deixaram de existir (alteração de 17/11/2026).
       semTabelaNemBusca()
 
       expect(imagem()).toHaveTextContent('Imagem da filial')
@@ -286,170 +215,7 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       expect(opcaoImagem('Imagem da filial')).toHaveTextContent('99,99% · 8.839,12')
       await user.keyboard('{Escape}')
 
-      await user.selectOptions(filial(), '102')
-      await abrirImagens(user)
-      expect(opcoesImagem()).toHaveLength(1)
-      // F7.16 (26/11/2026): a 102 vem com { calculada: false, motivo } — o motivo aparece no lugar de "Sem pontuação".
-      expect(opcaoImagem('Imagem da filial')).toHaveTextContent(`0,00% · Não calculada: ${MOTIVO_SEM_FAIXA}`)
-    })
-
-    it('vínculo por cargos: uma opção por colaborador da filial, na ordem da navegação, com cargo, PED e pontuação', async () => {
-      const user = usuarioRapido()
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-
-      expect(imagem()).toHaveTextContent('Ana Souza')
-      await abrirImagens(user)
-
-      expect(opcoesImagem()).toHaveLength(3)
-      expect(nomesNasOpcoes(['Ana Souza', 'Bruno Lima', 'Márcia Lopes'])).toEqual(['Ana Souza', 'Bruno Lima', 'Márcia Lopes'])
-      expect(opcaoImagem('Ana Souza')).toHaveTextContent('Gerente de Loja · 20,00% · 150,00')
-      expect(opcaoImagem('Bruno Lima')).toHaveTextContent('Subgerente · 35,50% · 266,25')
-      expect(opcaoImagem('Márcia Lopes')).toHaveTextContent('Gerente de Loja · 12,00% · 90,00')
-      // A imagem exibida é a opção selecionada.
-      expect(opcaoImagem('Ana Souza')).toHaveAttribute('aria-selected', 'true')
-      expect(opcaoImagem('Bruno Lima')).not.toHaveAttribute('aria-selected', 'true')
-    })
-
-    it('escolher uma opção (clique) exibe aquela imagem, atualiza a posição e o valor da lista', async () => {
-      const user = usuarioRapido()
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-      const atual = dialogo('Pré-visualização — PED Gerentes · 11/2026')
-
-      expect(await pdfExibido(tituloPdf('100', 'Ana Souza'), atual)).toBeInTheDocument()
-
-      await abrirImagens(user)
-      await user.click(opcaoImagem('Márcia Lopes'))
-
-      expect(await pdfExibido(tituloPdf('100', 'Márcia Lopes'), atual)).toBeInTheDocument()
-      expect(within(atual).getByText('Imagem 3 de 4 · Filial 100')).toBeInTheDocument()
-      expect(imagem()).toHaveTextContent('Márcia Lopes')
-      expect(within(atual).queryByRole('listbox')).not.toBeInTheDocument()
-
-      await abrirImagens(user)
-      expect(opcaoImagem('Márcia Lopes')).toHaveAttribute('aria-selected', 'true')
-      expect(opcaoImagem('Ana Souza')).not.toHaveAttribute('aria-selected', 'true')
-    })
-
-    it('a escolha também funciona pelo teclado (↓ e Enter)', async () => {
-      const user = usuarioRapido()
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-      const atual = dialogo('Pré-visualização — PED Gerentes · 11/2026')
-
-      await abrirImagens(user)
-      await user.keyboard('{ArrowDown}{Enter}')
-
-      expect(await pdfExibido(tituloPdf('100', 'Bruno Lima'), atual)).toBeInTheDocument()
-      expect(within(atual).getByText('Imagem 2 de 4 · Filial 100')).toBeInTheDocument()
-      expect(imagem()).toHaveTextContent('Bruno Lima')
-    })
-
-    it('Esc com a lista aberta fecha só a lista, sem fechar a pré-visualização', async () => {
-      const user = usuarioRapido()
-      const { onFechar } = renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-
-      await abrirImagens(user)
-      await user.keyboard('{Escape}')
-
-      expect(within(dialogoAberto()).queryByRole('listbox')).not.toBeInTheDocument()
-      expect(onFechar).not.toHaveBeenCalled()
-      expect(imagem()).toHaveTextContent('Ana Souza')
-    })
-  })
-
-  describe('busca de colaborador (nome ou cargo) na barra de pesquisa do dropdown "Imagem"', () => {
-    const NOMES = ['Ana Souza', 'Bruno Lima', 'Márcia Lopes']
-
-    async function abrirGerentes() {
-      const user = usuarioRapido()
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-      await abrirImagens(user)
-      return { user }
-    }
-
-    it('filtra pelo nome, sem diferenciar acentos e maiúsculas', async () => {
-      const { user } = await abrirGerentes()
-
-      await user.type(buscaImagem(), 'MARCIA')
-
-      expect(opcoesImagem()).toHaveLength(1)
-      expect(nomesNasOpcoes(NOMES)).toEqual(['Márcia Lopes'])
-    })
-
-    it('filtra pelo cargo', async () => {
-      const { user } = await abrirGerentes()
-
-      await user.type(buscaImagem(), 'subgerente')
-
-      expect(opcoesImagem()).toHaveLength(1)
-      expect(nomesNasOpcoes(NOMES)).toEqual(['Bruno Lima'])
-    })
-
-    it('sem resultado, mostra "Nenhum colaborador encontrado."; limpar a busca devolve a lista inteira', async () => {
-      const { user } = await abrirGerentes()
-
-      await user.type(buscaImagem(), 'zzz')
-      expect(within(dialogo('Pré-visualização — PED Gerentes · 11/2026')).getByText('Nenhum colaborador encontrado.')).toBeInTheDocument()
-
-      await user.clear(buscaImagem())
-      expect(nomesNasOpcoes(NOMES)).toEqual(NOMES)
-    })
-
-    it('buscar sem escolher (e sair com Esc) não troca a imagem exibida', async () => {
-      const { user } = await abrirGerentes()
-      const atual = dialogo('Pré-visualização — PED Gerentes · 11/2026')
-
-      await user.type(buscaImagem(), 'bruno')
-      await user.keyboard('{Escape}')
-
-      expect(imagem()).toHaveTextContent('Ana Souza')
-      expect(imagem()).not.toHaveTextContent('Bruno Lima')
-      expect(within(atual).getByText('Imagem 1 de 4 · Filial 100')).toBeInTheDocument()
-      expect(await pdfExibido(tituloPdf('100', 'Ana Souza'), atual)).toBeInTheDocument()
-    })
-
-    it('buscar e escolher com Enter exibe a imagem encontrada', async () => {
-      const { user } = await abrirGerentes()
-      const atual = dialogo('Pré-visualização — PED Gerentes · 11/2026')
-
-      await user.type(buscaImagem(), 'marcia{Enter}')
-
-      expect(await pdfExibido(tituloPdf('100', 'Márcia Lopes'), atual)).toBeInTheDocument()
-      expect(within(atual).getByText('Imagem 3 de 4 · Filial 100')).toBeInTheDocument()
-      expect(imagem()).toHaveTextContent('Márcia Lopes')
-      expect(imagem()).toHaveFocus()
-    })
-
-    it('a barra de pesquisa começa vazia a cada abertura do dropdown', async () => {
-      const { user } = await abrirGerentes()
-
-      await user.type(buscaImagem(), 'bruno')
-      await user.keyboard('{Escape}')
-      await abrirImagens(user)
-
-      expect(buscaImagem()).toHaveValue('')
-      expect(nomesNasOpcoes(NOMES)).toEqual(NOMES)
-    })
-
-    it('com só imagens de filial, a lista "Imagem" existe, sem o campo de busca fora do dropdown', async () => {
-      renderizar()
-      await esperarPrevia()
-
-      expect(imagem()).toBeInTheDocument()
-      expect(within(dialogo()).queryByRole('searchbox', { name: 'Buscar colaborador ou cargo' })).not.toBeInTheDocument()
-    })
-  })
-
-  describe('navegação entre todas as imagens do dashboard', () => {
-    it('mostra "Imagem 1 de 2 · Filial 101" e passa para a imagem da filial 102 em "Próxima imagem"', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      await esperarPrevia()
-
+      // Navegação: "Imagem X de N · Filial F", botões desabilitados nas pontas, passando de uma filial à outra.
       expect(within(dialogo()).getByText('Imagem 1 de 2 · Filial 101')).toBeInTheDocument()
       expect(await pdfExibido(tituloPdf('101'))).toBeInTheDocument()
       expect(within(dialogo()).getByRole('button', { name: 'Imagem anterior' })).toBeDisabled()
@@ -463,27 +229,99 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       expect(within(dialogo()).getByRole('button', { name: 'Próxima imagem' })).toBeDisabled()
 
       await user.click(within(dialogo()).getByRole('button', { name: 'Imagem anterior' }))
-
       expect(within(dialogo()).getByText('Imagem 1 de 2 · Filial 101')).toBeInTheDocument()
       expect(filial()).toHaveValue('101')
+
+      // Trocar a filial mostra a lista e a primeira imagem da filial escolhida.
+      await user.selectOptions(filial(), '102')
+
+      expect(await pdfExibido(tituloPdf('102'))).toBeInTheDocument()
+      expect(within(dialogo()).getByText('Imagem 2 de 2 · Filial 102')).toBeInTheDocument()
+      await abrirImagens(user)
+      expect(opcoesImagem()).toHaveLength(1)
+      // F7.16 (26/11/2026): a 102 vem com { calculada: false, motivo } — o motivo aparece no lugar de "Sem pontuação".
+      expect(opcaoImagem('Imagem da filial')).toHaveTextContent(`0,00% · Não calculada: ${MOTIVO_SEM_FAIXA}`)
+      expect(naoGets(chamadas)).toHaveLength(0)
+    })
+  })
+
+  describe('vínculo por cargos: lista pesquisável "Imagem" (no lugar da tabela e da busca — alteração de 17/11/2026)', () => {
+    it('filiais e avisos contam as várias imagens; o campo "Imagem" é um botão com uma opção por colaborador; Esc fecha só a lista', async () => {
+      const user = usuarioRapido()
+      const { atual, onFechar } = await abrirGerentes()
+
+      expect(within(within(atual).getByRole('combobox', { name: 'Filial' })).getAllByRole('option').map((o) => o.textContent)).toEqual([
+        'Filial 100 - MATRIZ · 3 imagens · lançamentos pendentes',
+        'Filial 102 - DOURADOS · 1 imagem · lançamentos pendentes · sem tabela de faixas',
+      ])
+      expect(within(atual).getByText('3 nesta filial · 4 no total')).toBeInTheDocument()
+      expect(within(atual).getByText(AVISO_PENDENCIAS('100, 102'))).toBeInTheDocument()
+      expect(within(atual).getByText(AVISO_SEM_FAIXAS('102'))).toBeInTheDocument()
+
+      semTabelaNemBusca()
+      expect(imagem().tagName).toBe('BUTTON')
+      expect(imagem()).toHaveAttribute('aria-expanded', 'false')
+      expect(imagem()).toHaveTextContent('Ana Souza')
+      expect(within(atual).queryByRole('textbox')).not.toBeInTheDocument()
+      expect(within(atual).queryByRole('searchbox')).not.toBeInTheDocument()
+
+      await abrirImagens(user)
+
+      expect(imagem()).toHaveAttribute('aria-expanded', 'true')
+      expect(buscaImagem()).toHaveFocus()
+      expect(buscaImagem()).toHaveValue('')
+      expect(buscaImagem()).toHaveAttribute('placeholder', 'Buscar colaborador ou cargo')
+      expect(opcoesImagem()).toHaveLength(3)
+      expect(nomesNasOpcoes(NOMES)).toEqual(NOMES)
+      expect(opcaoImagem('Ana Souza')).toHaveTextContent('Gerente de Loja · 20,00% · 150,00')
+      expect(opcaoImagem('Bruno Lima')).toHaveTextContent('Subgerente · 35,50% · 266,25')
+      expect(opcaoImagem('Márcia Lopes')).toHaveTextContent('Gerente de Loja · 12,00% · 90,00')
+      // A imagem exibida é a opção selecionada.
+      expect(opcaoImagem('Ana Souza')).toHaveAttribute('aria-selected', 'true')
+      expect(opcaoImagem('Bruno Lima')).not.toHaveAttribute('aria-selected', 'true')
+
+      await user.keyboard('{Escape}')
+      expect(within(atual).queryByRole('listbox')).not.toBeInTheDocument()
+      expect(within(atual).queryByRole('searchbox')).not.toBeInTheDocument()
+      expect(imagem()).toHaveFocus()
+      expect(imagem()).toHaveTextContent('Ana Souza')
+      expect(onFechar).not.toHaveBeenCalled()
     })
 
-    it('vínculo por cargos: percorre os colaboradores da filial 100 e segue para a 102', async () => {
+    it('escolha pelo teclado (↓ e Enter) e pelo clique; "Próxima imagem" percorre os colaboradores da filial 100 e segue para a 102', async () => {
       const user = usuarioRapido()
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
-      const atual = dialogo('Pré-visualização — PED Gerentes · 11/2026')
+      const { atual } = await abrirGerentes()
       const proxima = () => within(atual).getByRole('button', { name: 'Próxima imagem' })
 
-      await user.click(proxima())
+      expect(await pdfExibido(tituloPdf('100', 'Ana Souza'), atual)).toBeInTheDocument()
+
+      await abrirImagens(user)
+      await user.keyboard('{ArrowDown}{Enter}')
+      expect(await pdfExibido(tituloPdf('100', 'Bruno Lima'), atual)).toBeInTheDocument()
       expect(within(atual).getByText('Imagem 2 de 4 · Filial 100')).toBeInTheDocument()
       expect(imagem()).toHaveTextContent('Bruno Lima')
       expect(imagem()).not.toHaveTextContent('Ana Souza')
+
       await user.click(proxima())
+      expect(within(atual).getByText('Imagem 3 de 4 · Filial 100')).toBeInTheDocument()
       expect(imagem()).toHaveTextContent('Márcia Lopes')
       expect(imagem()).not.toHaveTextContent('Bruno Lima')
-      await user.click(proxima())
 
+      await abrirImagens(user)
+      await user.click(opcaoImagem('Ana Souza'))
+      expect(await pdfExibido(tituloPdf('100', 'Ana Souza'), atual)).toBeInTheDocument()
+      expect(within(atual).getByText('Imagem 1 de 4 · Filial 100')).toBeInTheDocument()
+      expect(imagem()).toHaveTextContent('Ana Souza')
+      expect(within(atual).queryByRole('listbox')).not.toBeInTheDocument()
+
+      await abrirImagens(user)
+      expect(opcaoImagem('Ana Souza')).toHaveAttribute('aria-selected', 'true')
+      expect(opcaoImagem('Márcia Lopes')).not.toHaveAttribute('aria-selected', 'true')
+      await user.keyboard('{Escape}')
+
+      await user.click(proxima())
+      await user.click(proxima())
+      await user.click(proxima())
       expect(within(atual).getByText('Imagem 4 de 4 · Filial 102')).toBeInTheDocument()
       expect(within(atual).getByRole('combobox', { name: 'Filial' })).toHaveValue('102')
       expect(await pdfExibido(tituloPdf('102', 'Diego Rocha'), atual)).toBeInTheDocument()
@@ -491,42 +329,52 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       expect(imagem()).toHaveTextContent('Diego Rocha')
       expect(proxima()).toBeDisabled()
     })
-  })
 
-  describe('avisos', () => {
-    it('avisa das filiais com lançamentos pendentes (congelados sem valor) e das filiais sem tabela de faixas', async () => {
-      renderizar()
-      await esperarPrevia()
+    it('busca por nome (sem acentos e maiúsculas) e por cargo, sem resultado, Esc sem trocar a imagem, vazia a cada abertura e Enter escolhe', async () => {
+      const user = usuarioRapido()
+      const { atual } = await abrirGerentes()
+      await abrirImagens(user)
 
-      expect(within(dialogo()).getByText(AVISO_PENDENCIAS('102'))).toBeInTheDocument()
-      expect(within(dialogo()).getByText(AVISO_SEM_FAIXAS('102'))).toBeInTheDocument()
-    })
+      await user.type(buscaImagem(), 'MARCIA')
+      expect(opcoesImagem()).toHaveLength(1)
+      expect(nomesNasOpcoes(NOMES)).toEqual(['Márcia Lopes'])
 
-    it('lista todas as filiais com pendências (vínculo por cargos: 100 e 102)', async () => {
-      renderizar({ fechamento: GERENTES }, { 2: previaGerentesComEquipeApi() })
-      await esperarPrevia('Pré-visualização — PED Gerentes · 11/2026')
+      await user.clear(buscaImagem())
+      await user.type(buscaImagem(), 'subgerente')
+      expect(opcoesImagem()).toHaveLength(1)
+      expect(nomesNasOpcoes(NOMES)).toEqual(['Bruno Lima'])
 
-      const atual = dialogo('Pré-visualização — PED Gerentes · 11/2026')
-      expect(within(atual).getByText(AVISO_PENDENCIAS('100, 102'))).toBeInTheDocument()
-      expect(within(atual).getByText(AVISO_SEM_FAIXAS('102'))).toBeInTheDocument()
-    })
+      await user.clear(buscaImagem())
+      await user.type(buscaImagem(), 'zzz')
+      expect(within(atual).getByText('Nenhum colaborador encontrado.')).toBeInTheDocument()
+      await user.clear(buscaImagem())
+      expect(nomesNasOpcoes(NOMES)).toEqual(NOMES)
 
-    it('sem pendências e com faixas, não mostra os avisos', async () => {
-      const previa = previaComercialApi()
-      previa.resumo['unidades com pendencias'] = []
-      previa.resumo['unidades sem tabela de faixas'] = []
-      renderizar({}, { 1: previa })
-      await esperarPrevia()
+      // Buscar sem escolher (e sair com Esc) não troca a imagem exibida.
+      await user.type(buscaImagem(), 'bruno')
+      await user.keyboard('{Escape}')
+      expect(imagem()).toHaveTextContent('Ana Souza')
+      expect(imagem()).not.toHaveTextContent('Bruno Lima')
+      expect(within(atual).getByText('Imagem 1 de 4 · Filial 100')).toBeInTheDocument()
+      expect(await pdfExibido(tituloPdf('100', 'Ana Souza'), atual)).toBeInTheDocument()
 
-      expect(within(dialogo()).queryByText(/^Filiais com lançamentos pendentes/)).not.toBeInTheDocument()
-      expect(within(dialogo()).queryByText(/^Filiais sem tabela de faixas/)).not.toBeInTheDocument()
+      // A barra de pesquisa começa vazia a cada abertura; buscar e escolher com Enter exibe a imagem encontrada.
+      await abrirImagens(user)
+      expect(buscaImagem()).toHaveValue('')
+      expect(nomesNasOpcoes(NOMES)).toEqual(NOMES)
+      await user.type(buscaImagem(), 'marcia{Enter}')
+
+      expect(await pdfExibido(tituloPdf('100', 'Márcia Lopes'), atual)).toBeInTheDocument()
+      expect(within(atual).getByText('Imagem 3 de 4 · Filial 100')).toBeInTheDocument()
+      expect(imagem()).toHaveTextContent('Márcia Lopes')
+      expect(imagem()).toHaveFocus()
     })
   })
 
   describe('encerrar a partir da prévia e fechar', () => {
-    it('"Encerrar e gerar 2 imagens" chama onEncerrar com a prévia carregada, sem gravar nada no diálogo', async () => {
+    it('"Encerrar e gerar 2 imagens" chama onEncerrar com a prévia carregada, sem gravar nada; "Fechar pré-visualização" e Esc chamam onFechar', async () => {
       const user = usuarioRapido()
-      const { chamadas, onEncerrar } = renderizar()
+      const { chamadas, onEncerrar, onFechar } = renderizar()
       await esperarPrevia()
 
       await user.click(within(dialogo()).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
@@ -536,16 +384,26 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       expect(previa.resumo.imagensAGerar).toBe(2)
       expect(previa.imagens.map((imagem) => imagem.chave)).toEqual(['filial:101', 'filial:102'])
       expect(naoGets(chamadas)).toHaveLength(0)
+
+      await user.click(within(dialogo()).getByRole('button', { name: 'Fechar pré-visualização' }))
+      expect(onFechar).toHaveBeenCalledTimes(1)
+
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(onFechar).toHaveBeenCalledTimes(2))
     })
 
-    it('com uma imagem a gerar, o botão fica no singular', async () => {
+    it('com uma imagem a gerar, o botão fica no singular; sem pendências e com faixas, não há os avisos', async () => {
       const previa = previaComercialApi()
       previa.imagens = previa.imagens.slice(0, 1)
       previa.resumo['imagens a gerar'] = 1
+      previa.resumo['unidades com pendencias'] = []
+      previa.resumo['unidades sem tabela de faixas'] = []
       renderizar({}, { 1: previa })
       await esperarPrevia()
 
       expect(within(dialogo()).getByRole('button', { name: 'Encerrar e gerar 1 imagem' })).toBeInTheDocument()
+      expect(within(dialogo()).queryByText(/^Filiais com lançamentos pendentes/)).not.toBeInTheDocument()
+      expect(within(dialogo()).queryByText(/^Filiais sem tabela de faixas/)).not.toBeInTheDocument()
     })
 
     it('sem imagens a gerar, explica que todas as unidades já foram encerradas e não oferece encerrar', async () => {
@@ -564,17 +422,76 @@ describe('F10.4 — DialogoPreviaFechamento (pré-visualização das imagens —
       ).toBeInTheDocument()
       expect(within(atual).queryByRole('button', { name: /^Encerrar e gerar/ })).not.toBeInTheDocument()
     })
+  })
 
-    it('"Fechar pré-visualização" e Esc chamam onFechar', async () => {
+  /**
+   * Resumo de 24/11/2026 (resposta do back-end de 25/11/2026,
+   * `docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md`, seções 2 e 4):
+   * - "Progresso da filial {código}: {preenchidos} de {total}" (inteiros com `formatarInteiro`) para a filial
+   *   escolhida, além do progresso do dashboard; sem o campo, ou sem a filial nele, nada aparece;
+   * - cada item de `resumo.avisos` (hoje só o do DRG) aparece **uma vez**, no topo, junto dos avisos de
+   *   pendências e de falta de faixas; o texto idêntico em `imagens[].avisos` é ocultado da imagem.
+   */
+  describe('progresso por filial e aviso geral do DRG (resumo de 24/11/2026)', () => {
+    function renderizarResumoReal(previa = previaComercialComResumoRealApi()) {
+      return renderizar({}, { 1: previa as unknown as PreviaFechamentoApiFalsa })
+    }
+
+    it('progresso da filial escolhida acompanha a navegação e a troca de filial; o aviso do DRG aparece uma vez, no topo', async () => {
       const user = usuarioRapido()
-      const { onFechar } = renderizar()
+      renderizarResumoReal()
       await esperarPrevia()
 
-      await user.click(within(dialogo()).getByRole('button', { name: 'Fechar pré-visualização' }))
-      expect(onFechar).toHaveBeenCalledTimes(1)
+      expect(filial()).toHaveValue('101')
+      expect(within(dialogo()).getByText('Progresso da filial 101: 3 de 3')).toBeInTheDocument()
+      expect(within(dialogo()).getByText('Progresso de lançamentos: 5 de 6')).toBeInTheDocument()
+      expect(within(dialogo()).getAllByText(AVISO_DRG_API)).toHaveLength(1)
+      const aviso = within(dialogo()).getByText(AVISO_DRG_API)
+      const pendencias = within(dialogo()).getByText(/^Filiais com lançamentos pendentes: 102\./)
+      expect(aviso.compareDocumentPosition(filial()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(pendencias.compareDocumentPosition(filial()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-      await user.keyboard('{Escape}')
-      await waitFor(() => expect(onFechar).toHaveBeenCalledTimes(2))
+      await user.click(within(dialogo()).getByRole('button', { name: 'Próxima imagem' }))
+      expect(await pdfExibido(tituloPdf('102'))).toBeInTheDocument()
+      expect(within(dialogo()).getByText('Progresso da filial 102: 2 de 3')).toBeInTheDocument()
+      expect(within(dialogo()).getAllByText(AVISO_DRG_API)).toHaveLength(1)
+
+      await user.selectOptions(filial(), '101')
+      expect(await within(dialogo()).findByText('Progresso da filial 101: 3 de 3')).toBeInTheDocument()
+      expect(within(dialogo()).queryByText('Progresso da filial 102: 2 de 3')).not.toBeInTheDocument()
+    })
+
+    it('contagens com milhar em pt-BR (formatarInteiro)', async () => {
+      renderizarResumoReal(previaComercialComResumoRealApi([{ filial: '101', 'nome filial': 'CAMPO GRANDE', preenchidos: 1234, total: 2000 }]))
+      await esperarPrevia()
+
+      expect(within(dialogo()).getByText('Progresso da filial 101: 1.234 de 2.000')).toBeInTheDocument()
+    })
+
+    it('sem a filial escolhida no campo, não mostra o progresso da filial; a outra filial mostra', async () => {
+      const user = usuarioRapido()
+      renderizarResumoReal(previaComercialComResumoRealApi([{ filial: '102', 'nome filial': 'DOURADOS', preenchidos: 2, total: 3 }]))
+      await esperarPrevia()
+
+      expect(within(dialogo()).queryByText(/^Progresso da filial/)).not.toBeInTheDocument()
+
+      await user.selectOptions(filial(), '102')
+
+      expect(await within(dialogo()).findByText('Progresso da filial 102: 2 de 3')).toBeInTheDocument()
+    })
+
+    it.each([
+      ['lista vazia', []],
+      ['ausente', undefined],
+    ])('sem o campo (%s), nenhum progresso de filial aparece; o do dashboard continua', async (_caso, progresso) => {
+      const api = previaComercialComResumoRealApi()
+      if (progresso === undefined) delete api.resumo['progresso por filial']
+      else api.resumo['progresso por filial'] = progresso
+      renderizarResumoReal(api)
+      await esperarPrevia()
+
+      expect(within(dialogo()).queryByText(/^Progresso da filial/)).not.toBeInTheDocument()
+      expect(within(dialogo()).getByText('Progresso de lançamentos: 5 de 6')).toBeInTheDocument()
     })
   })
 })

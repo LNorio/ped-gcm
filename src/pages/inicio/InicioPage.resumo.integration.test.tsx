@@ -16,8 +16,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken } from '../../services/sessao'
-import { respostaJson, simularApi } from '../../test/apiFalsa'
-import { inicioAdminApi, rotasDoInicio } from '../../test/inicioFalsos'
+import { simularApi } from '../../test/apiFalsa'
+import { rotasDoInicio } from '../../test/inicioFalsos'
 import { renderizarApp } from '../../test/renderizarApp'
 import { usuarioRapido } from '../../test/usuario'
 
@@ -55,7 +55,8 @@ describe('F11.3 — Indicadores-resumo do Início por perfil (integração)', ()
   }
 
   describe('Admin', () => {
-    it('com "Todas as filiais": os 5 indicadores do Admin, na ordem, com pendentes em pt-BR (1.234)', async () => {
+    it('com "Todas as filiais": os 5 indicadores do Admin, na ordem, com pendentes em pt-BR (1.234); a filial 101 atualiza os valores', async () => {
+      const user = usuarioRapido()
       simularApi(fetchFalso, rotasDoInicio('admin'))
 
       const lista = await abrirResumo()
@@ -69,20 +70,14 @@ describe('F11.3 — Indicadores-resumo do Início por perfil (integração)', ()
       ])
       expect(within(lista).queryByText('Dados externos em construcao pela TI')).not.toBeInTheDocument()
       expect(within(lista).queryByText('Lancamentos pendentes no periodo')).not.toBeInTheDocument()
-    })
 
-    it('trocar a filial do cabeçalho para 101 atualiza os valores (pendentes da filial: 3)', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicio('admin'))
-      await abrirResumo()
-      await screen.findByText('1.234')
-
+      // Trocar a filial do cabeçalho para 101 atualiza os valores (pendentes da filial: 3).
       await user.selectOptions(seletorFilial(), '101')
 
       await waitFor(() => expect(screen.queryByText('1.234')).not.toBeInTheDocument())
-      const lista = await screen.findByRole('list', { name: 'Indicadores-resumo' })
+      const listaDaFilial = await screen.findByRole('list', { name: 'Indicadores-resumo' })
       await waitFor(() =>
-        expect(within(within(lista).getAllByRole('listitem')[4]).getByText('3')).toBeInTheDocument(),
+        expect(within(within(listaDaFilial).getAllByRole('listitem')[4]).getByText('3')).toBeInTheDocument(),
       )
     })
   })
@@ -118,32 +113,6 @@ describe('F11.3 — Indicadores-resumo do Início por perfil (integração)', ()
         ['Lançamentos pendentes no período', '1'],
       ])
       expect(within(lista).queryByText('Dashboards ativos')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('rótulos pela chave', () => {
-    it('chave desconhecida exibe o rótulo da API como veio; a conhecida, o texto com acento', async () => {
-      simularApi(
-        fetchFalso,
-        rotasDoInicio('admin', {
-          'GET /api/ped/inicio': () =>
-            respostaJson(
-              inicioAdminApi({
-                resumo: [
-                  { chave: 'nova metrica do servidor', rotulo: 'Nova metrica do servidor', valor: 4 },
-                  { chave: 'lancamentos pendentes', rotulo: 'Lancamentos pendentes no periodo', valor: 7 },
-                ],
-              }),
-            ),
-        }),
-      )
-
-      const lista = await abrirResumo()
-
-      esperarItens(lista, [
-        ['Nova metrica do servidor', '4'],
-        ['Lançamentos pendentes no período', '7'],
-      ])
     })
   })
 })

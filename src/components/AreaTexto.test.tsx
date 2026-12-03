@@ -1,32 +1,27 @@
 import { render, screen } from '@testing-library/react'
-import { usuarioRapido } from '../test/usuario'
+import { colar, usuarioRapido } from '../test/usuario'
 import { describe, expect, it, vi } from 'vitest'
 import { AreaTexto } from './AreaTexto'
 
 describe('F1.6 — Componentes base: AreaTexto', () => {
-  it('associa o rótulo ao textarea', () => {
-    render(<AreaTexto rotulo="Descrição" />)
-
-    const area = screen.getByLabelText('Descrição')
-    expect(area.tagName).toBe('TEXTAREA')
-  })
-
-  it('repassa atributos nativos (placeholder, rows, required, maxLength)', () => {
+  it('associa o rótulo ao textarea e repassa atributos nativos (placeholder, rows, required, maxLength)', () => {
     render(<AreaTexto rotulo="Comentários" placeholder="Descreva" rows={4} required maxLength={500} />)
 
     const area = screen.getByLabelText(/Comentários/)
+    expect(area.tagName).toBe('TEXTAREA')
     expect(area).toHaveAttribute('placeholder', 'Descreva')
     expect(area).toHaveAttribute('rows', '4')
     expect(area).toBeRequired()
     expect(area).toHaveAttribute('maxlength', '500')
+    expect(area).not.toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('chama onChange ao digitar', async () => {
+  it('chama onChange ao preencher', async () => {
     const user = usuarioRapido()
     const onChange = vi.fn()
     render(<AreaTexto rotulo="Motivo" onChange={onChange} />)
 
-    await user.type(screen.getByLabelText('Motivo'), 'digitação errada')
+    await colar(user, screen.getByLabelText('Motivo'), 'digitação errada')
 
     expect(onChange).toHaveBeenCalled()
     expect(screen.getByLabelText('Motivo')).toHaveValue('digitação errada')
@@ -39,11 +34,5 @@ describe('F1.6 — Componentes base: AreaTexto', () => {
     expect(screen.getByText('Informe o motivo da correção')).toBeInTheDocument()
     expect(area).toHaveAttribute('aria-invalid', 'true')
     expect(area).toHaveAccessibleDescription('Informe o motivo da correção')
-  })
-
-  it('não marca inválido sem erro', () => {
-    render(<AreaTexto rotulo="Motivo" />)
-
-    expect(screen.getByLabelText('Motivo')).not.toHaveAttribute('aria-invalid', 'true')
   })
 })

@@ -5,6 +5,7 @@ import { limparToken, obterToken } from '../../services/sessao'
 import { acessoApi, respostaJson, simularApi } from '../../test/apiFalsa'
 import { rotaInicioFalsa } from '../../test/inicioFalsos'
 import { renderizarApp } from '../../test/renderizarApp'
+import { colar } from '../../test/usuario'
 
 /**
  * F2.2 (alteração de 12/11/2026) — limite de tentativas de login, fluxo completo
@@ -67,8 +68,8 @@ describe('F2.2 — Tela de login: limite de tentativas (integração: 429 da API
 
   /** Digita com o relógio real, liga o relógio falso e envia. */
   async function preencherEEntrar(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByLabelText('Usuário'), 'fulano')
-    await user.type(screen.getByLabelText('Senha'), 'segredo')
+    await colar(user, screen.getByLabelText('Usuário'), 'fulano')
+    await colar(user, screen.getByLabelText('Senha'), 'segredo')
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
     await clicar('Entrar')
   }
@@ -78,7 +79,7 @@ describe('F2.2 — Tela de login: limite de tentativas (integração: 429 da API
     await processarRede()
   }
 
-  it('429 com "segundos para tentar novamente": mensagem da API, botão "Aguarde 42 s" e contagem até liberar', async () => {
+  it('429 com "segundos para tentar novamente": mensagem da API, botão "Aguarde 42 s" e contagem até liberar, sem reenviar POST /api/valida-usuario sozinho nem por clique ou Enter durante o bloqueio', async () => {
     const chamadas = simularApi(fetchFalso, { 'POST /api/valida-usuario': () => resposta429(42, '42') })
     const user = await abrirLoginComRelogioFalso()
 
@@ -90,6 +91,11 @@ describe('F2.2 — Tela de login: limite de tentativas (integração: 429 da API
     expect(screen.getByRole('heading', { name: TITULO_LOGIN })).toBeInTheDocument()
     expect(obterToken()).toBeNull()
 
+    await clicar('Aguarde 42 s')
+    // Enter num campo = envio implícito do formulário.
+    fireEvent.submit(screen.getByLabelText('Senha').closest('form')!)
+    await processarRede()
+
     await avancar(41_000)
     expect(screen.getByRole('button', { name: 'Aguarde 1 s' })).toBeDisabled()
 
@@ -97,45 +103,25 @@ describe('F2.2 — Tela de login: limite de tentativas (integração: 429 da API
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
     expect(screen.queryByText(/^Tente novamente em/)).not.toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_429_API)
+
+    await avancar(60_000)
+    await processarRede()
     expect(chamadas).toHaveLength(1)
   })
 
-  it('sem o campo no corpo, usa o cabeçalho Retry-After', async () => {
-    simularApi(fetchFalso, { 'POST /api/valida-usuario': () => resposta429(null, '30') })
+  it.each([
+    ['usa o cabeçalho Retry-After', '30', 30],
+    ['e sem Retry-After, bloqueia por 60 s', null, 60],
+  ] as const)('sem o campo no corpo, %s', async (_caso, retryAfter, segundos) => {
+    simularApi(fetchFalso, { 'POST /api/valida-usuario': () => resposta429(null, retryAfter) })
     const user = await abrirLoginComRelogioFalso()
 
     await preencherEEntrar(user)
 
-    expect(screen.getByRole('button', { name: 'Aguarde 30 s' })).toBeDisabled()
-    expect(screen.getByText('Tente novamente em 30 s.')).toBeInTheDocument()
-  })
+    expect(screen.getByRole('button', { name: `Aguarde ${segundos} s` })).toBeDisabled()
+    expect(screen.getByText(`Tente novamente em ${segundos} s.`)).toBeInTheDocument()
 
-  it('sem o campo no corpo e sem Retry-After, bloqueia por 60 s', async () => {
-    simularApi(fetchFalso, { 'POST /api/valida-usuario': () => resposta429(null, null) })
-    const user = await abrirLoginComRelogioFalso()
-
-    await preencherEEntrar(user)
-
-    expect(screen.getByRole('button', { name: 'Aguarde 60 s' })).toBeDisabled()
-
-    await avancar(60_000)
-    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
-  })
-
-  it('não reenvia POST /api/valida-usuario sozinho, nem por clique ou Enter durante o bloqueio', async () => {
-    const chamadas = simularApi(fetchFalso, { 'POST /api/valida-usuario': () => resposta429(42, '42') })
-    const user = await abrirLoginComRelogioFalso()
-
-    await preencherEEntrar(user)
-    await clicar('Aguarde 42 s')
-    // Enter num campo = envio implícito do formulário.
-    fireEvent.submit(screen.getByLabelText('Senha').closest('form')!)
-    await processarRede()
-    await avancar(42_000)
-    await avancar(60_000)
-    await processarRede()
-
-    expect(chamadas.filter((c) => c.caminho === '/api/valida-usuario')).toHaveLength(1)
+    await avancar(segundos * 1000)
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
   })
 

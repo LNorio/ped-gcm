@@ -7,7 +7,7 @@ import { FILIAIS, acessoFalso } from './test/sessaoFalsa'
 import { respostaJson, simularApi, type ChamadaRegistrada } from './test/apiFalsa'
 import { rotasDoInicio } from './test/inicioFalsos'
 import { renderizarApp } from './test/renderizarApp'
-import { usuarioRapido } from './test/usuario'
+import { colar, usuarioRapido } from './test/usuario'
 
 // Espiona a pré-consulta do Início mantendo o comportamento real (o InicioPage a reexporta deste módulo).
 vi.mock('./pages/inicio/consultasInicio', async (importOriginal) => {
@@ -81,8 +81,8 @@ describe('F2.3 — Antecipação das consultas da rota aberta (AntecipacaoDaRota
     renderizarApp('/')
     await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })
 
-    await user.type(screen.getByLabelText('Usuário'), 'fulano')
-    await user.type(screen.getByLabelText('Senha'), 'segredo')
+    await colar(user, screen.getByLabelText('Usuário'), 'fulano')
+    await colar(user, screen.getByLabelText('Senha'), 'segredo')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()

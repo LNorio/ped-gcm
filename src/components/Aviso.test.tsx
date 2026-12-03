@@ -3,19 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { Aviso } from './Aviso'
 
 describe('F1.6 — Componentes base: Aviso (nota)', () => {
-  it('exibe o conteúdo como nota informativa por padrão', () => {
-    render(<Aviso>Os 7 tipos fixos não podem ser excluídos.</Aviso>)
+  it('exibe o conteúdo e o título como nota informativa por padrão', () => {
+    render(<Aviso titulo="Atenção">Os 7 tipos fixos não podem ser excluídos.</Aviso>)
 
     const aviso = screen.getByRole('note')
     expect(aviso).toHaveTextContent('Os 7 tipos fixos não podem ser excluídos.')
     expect(aviso).toHaveClass('aviso', 'aviso--info')
-  })
-
-  it('exibe o título quando informado', () => {
-    render(<Aviso titulo="Atenção">Somente um período fica aberto por vez.</Aviso>)
-
     expect(screen.getByText('Atenção')).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('Somente um período fica aberto por vez.')
   })
 
   it.each(['info', 'alerta', 'sucesso'] as const)('tipo "%s" é uma nota com a classe correspondente', (tipo) => {

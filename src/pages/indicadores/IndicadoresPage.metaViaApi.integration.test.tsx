@@ -1,38 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken } from '../../services/sessao'
-import {
-  FILIAIS_API,
-  acessoApi,
-  cabecalhoDaChamada,
-  corpoDaChamada,
-  respostaJson,
-  simularApi,
-  type ChamadaRegistrada,
-} from '../../test/apiFalsa'
-import { TIPOS_DO_USUARIO_API, apontamentosApi, rotaListarApontamentos } from '../../test/apontamentosFalsos'
-import {
-  dadosExternosApi,
-  identificadoresApi,
-  rotaListarDadosExternos,
-  variaveisIntegracaoApi,
-} from '../../test/dadosExternosFalsos'
-import {
-  ENTRADA_META_VIA_API,
-  INDICADOR_DEVOLUCOES_API,
-  INDICADOR_META_API_PENDENTE_API,
-  SAIDA_META_VIA_API,
-  URL_META_VIA_API,
-  indicadoresComMetaViaApiApi,
-  integracaoMetaPendenteApi,
-  respostaIndicadorApi,
-  rotaListarIndicadoresComIntegracao,
-  type CorpoIntegracaoIndicadorApiFalso,
-  type IndicadorApiFalso,
-} from '../../test/indicadoresFalsos'
+import { acessoApi, cabecalhoDaChamada, type ChamadaRegistrada, corpoDaChamada, FILIAIS_API, respostaJson, simularApi } from '../../test/apiFalsa'
+import { apontamentosApi, rotaListarApontamentos, TIPOS_DO_USUARIO_API } from '../../test/apontamentosFalsos'
+import { dadosExternosApi, identificadoresApi, rotaListarDadosExternos, variaveisIntegracaoApi } from '../../test/dadosExternosFalsos'
+import { comoValidadorRecebe, type CorpoIntegracaoIndicadorApiFalso, ENTRADA_META_VIA_API, ERRO_ULTIMA_CONSULTA_META, INDICADOR_DEVOLUCOES_API, INDICADOR_META_API_PENDENTE_API, type IndicadorApiFalso, indicadoresComExecutorApi, indicadoresComMetaViaApiApi, indicadoresComSaidaPorTiposApi, integracaoMetaPendenteApi, META_VIA_API_COMPLETA, respostaIndicadorApi, rotaListarIndicadoresComFonteDaMeta, rotaListarIndicadoresComIntegracao, SAIDA_META_COM_COMPETENCIA, SAIDA_META_VIA_API, SAIDA_META_VIA_API_ANTIGA, URL_META_VIA_API } from '../../test/indicadoresFalsos'
 import { escolherAcao, itensDoMenuAcoes, rotuloAcoesIndicador } from '../../test/menuAcoes'
 import { renderizarApp } from '../../test/renderizarApp'
-import { type Usuario, colar, usuarioRapido } from '../../test/usuario'
+import { colar, type Usuario, usuarioRapido } from '../../test/usuario'
 import { MODELO_JSON_ENTRADA } from '../../utils/integracao/modelos'
 
 /**
@@ -187,8 +162,7 @@ describe('F6.11 — Meta buscada via API (integração: /indicadores)', () => {
   }
 
   describe('listagem e menu de ações', () => {
-    it('Admin: etiqueta "Integração pendente (TI)" e coluna Meta "Via API"; menu "Preencher integração" (pendente) e "Configurações" (configurada)', async () => {
-      const user = usuarioRapido()
+    it('Admin: etiqueta "Integração pendente (TI)" e coluna Meta "Via API"', async () => {
       simular()
       await abrirTela()
 
@@ -196,6 +170,12 @@ describe('F6.11 — Meta buscada via API (integração: /indicadores)', () => {
       expect(within(linha('Margem com meta da TI')).queryByText('Integração pendente (TI)')).not.toBeInTheDocument()
       expect(within(linha('Faturamento com meta da TI')).getByText('Via API')).toBeInTheDocument()
       expect(within(linha('Margem com meta da TI')).getByText('Via API')).toBeInTheDocument()
+    })
+
+    it('Admin: menu "Preencher integração" (pendente) e "Configurações" (configurada)', async () => {
+      const user = usuarioRapido()
+      simular()
+      await abrirTela()
 
       expect(await itensDoMenuAcoes(user, rotuloAcoesIndicador('Faturamento com meta da TI'))).toEqual([
         'Ver detalhes',
@@ -448,6 +428,298 @@ describe('F6.11 — Meta buscada via API (integração: /indicadores)', () => {
 
       const dialogo = screen.getByRole('dialog', { name: 'Definir meta' })
       expect(within(dialogo).getByRole('checkbox', { name: BUSCAR_VIA_API })).not.toBeChecked()
+    })
+  })
+})
+
+describe('F6.11 — Executor das integrações (integração: /indicadores)', () => {
+  let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    limparToken()
+    sessionStorage.setItem('ped.token', 'token-salvo')
+    vi.stubEnv('VITE_API_URL', undefined)
+    fetchFalso = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  function simular(perfil: 'admin' | 'validador' = 'admin') {
+    const acesso = acessoApi({ perfil, tipos: TIPOS_DO_USUARIO_API, 'todas as filiais': true, filiais: FILIAIS_API })
+    const lista = () => (perfil === 'admin' ? indicadoresComExecutorApi() : indicadoresComExecutorApi().map(comoValidadorRecebe))
+    return simularApi(fetchFalso, {
+      'GET /api/ped/acesso': () => respostaJson(acesso),
+      [`GET ${ROTA}`]: rotaListarIndicadoresComFonteDaMeta(lista, META_VIA_API_COMPLETA),
+      'GET /api/ped/apontamentos': rotaListarApontamentos(apontamentosApi),
+      'GET /api/ped/dados-externos-cadastro': rotaListarDadosExternos(dadosExternosApi),
+    })
+  }
+
+  const tabela = () => screen.getByRole('table', { name: 'Indicadores' })
+  const linha = (nome: string) => within(tabela()).getByText(nome).closest('tr')!
+  /** Etiquetas da coluna Nome (a coluna Composição também usa etiquetas). */
+  const etiquetas = (nome: string) =>
+    [...within(linha(nome)).getAllByRole('cell')[0].querySelectorAll('.etiqueta')].map((e) => e.textContent?.trim())
+
+  async function abrirTela() {
+    renderizarApp('/indicadores')
+    await within(await screen.findByRole('table', { name: 'Indicadores' })).findByText('Ticket com meta da TI')
+  }
+
+  async function verDetalhes(user: Usuario, nome: string): Promise<HTMLElement> {
+    await escolherAcao(user, rotuloAcoesIndicador(nome), 'Ver detalhes')
+    const proxima = linha(nome).nextElementSibling as HTMLElement | null
+    if (!proxima || !proxima.classList.contains('tabela__detalhes')) throw new Error(`Detalhes de "${nome}" não foram abertos`)
+    return proxima
+  }
+
+  function valorDetalhe(detalhes: HTMLElement, rotulo: string): HTMLElement {
+    const termo = within(detalhes).getByText(rotulo, { selector: 'dt' })
+    return termo.nextElementSibling as HTMLElement
+  }
+
+  describe('Admin', () => {
+    it('consultado: "Última consulta" 11/11/2026 02:30, "Meta pendente em 2 filiais" e sem "Definir metas pendentes"', async () => {
+      const user = usuarioRapido()
+      simular()
+      await abrirTela()
+
+      expect(etiquetas('Ticket com meta da TI')).toEqual(['Meta pendente em 2 filiais'])
+      expect(await itensDoMenuAcoes(user, rotuloAcoesIndicador('Ticket com meta da TI'))).not.toContain('Definir metas pendentes')
+
+      const detalhes = await verDetalhes(user, 'Ticket com meta da TI')
+      expect(valorDetalhe(detalhes, 'Última consulta')).toHaveTextContent(/^11\/11\/2026 02:30$/)
+      expect(within(detalhes).queryByText('Erro da última consulta', { selector: 'dt' })).not.toBeInTheDocument()
+    })
+
+    it('com erro: etiqueta "Erro na consulta da meta" e, nos detalhes, a última consulta bem-sucedida e o erro', async () => {
+      const user = usuarioRapido()
+      simular()
+      await abrirTela()
+
+      expect(etiquetas('Positivação com meta da TI')).toEqual(['Erro na consulta da meta'])
+
+      const detalhes = await verDetalhes(user, 'Positivação com meta da TI')
+      expect(valorDetalhe(detalhes, 'Última consulta')).toHaveTextContent(/^10\/11\/2026 02:30$/)
+      expect(valorDetalhe(detalhes, 'Erro da última consulta')).toHaveTextContent(ERRO_ULTIMA_CONSULTA_META)
+    })
+
+    it('aguardando a primeira consulta: "Nenhuma consulta ainda"', async () => {
+      const user = usuarioRapido()
+      simular()
+      await abrirTela()
+
+      const detalhes = await verDetalhes(user, 'Novos clientes com meta da TI')
+
+      expect(valorDetalhe(detalhes, 'Última consulta')).toHaveTextContent(/^Nenhuma consulta ainda$/)
+    })
+  })
+
+  describe('Validador', () => {
+    it('vê as etiquetas (situação e filiais sem meta), mas não "Última consulta" nem "Erro da última consulta"', async () => {
+      const user = usuarioRapido()
+      simular('validador')
+      await abrirTela()
+
+      expect(etiquetas('Ticket com meta da TI')).toEqual(['Meta pendente em 2 filiais'])
+      expect(etiquetas('Positivação com meta da TI')).toEqual(['Erro na consulta da meta'])
+      expect(await itensDoMenuAcoes(user, rotuloAcoesIndicador('Ticket com meta da TI'))).not.toContain('Definir metas pendentes')
+
+      for (const nome of ['Ticket com meta da TI', 'Positivação com meta da TI']) {
+        const detalhes = await verDetalhes(user, nome)
+        expect(within(detalhes).queryByText('Última consulta', { selector: 'dt' })).not.toBeInTheDocument()
+        expect(within(detalhes).queryByText('Erro da última consulta', { selector: 'dt' })).not.toBeInTheDocument()
+        expect(within(detalhes).queryByText(ERRO_ULTIMA_CONSULTA_META)).not.toBeInTheDocument()
+      }
+    })
+  })
+})
+const SAIDA_COM_COMPETENCIA_TEXTO = JSON.stringify(SAIDA_META_COM_COMPETENCIA, null, 2)
+const SAIDA_ANTIGA_TEXTO = JSON.stringify(SAIDA_META_VIA_API_ANTIGA, null, 2)
+const SAIDA_NOVA_DIGITADA = '{ "codfil": "string", "metVlr": "number" }'
+
+type NomeDaLista = 'Campo da filial' | 'Campo da meta' | 'Campo da competência' | 'Campo do valor'
+
+describe('F6.11 — Saída "chave: tipo" na integração do indicador (integração: /indicadores)', () => {
+  let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    limparToken()
+    sessionStorage.setItem('ped.token', 'token-salvo')
+    vi.stubEnv('VITE_API_URL', undefined)
+    fetchFalso = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  interface Opcoes {
+    /** Resposta personalizada do PUT .../integracao (erro, por exemplo). */
+    aoAtualizar?: () => Response | undefined
+  }
+
+  /** API com estado (Admin): PUT .../integracao grava a saída e a entrada como o back-end devolve na listagem. */
+  function simular(opcoes: Opcoes = {}) {
+    const acesso = acessoApi({ perfil: 'admin', tipos: TIPOS_DO_USUARIO_API, 'todas as filiais': true, filiais: FILIAIS_API })
+    let indicadores = indicadoresComSaidaPorTiposApi()
+    const atualizar = (id: number) => (init: RequestInit | undefined) => {
+      const personalizada = opcoes.aoAtualizar?.()
+      if (personalizada) return personalizada
+      const corpo = JSON.parse(String(init?.body)) as CorpoIntegracaoIndicadorApiFalso
+      indicadores = indicadores.map(
+        (i): IndicadorApiFalso =>
+          i.id === id
+            ? {
+                ...i,
+                identificador: corpo.identificador,
+                url: corpo.url,
+                'parametros de saida': JSON.parse(corpo['parametros de saida']) as unknown,
+                'parametros de entrada': JSON.parse(corpo['parametros de entrada']) as unknown,
+                'integracao pendente': false,
+              }
+            : i,
+      )
+      return respostaJson({ mensagem: 'integracao atualizada', 'variaveis usadas': ['competencia', 'empresas'] })
+    }
+    return simularApi(fetchFalso, {
+      'GET /api/ped/acesso': () => respostaJson(acesso),
+      [`GET ${ROTA}`]: rotaListarIndicadoresComIntegracao(() => indicadores),
+      [`GET ${ROTA_APONTAMENTOS}`]: rotaListarApontamentos(apontamentosApi),
+      [`GET ${ROTA_DADOS_EXTERNOS}`]: rotaListarDadosExternos(() => dadosExternosApi().map((dado) => ({ ...dado, 'fornece meta': false }))),
+      [`GET ${ROTA_DADOS_EXTERNOS}/identificadores`]: () => respostaJson(identificadoresApi()),
+      [`GET ${ROTA_VARIAVEIS}`]: () => respostaJson(variaveisIntegracaoApi()),
+      [`PUT ${ROTA}/18/integracao`]: atualizar(18),
+      [`PUT ${ROTA}/19/integracao`]: atualizar(19),
+    })
+  }
+
+  const puts = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'PUT')
+  const gets = (chamadas: ChamadaRegistrada[], caminho: string) => chamadas.filter((c) => c.metodo === 'GET' && c.caminho === caminho)
+  const salvarConfiguracoes = (dialogo: HTMLElement) => within(dialogo).getByRole('button', { name: 'Salvar configurações' })
+  const listaDoMapeamento = (dialogo: HTMLElement, nome: NomeDaLista) => within(dialogo).queryByRole('combobox', { name: nome })
+
+  async function abrirTela() {
+    renderizarApp('/indicadores')
+    return await screen.findByRole('table', { name: 'Indicadores' })
+  }
+
+  async function abrirConfiguracoes(user: Usuario, nome: string) {
+    await escolherAcao(user, rotuloAcoesIndicador(nome), 'Configurações')
+    const dialogo = screen.getByRole('dialog', { name: 'Configurações da integração' })
+    await within(within(dialogo).getByRole('group', { name: 'Variáveis disponíveis' })).findByRole('button', { name: /%filial%/ })
+    return dialogo
+  }
+
+  describe('formato novo (saída com campo de competência)', () => {
+    it('"Configurações" mostra a saída { chave: tipo } e nenhuma lista do mapeamento; o salvar fica liberado', async () => {
+      const user = usuarioRapido()
+      simular()
+      await abrirTela()
+
+      const dialogo = await abrirConfiguracoes(user, 'Volume com meta da TI')
+
+      expect(within(dialogo).getByLabelText('Parâmetros de saída')).toHaveValue(SAIDA_COM_COMPETENCIA_TEXTO)
+      for (const nome of ['Campo da filial', 'Campo da meta', 'Campo da competência', 'Campo do valor'] as const) {
+        expect(listaDoMapeamento(dialogo, nome)).not.toBeInTheDocument()
+      }
+      expect(salvarConfiguracoes(dialogo)).toBeEnabled()
+    })
+
+    it('salvar envia só os quatro campos (sem "campo da ..."); reabrir mostra a saída gravada', async () => {
+      const user = usuarioRapido()
+      const chamadas = simular()
+      await abrirTela()
+      const listasAntes = gets(chamadas, ROTA).length
+      const dialogo = await abrirConfiguracoes(user, 'Volume com meta da TI')
+
+      await user.click(salvarConfiguracoes(dialogo))
+
+      await screen.findByText('Integração atualizada.')
+      expect(puts(chamadas)).toHaveLength(1)
+      expect(puts(chamadas)[0].caminho).toBe(`${ROTA}/19/integracao`)
+      expect(corpoDaChamada(puts(chamadas)[0])).toEqual({
+        identificador: 'META_VOLUME',
+        url: URL_META_VIA_API,
+        'parametros de saida': SAIDA_COM_COMPETENCIA_TEXTO,
+        'parametros de entrada': ENTRADA_TEXTO,
+      })
+      await waitFor(() => expect(gets(chamadas, ROTA).length).toBeGreaterThan(listasAntes))
+
+      const reaberto = await abrirConfiguracoes(user, 'Volume com meta da TI')
+      expect(within(reaberto).getByLabelText('Parâmetros de saída')).toHaveValue(SAIDA_COM_COMPETENCIA_TEXTO)
+      expect(listaDoMapeamento(reaberto, 'Campo da competência')).not.toBeInTheDocument()
+    })
+
+    it('400 com erro na saída (campo "parametros de saida"): mensagem geral no alerta e o erro junto da saída; a modal continua aberta', async () => {
+      const user = usuarioRapido()
+      const chamadas = simular({
+        aoAtualizar: () =>
+          respostaJson(
+            {
+              mensagem: 'integracao invalida: campo da meta',
+              erros: [{ campo: 'parametros de saida', mensagem: 'o "campo da meta" ("codfil") e do tipo string; precisa ser number' }],
+            },
+            400,
+          ),
+      })
+      await abrirTela()
+      const dialogo = await abrirConfiguracoes(user, 'Volume com meta da TI')
+
+      await user.click(salvarConfiguracoes(dialogo))
+
+      const geral = await within(dialogo).findByText('integracao invalida: campo da meta')
+      expect(geral.closest('[role="alert"]')).not.toBeNull()
+      expect(within(dialogo).getByLabelText('Parâmetros de saída')).toHaveAccessibleDescription(
+        expect.stringContaining('o "campo da meta" ("codfil") e do tipo string; precisa ser number'),
+      )
+      expect(screen.getByRole('dialog', { name: 'Configurações da integração' })).toBeInTheDocument()
+      expect(screen.queryByText('Integração atualizada.')).not.toBeInTheDocument()
+      expect(puts(chamadas)).toHaveLength(1)
+    })
+  })
+
+  describe('integração salva no formato antigo (saída em lista)', () => {
+    it('abre com a lista salva e "Salvar configurações" bloqueado; nenhum PUT', async () => {
+      const user = usuarioRapido()
+      const chamadas = simular()
+      await abrirTela()
+
+      const dialogo = await abrirConfiguracoes(user, 'Cobertura com meta da TI')
+
+      expect(within(dialogo).getByLabelText('Parâmetros de saída')).toHaveValue(SAIDA_ANTIGA_TEXTO)
+      expect(salvarConfiguracoes(dialogo)).toBeDisabled()
+      await user.click(salvarConfiguracoes(dialogo))
+      expect(puts(chamadas)).toHaveLength(0)
+    })
+
+    it('reescrita no formato novo, salva sem escolher nada e o corpo não leva nenhum "campo da ..."', async () => {
+      const user = usuarioRapido()
+      const chamadas = simular()
+      await abrirTela()
+      const dialogo = await abrirConfiguracoes(user, 'Cobertura com meta da TI')
+
+      const saida = within(dialogo).getByLabelText('Parâmetros de saída')
+      await user.clear(saida)
+      await colar(user, saida, SAIDA_NOVA_DIGITADA)
+      expect(salvarConfiguracoes(dialogo)).toBeEnabled()
+      await user.click(salvarConfiguracoes(dialogo))
+
+      await screen.findByText('Integração atualizada.')
+      expect(puts(chamadas)[0].caminho).toBe(`${ROTA}/18/integracao`)
+      const corpo = corpoDaChamada(puts(chamadas)[0]) as Record<string, unknown>
+      expect(corpo).toMatchObject({
+        identificador: 'META_COBERTURA',
+        'parametros de saida': SAIDA_NOVA_DIGITADA,
+        'parametros de entrada': ENTRADA_TEXTO,
+      })
+      expect(Object.keys(corpo).sort()).toEqual(['identificador', 'parametros de entrada', 'parametros de saida', 'url'])
     })
   })
 })

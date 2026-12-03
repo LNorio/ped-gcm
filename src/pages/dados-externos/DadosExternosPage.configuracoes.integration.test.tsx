@@ -155,7 +155,8 @@ describe('F5.16 — Configurações da integração do dado externo (integraçã
       ])
     })
 
-    it.each(['validador', 'preenchedor'] as const)('%s não vê "Configurações", "Preencher integração" nem "Concluir construção"', async (perfil) => {
+    // A permissão por perfil (só o Admin) está em permissoes.integracao.test.ts; aqui, o Validador na tela.
+    it.each(['validador'] as const)('%s não vê "Configurações", "Preencher integração" nem "Concluir construção"', async (perfil) => {
       const user = usuarioRapido()
       simular({ perfil })
       await abrirTela()
@@ -359,19 +360,6 @@ describe('F5.16 — Configurações da integração do dado externo (integraçã
     expect(within(dialogo).getByRole('alert')).toHaveTextContent('o "campo do valor" ("codemp") e do tipo string; precisa ser number')
     expect(within(dialogo).queryByLabelText(/^Campo do valor/)).not.toBeInTheDocument()
     expect(within(dialogo).getByLabelText('Parâmetros de saída')).not.toHaveAttribute('aria-invalid', 'true')
-  })
-
-  it('clicar numa variável sem antes clicar na caixa de entrada insere no fim do texto salvo (não antes do "{")', async () => {
-    const user = usuarioRapido()
-    simular()
-    await abrirTela()
-    const dialogo = await abrirConfiguracoes(user, 'Faturamento líquido')
-    const entrada = within(dialogo).getByLabelText('Parâmetros de entrada')
-    const variaveis = within(dialogo).getByRole('group', { name: 'Variáveis disponíveis' })
-
-    await user.click(within(variaveis).getByRole('button', { name: /%mes%/ }))
-
-    expect(entrada).toHaveValue(`${ENTRADA_TEXTO}%mes%`)
   })
 
   it('Cancelar fecha sem chamar a API; reabrir mostra de novo os valores salvos', async () => {

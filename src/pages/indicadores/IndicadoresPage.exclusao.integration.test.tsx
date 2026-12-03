@@ -106,17 +106,6 @@ describe('F6.7 — Excluir indicador (integração: /indicadores; só Admin)', (
     expect(deletes(chamadas)).toHaveLength(0)
   })
 
-  it('DELETE com resposta 204 (sem corpo) também conta como excluído', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin', () => new Response(null, { status: 204 }))
-    await abrirTela()
-
-    await escolherAcao(user, rotuloAcoesIndicador('Rotinas financeiras em dia'), 'Excluir')
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }))
-
-    expect(await screen.findByText('Indicador excluído.')).toBeInTheDocument()
-  })
-
   it('excluir um indicador com componente desativado reduz o alerta da aba', async () => {
     const user = usuarioRapido()
     simularSessao('admin')
@@ -130,15 +119,15 @@ describe('F6.7 — Excluir indicador (integração: /indicadores; só Admin)', (
     expect(screen.getByText('2 indicadores com componente desativado.')).toBeInTheDocument()
   })
 
-  it('Admin exclui um indicador inativo', async () => {
+  it('Admin exclui um indicador inativo; DELETE com resposta 204 (sem corpo) também conta como excluído', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao('admin')
+    const chamadas = simularSessao('admin', () => new Response(null, { status: 204 }))
     await abrirTela()
 
     await escolherAcao(user, rotuloAcoesIndicador('Capacitação'), 'Excluir')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }))
 
-    await screen.findByText('Indicador excluído.')
+    expect(await screen.findByText('Indicador excluído.')).toBeInTheDocument()
     expect(deletes(chamadas)[0].caminho).toBe(`${ROTA}/5`)
   })
 
@@ -170,26 +159,12 @@ describe('F6.7 — Excluir indicador (integração: /indicadores; só Admin)', (
     expect(screen.queryByText('Indicador excluído.')).not.toBeInTheDocument()
   })
 
-  it('400 com um único dashboard (indicador-base das faixas): "Dashboards: PED Logística."', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin', () => respostaJson({ mensagem: MENSAGEM_EM_DASHBOARD, dashboards: ['PED Logística'] }, 400))
-    await abrirTela()
-
-    await escolherAcao(user, rotuloAcoesIndicador('Rotinas financeiras em dia'), 'Excluir')
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }))
-
-    const aviso = await screen.findByRole('alert')
-    expect(aviso).toHaveTextContent(MENSAGEM_EM_DASHBOARD)
-    expect(aviso).toHaveTextContent('Dashboards: PED Logística.')
-  })
-
   it.each<[string, unknown]>([
     ['lista vazia', []],
-    ['sem a chave', undefined],
     ['fora do formato (texto)', 'PED Comercial'],
   ])('400 com "dashboards" %s: o Aviso mostra só a mensagem, sem "Dashboards:"', async (_caso, dashboards) => {
     const user = usuarioRapido()
-    simularSessao('admin', () => respostaJson({ mensagem: MENSAGEM_EM_DASHBOARD, ...(dashboards === undefined ? {} : { dashboards }) }, 400))
+    simularSessao('admin', () => respostaJson({ mensagem: MENSAGEM_EM_DASHBOARD, dashboards }, 400))
     await abrirTela()
 
     await escolherAcao(user, rotuloAcoesIndicador('Rotinas financeiras em dia'), 'Excluir')
@@ -200,7 +175,7 @@ describe('F6.7 — Excluir indicador (integração: /indicadores; só Admin)', (
     expect(aviso).not.toHaveTextContent('Dashboards:')
   })
 
-  it('400 da API (já esteve vinculado): diálogo fecha, Aviso de erro com a mensagem e a linha mantida, sem notificação', async () => {
+  it('400 da API (já esteve vinculado, sem "dashboards"): diálogo fecha, Aviso de erro só com a mensagem e a linha mantida, sem notificação', async () => {
     const user = usuarioRapido()
     simularSessao('admin', () => respostaJson({ mensagem: MENSAGEM_JA_VINCULADO }, 400))
     await abrirTela()
@@ -208,7 +183,10 @@ describe('F6.7 — Excluir indicador (integração: /indicadores; só Admin)', (
     await escolherAcao(user, rotuloAcoesIndicador('Rotinas financeiras em dia'), 'Excluir')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_JA_VINCULADO)
+    // Sem a chave "dashboards": o Aviso mostra só a mensagem, sem "Dashboards:".
+    const aviso = await screen.findByRole('alert')
+    expect(aviso).toHaveTextContent(MENSAGEM_JA_VINCULADO)
+    expect(aviso).not.toHaveTextContent('Dashboards:')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('Rotinas financeiras em dia')).toBeInTheDocument()
     expect(screen.queryByText('Indicador excluído.')).not.toBeInTheDocument()

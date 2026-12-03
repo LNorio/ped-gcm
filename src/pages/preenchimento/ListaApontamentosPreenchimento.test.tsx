@@ -7,7 +7,7 @@ import {
   telaMesFechado,
   tiposPreenchimento,
 } from '../../test/preenchimentoTelaFalsos'
-import { usuarioRapido, type Usuario } from '../../test/usuario'
+import { colar, usuarioRapido, type Usuario } from '../../test/usuario'
 import type { TipoPreenchimento } from '../../types/dominio'
 import { ListaApontamentosPreenchimento, type ListaApontamentosPreenchimentoProps } from './ListaApontamentosPreenchimento'
 
@@ -303,7 +303,7 @@ describe('F9.5 — ListaApontamentosPreenchimento (subabas por tipo, com contage
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(campoBusca(), 'vitrine')
+      await colar(user, campoBusca(), 'vitrine')
 
       expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
       expect(screen.queryByRole('tab')).not.toBeInTheDocument()
@@ -320,7 +320,7 @@ describe('F9.5 — ListaApontamentosPreenchimento (subabas por tipo, com contage
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(campoBusca(), 'VITRINE')
+      await colar(user, campoBusca(), 'VITRINE')
 
       expect(nomesDasLinhas()).toEqual(['Vitrine montada'])
     })
@@ -330,7 +330,7 @@ describe('F9.5 — ListaApontamentosPreenchimento (subabas por tipo, com contage
       renderizar()
       expect(aba('Comercial')).toHaveAttribute('aria-selected', 'true')
 
-      await user.type(campoBusca(), 'inadimplencia')
+      await colar(user, campoBusca(), 'inadimplencia')
 
       expect(nomesDasLinhas()).toEqual(['Inadimplência'])
     })
@@ -339,7 +339,7 @@ describe('F9.5 — ListaApontamentosPreenchimento (subabas por tipo, com contage
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(campoBusca(), 'cobertura')
+      await colar(user, campoBusca(), 'cobertura')
 
       expect(nomesDasLinhas()).toEqual(['Visitas a clientes'])
     })
@@ -348,7 +348,7 @@ describe('F9.5 — ListaApontamentosPreenchimento (subabas por tipo, com contage
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(campoBusca(), 'i')
+      await colar(user, campoBusca(), 'i')
 
       expect(nomesDasLinhas()).toEqual(['Visitas a clientes', 'Vitrine montada', 'Inadimplência'])
       expect(within(linha('Visitas a clientes')).getByText('Comercial')).toBeInTheDocument()
@@ -360,7 +360,7 @@ describe('F9.5 — ListaApontamentosPreenchimento (subabas por tipo, com contage
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(campoBusca(), 'xyz')
+      await colar(user, campoBusca(), 'xyz')
 
       expect(screen.getByText('Nenhum apontamento encontrado para “xyz”.')).toBeInTheDocument()
       expect(screen.queryByRole('article')).not.toBeInTheDocument()
@@ -371,7 +371,7 @@ describe('F9.5 — ListaApontamentosPreenchimento (subabas por tipo, com contage
       renderizar()
       await selecionarAba(user, 'Financeiro')
 
-      await user.type(campoBusca(), 'vitrine')
+      await colar(user, campoBusca(), 'vitrine')
       await user.clear(campoBusca())
 
       expect(aba('Financeiro')).toHaveAttribute('aria-selected', 'true')

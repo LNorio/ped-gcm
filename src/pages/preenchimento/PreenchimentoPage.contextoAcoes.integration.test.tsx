@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken } from '../../services/sessao'
 import { simularSessaoPreenchimento } from '../../test/preenchimentoTelaFalsos'
@@ -42,22 +42,16 @@ describe('F12.10 — Preenchimento: "Corrigir" e "Histórico" com o nome do apon
     await screen.findByRole('article', { name: 'Inadimplência' })
   }
 
-  it('"Corrigir Inadimplência" (nome com o apontamento) abre "Corrigir lançamento" do apontamento', async () => {
+  it('"Corrigir" e "Histórico" com o nome do apontamento abrem "Corrigir lançamento" e "Histórico do apontamento" do apontamento certo', async () => {
     const user = usuarioRapido()
     await abrirTelaNaAbaFinanceiro()
 
     await user.click(screen.getByRole('button', { name: /^Corrigir\b.*Inadimplência/ }))
-
-    const dialogo = screen.getByRole('dialog', { name: 'Corrigir lançamento' })
-    expect(dialogo).toHaveTextContent('Inadimplência')
-  })
-
-  it('"Histórico" com o nome do apontamento abre "Histórico do apontamento"', async () => {
-    const user = usuarioRapido()
-    await abrirTelaNaAbaFinanceiro()
+    expect(screen.getByRole('dialog', { name: 'Corrigir lançamento' })).toHaveTextContent('Inadimplência')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: /^Histórico\b.*Inadimplência/ }))
-
     expect(await screen.findByRole('dialog', { name: 'Histórico do apontamento' })).toBeInTheDocument()
   })
 })

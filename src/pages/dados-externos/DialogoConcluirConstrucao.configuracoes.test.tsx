@@ -97,23 +97,40 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
     await user.pointer({ target: campo, offset: posicao, keys: '[MouseLeft]' })
   }
 
-  it('título "Configurações da integração" e botão "Salvar configurações" (sem "Concluir e ativar")', () => {
+  it('título "Configurações da integração" e botão "Salvar configurações" (sem "Concluir e ativar"); abre com os valores salvos (parâmetros com JSON.stringify(obj, null, 2)) já validados, sem listas do mapeamento, sem aviso de formato antigo nem de %filial%, com a orientação do formato novo, variáveis, operadores, maxLength 60/500 e o salvar habilitado', () => {
     renderizar()
 
     expect(dialogo()).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Concluir construção' })).not.toBeInTheDocument()
-    expect(salvar()).toBeInTheDocument()
     expect(within(dialogo()).queryByRole('button', { name: 'Concluir e ativar' })).not.toBeInTheDocument()
     expect(within(dialogo()).getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
-  })
-
-  it('abre com os valores salvos: identificador, URL e os parâmetros formatados com JSON.stringify(obj, null, 2)', () => {
-    renderizar()
 
     expect(identificador()).toHaveValue('FATURAMENTO')
     expect(url()).toHaveValue(URL_FATURAMENTO)
     expect(saida()).toHaveValue(SAIDA_TEXTO)
     expect(entrada()).toHaveValue(ENTRADA_TEXTO)
+
+    expect(within(dialogo()).getByRole('status', { name: 'Validação dos parâmetros de saída' })).toHaveTextContent(
+      '4 campos: codemp (string), codfil (string), vlrLiq (number), datCpt (date)',
+    )
+    expect(within(dialogo()).getByRole('status', { name: 'Validação dos parâmetros de entrada' })).toHaveTextContent('JSON válido')
+    expect(within(dialogo()).getByText('Todos os campos obrigatórios preenchidos')).toBeInTheDocument()
+    expect(salvar()).toBeEnabled()
+
+    // Saída sem mapeamento (11/11/2026): nenhuma lista "Campo da ...".
+    for (const rotulo of ['Campo da filial', 'Campo do valor', 'Campo da meta', 'Campo da competência']) {
+      expect(within(dialogo()).queryByLabelText(new RegExp(`^${rotulo}`))).not.toBeInTheDocument()
+    }
+    expect(within(dialogo()).queryAllByRole('combobox')).toHaveLength(0)
+    expect(within(dialogo()).queryByText(AVISO_FORMATO_ANTIGO)).not.toBeInTheDocument()
+    expect(within(dialogo()).getByText('Descreva um item da resposta do web service com o tipo de cada campo. É só referência para a equipe de desenvolvimento; os nomes são livres.')).toBeInTheDocument()
+    // A entrada salva do fixture (SOAP com %empresas%) não tem aviso de %filial%.
+    expect(within(dialogo()).queryByText(/não tem valor numa consulta/)).not.toBeInTheDocument()
+    // Variáveis e operadores como na conclusão; limites do back-end (maxLength) também no modo configurar.
+    expect(within(within(dialogo()).getByRole('group', { name: 'Variáveis disponíveis' })).getAllByRole('button')).toHaveLength(13)
+    expect(within(dialogo()).getByRole('group', { name: 'Operadores' })).toBeInTheDocument()
+    expect(identificador()).toHaveAttribute('maxLength', '60')
+    expect(url()).toHaveAttribute('maxLength', '500')
   })
 
   it('parâmetros de saída em lista (formato antigo) também são mostrados, formatados com 2 espaços', () => {
@@ -122,18 +139,7 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
     expect(saida()).toHaveValue(JSON.stringify(SAIDA_VOLUME_API, null, 2))
   })
 
-  it('os valores salvos já aparecem validados ("JSON válido") e o botão fica habilitado com "Todos os campos obrigatórios preenchidos"', () => {
-    renderizar()
-
-    expect(within(dialogo()).getByRole('status', { name: 'Validação dos parâmetros de saída' })).toHaveTextContent(
-      '4 campos: codemp (string), codfil (string), vlrLiq (number), datCpt (date)',
-    )
-    expect(within(dialogo()).getByRole('status', { name: 'Validação dos parâmetros de entrada' })).toHaveTextContent('JSON válido')
-    expect(within(dialogo()).getByText('Todos os campos obrigatórios preenchidos')).toBeInTheDocument()
-    expect(salvar()).toBeEnabled()
-  })
-
-  it('Salvar configurações chama onConfirmar com o identificador, a URL, os textos das caixas e as variáveis usadas (sem mapeamento)', async () => {
+  it('Salvar configurações chama onConfirmar com o identificador, a URL, os textos das caixas e as variáveis usadas (sem mapeamento); alterar a URL e salvar envia a URL nova', async () => {
     const user = usuarioRapido()
     const { onConfirmar } = renderizar()
 
@@ -148,6 +154,12 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
       parametrosEntrada: ENTRADA_TEXTO,
     })
     expect(Object.keys(dados).sort()).toEqual(['identificador', 'parametrosEntrada', 'parametrosSaida', 'url', 'variaveisUsadas'])
+
+    await user.clear(url())
+    await colar(user, url(), 'https://ti.exemplo.com.br/api/faturamento-v2')
+    await user.click(salvar())
+
+    expect(onConfirmar).toHaveBeenLastCalledWith(expect.objectContaining({ url: 'https://ti.exemplo.com.br/api/faturamento-v2' }))
   })
 
   /**
@@ -157,15 +169,6 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
    * mostrado e nada vai no `onConfirmar`.
    */
   describe('sem mapeamento da saída', () => {
-    it('abre sem as listas "Campo da filial", "Campo do valor", "Campo da meta" e "Campo da competência"', () => {
-      renderizar()
-
-      for (const rotulo of ['Campo da filial', 'Campo do valor', 'Campo da meta', 'Campo da competência']) {
-        expect(within(dialogo()).queryByLabelText(new RegExp(`^${rotulo}`))).not.toBeInTheDocument()
-      }
-      expect(within(dialogo()).queryAllByRole('combobox')).toHaveLength(0)
-    })
-
     it('alvo antigo com mapeamentoSaida: o mapeamento é ignorado e o salvar envia só os quatro campos e as variáveis', async () => {
       const user = usuarioRapido()
       const antigo = {
@@ -183,17 +186,6 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
     })
   })
 
-  it('alterar a URL e salvar envia a URL nova', async () => {
-    const user = usuarioRapido()
-    const { onConfirmar } = renderizar()
-
-    await user.clear(url())
-    await colar(user, url(), 'https://ti.exemplo.com.br/api/faturamento-v2')
-    await user.click(salvar())
-
-    expect(onConfirmar).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://ti.exemplo.com.br/api/faturamento-v2' }))
-  })
-
   /**
    * Transição para a saída por "chave: tipo" (11/11/2026 — `FRONT-saida-chave-tipo.md`, seções 1.3 e 6;
    * decisão do usuário: a modal só salva no formato novo). Uma integração salva em lista (formato antigo,
@@ -205,16 +197,22 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
     const SAIDA_ANTIGA = [{ codemp: '1', codfil: '100', vlrLiq: '0' }]
     const ANTIGO = { ...FATURAMENTO, parametrosSaida: SAIDA_ANTIGA }
 
-    it('abre com o texto antigo, a saída inválida, o aviso para reescrever e o salvar bloqueado', () => {
-      renderizar({ dado: ANTIGO })
+    it('abre com o texto antigo, a saída inválida, o aviso para reescrever acima dos campos (depois do texto de abertura) e o salvar bloqueado (clicar não chama onConfirmar)', async () => {
+      const user = usuarioRapido()
+      const { onConfirmar } = renderizar({ dado: ANTIGO })
 
       expect(saida()).toHaveValue(JSON.stringify(SAIDA_ANTIGA, null, 2))
       const validacao = within(dialogo()).getByRole('status', { name: 'Validação dos parâmetros de saída' })
       expect(validacao).toHaveTextContent('JSON de saída inválido')
       expect(validacao).toHaveTextContent(FORMATO_ANTIGO)
-      expect(within(dialogo()).getByText(AVISO_FORMATO_ANTIGO)).toBeInTheDocument()
+      const aviso = within(dialogo()).getByText(AVISO_FORMATO_ANTIGO)
+      expect(aviso.compareDocumentPosition(identificador()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(within(dialogo()).getByText('falta: JSON de saída válido')).toBeInTheDocument()
       expect(salvar()).toBeDisabled()
+
+      await user.click(salvar())
+
+      expect(onConfirmar).not.toHaveBeenCalled()
     })
 
     it('a saída com marcadores (formato de 11/11/2026) também é formato antigo', () => {
@@ -222,22 +220,6 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
 
       expect(within(dialogo()).getByText(AVISO_FORMATO_ANTIGO)).toBeInTheDocument()
       expect(salvar()).toBeDisabled()
-    })
-
-    it('o aviso fica acima dos campos, depois do texto de abertura', () => {
-      renderizar({ dado: ANTIGO })
-
-      const aviso = within(dialogo()).getByText(AVISO_FORMATO_ANTIGO)
-      expect(aviso.compareDocumentPosition(identificador()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    })
-
-    it('Salvar bloqueado: clicar não chama onConfirmar', async () => {
-      const user = usuarioRapido()
-      const { onConfirmar } = renderizar({ dado: ANTIGO })
-
-      await user.click(salvar())
-
-      expect(onConfirmar).not.toHaveBeenCalled()
     })
 
     it('reescrever no formato novo (modelo) tira o aviso e libera o salvar, sem escolher nada (saída sem mapeamento)', async () => {
@@ -263,25 +245,6 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
       expect(within(dialogo()).queryByText(AVISO_FORMATO_ANTIGO)).not.toBeInTheDocument()
     })
 
-    it('integração salva no formato novo não mostra o aviso', () => {
-      renderizar()
-
-      expect(within(dialogo()).queryByText(AVISO_FORMATO_ANTIGO)).not.toBeInTheDocument()
-    })
-
-    it('integração pendente (sem saída salva) não mostra o aviso', () => {
-      renderizar({ dado: COBERTURA_PENDENTE })
-
-      expect(within(dialogo()).queryByText(AVISO_FORMATO_ANTIGO)).not.toBeInTheDocument()
-    })
-
-    it('mostra a orientação do formato novo', () => {
-      renderizar()
-
-      expect(
-        within(dialogo()).getByText('Descreva um item da resposta do web service com o tipo de cada campo. É só referência para a equipe de desenvolvimento; os nomes são livres.'),
-      ).toBeInTheDocument()
-    })
   })
 
   /**
@@ -314,15 +277,9 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
       expect(salvar()).toBeEnabled()
     })
 
-    it('a entrada salva do fixture (SOAP com %empresas%) é válida e sem aviso de %filial%', () => {
-      renderizar()
-
-      expect(entrada()).toHaveValue(ENTRADA_TEXTO)
-      expect(within(dialogo()).queryByText(/não tem valor numa consulta/)).not.toBeInTheDocument()
-    })
   })
 
-  it('dado com integração pendente (sem URL nem parâmetros): só o identificador vem preenchido e o botão fica bloqueado', () => {
+  it('dado com integração pendente (sem URL nem parâmetros): só o identificador vem preenchido, o botão fica bloqueado e não há aviso de formato antigo', () => {
     renderizar({ dado: COBERTURA_PENDENTE })
 
     expect(identificador()).toHaveValue('COBERTURA')
@@ -331,6 +288,8 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
     expect(entrada()).toHaveValue('')
     expect(within(dialogo()).getByText('falta: URL válida, JSON de saída válido, JSON de entrada válido')).toBeInTheDocument()
     expect(salvar()).toBeDisabled()
+    // Sem saída salva, também não há o aviso de formato antigo.
+    expect(within(dialogo()).queryByText(AVISO_FORMATO_ANTIGO)).not.toBeInTheDocument()
   })
 
   it('dado sem identificador gravado começa com o identificador vazio', () => {
@@ -405,15 +364,8 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
     expect(saida()).toHaveValue(SAIDA_TEXTO)
   })
 
-  it('mostra as variáveis disponíveis e os operadores, como na conclusão', () => {
-    renderizar()
-
-    expect(within(within(dialogo()).getByRole('group', { name: 'Variáveis disponíveis' })).getAllByRole('button')).toHaveLength(13)
-    expect(within(dialogo()).getByRole('group', { name: 'Operadores' })).toBeInTheDocument()
-  })
-
   describe('inserir variável ou operador com a entrada já preenchida (decisão de 10/11/2026)', () => {
-    it('sem clicar antes na caixa de entrada, a variável vai para o fim do texto (não para a posição 0, antes do "{")', async () => {
+    it('sem clicar antes na caixa de entrada, a variável vai para o fim do texto (não para a posição 0, antes do "{") e cliques seguidos vão para o fim, um depois do outro', async () => {
       const user = usuarioRapido()
       renderizar()
 
@@ -421,20 +373,14 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
 
       expect(entrada()).toHaveValue(`${ENTRADA_TEXTO}%mes%`)
       expect(entrada().value.startsWith('{')).toBe(true)
-    })
 
-    it('sem clicar na caixa, cliques seguidos vão para o fim, um depois do outro', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await user.click(botaoVariavel('mes'))
       await user.click(operador('+'))
       await user.click(botaoVariavel('ano'))
 
       expect(entrada()).toHaveValue(`${ENTRADA_TEXTO}%mes%+%ano%`)
     })
 
-    it('com o cursor posicionado pelo usuário no meio do texto, a variável entra nesse ponto', async () => {
+    it('com o cursor posicionado pelo usuário no meio do texto, a variável entra nesse ponto e os cliques seguintes continuam a partir dele', async () => {
       const user = usuarioRapido()
       renderizar()
       const posicao = ENTRADA_TEXTO.indexOf('%dataFinal%') + '%dataFinal%'.length
@@ -443,18 +389,11 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
       await user.click(botaoVariavel('mes'))
 
       expect(entrada()).toHaveValue(`${ENTRADA_TEXTO.slice(0, posicao)}%mes%${ENTRADA_TEXTO.slice(posicao)}`)
-    })
 
-    it('com o cursor no meio, dois cliques seguidos inserem em sequência a partir desse ponto', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      const posicao = ENTRADA_TEXTO.indexOf('%dataFinal%') + '%dataFinal%'.length
-
-      await posicionarCursor(user, entrada(), posicao)
       await user.click(operador('+'))
       await user.click(botaoVariavel('diaColeta'))
 
-      expect(entrada()).toHaveValue(`${ENTRADA_TEXTO.slice(0, posicao)}+%diaColeta%${ENTRADA_TEXTO.slice(posicao)}`)
+      expect(entrada()).toHaveValue(`${ENTRADA_TEXTO.slice(0, posicao)}%mes%+%diaColeta%${ENTRADA_TEXTO.slice(posicao)}`)
     })
   })
 
@@ -464,7 +403,7 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
     /** URL válida com exatamente `tamanho` caracteres. */
     const urlCom = (tamanho: number) => 'https://' + 'a'.repeat(tamanho - 'https://'.length)
 
-    it('identificador salvo com 61 caracteres: conta como faltando "identificador", mostra o limite no campo e bloqueia o salvar', async () => {
+    it('identificador salvo com 61 caracteres: conta como faltando "identificador", mostra o limite no campo e bloqueia o salvar; apagar o excesso (61 → 60) tira a mensagem e libera o salvar', async () => {
       const user = usuarioRapido()
       const { onConfirmar } = renderizar({ dado: { ...FATURAMENTO, identificador: 'A'.repeat(61) } })
 
@@ -475,25 +414,22 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
       expect(salvar()).toBeDisabled()
       await user.click(salvar())
       expect(onConfirmar).not.toHaveBeenCalled()
-    })
-
-    it('identificador com exatamente 60 caracteres é aceito, sem a mensagem de limite', () => {
-      renderizar({ dado: { ...FATURAMENTO, identificador: 'A'.repeat(60) } })
-
-      expect(within(dialogo()).queryByText(ERRO_IDENTIFICADOR)).not.toBeInTheDocument()
-      expect(identificador()).not.toHaveAttribute('aria-invalid', 'true')
-      expect(within(dialogo()).getByText('Todos os campos obrigatórios preenchidos')).toBeInTheDocument()
-      expect(salvar()).toBeEnabled()
-    })
-
-    it('apagar o excesso do identificador (61 → 60) tira a mensagem e libera o salvar', async () => {
-      const user = usuarioRapido()
-      renderizar({ dado: { ...FATURAMENTO, identificador: 'A'.repeat(61) } })
 
       await user.type(identificador(), '{End}{Backspace}')
 
       expect(identificador()).toHaveValue('A'.repeat(60))
       expect(within(dialogo()).queryByText(ERRO_IDENTIFICADOR)).not.toBeInTheDocument()
+      expect(salvar()).toBeEnabled()
+    })
+
+    it('identificador com exatamente 60 caracteres e URL com exatamente 500 são aceitos, sem as mensagens de limite', () => {
+      renderizar({ dado: { ...FATURAMENTO, identificador: 'A'.repeat(60), url: urlCom(500) } })
+
+      expect(within(dialogo()).queryByText(ERRO_IDENTIFICADOR)).not.toBeInTheDocument()
+      expect(identificador()).not.toHaveAttribute('aria-invalid', 'true')
+      expect(within(dialogo()).queryByText(ERRO_URL)).not.toBeInTheDocument()
+      expect(url()).not.toHaveAttribute('aria-invalid', 'true')
+      expect(within(dialogo()).getByText('Todos os campos obrigatórios preenchidos')).toBeInTheDocument()
       expect(salvar()).toBeEnabled()
     })
 
@@ -510,27 +446,12 @@ describe('F5.16 — DialogoConcluirConstrucao em modo "configurar" (Configuraç�
       expect(onConfirmar).not.toHaveBeenCalled()
     })
 
-    it('URL com exatamente 500 caracteres é aceita, sem a mensagem de limite', () => {
-      renderizar({ dado: { ...FATURAMENTO, url: urlCom(500) } })
-
-      expect(within(dialogo()).queryByText(ERRO_URL)).not.toBeInTheDocument()
-      expect(url()).not.toHaveAttribute('aria-invalid', 'true')
-      expect(salvar()).toBeEnabled()
-    })
-
     it('os dois acima do limite: "falta: identificador, URL válida" e as duas mensagens', () => {
       renderizar({ dado: { ...FATURAMENTO, identificador: 'A'.repeat(61), url: urlCom(501) } })
 
       expect(within(dialogo()).getByText('falta: identificador, URL válida')).toBeInTheDocument()
       expect(within(dialogo()).getByText(ERRO_IDENTIFICADOR)).toBeInTheDocument()
       expect(within(dialogo()).getByText(ERRO_URL)).toBeInTheDocument()
-    })
-
-    it('os campos têm maxLength 60 (identificador) e 500 (URL) também no modo configurar', () => {
-      renderizar()
-
-      expect(identificador()).toHaveAttribute('maxLength', '60')
-      expect(url()).toHaveAttribute('maxLength', '500')
     })
   })
 

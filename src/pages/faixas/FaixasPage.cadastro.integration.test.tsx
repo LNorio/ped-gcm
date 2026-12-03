@@ -64,12 +64,12 @@ describe('F8.3 — Nova tabela de faixas (integração: /faixas — RF-42, RF-43
   }
 
   async function preencherLinha(user: Usuario, n: number, de: string, ate: string, aliquota: string) {
-    await user.type(campo('De', n), de)
-    await user.type(campo('Até', n), ate)
-    await user.type(campo('Alíquota', n), aliquota)
+    await colar(user, campo('De', n), de)
+    await colar(user, campo('Até', n), ate)
+    await colar(user, campo('Alíquota', n), aliquota)
   }
 
-  it('Admin abre o diálogo largo, os dashboards vêm de GET /api/ped/dashboards e o cadastro faz POST, fecha, notifica e recarrega a lista', async () => {
+  it('Admin abre o diálogo largo, os dashboards vêm de GET /api/ped/dashboards e o cadastro faz POST (resposta sem a tabela), fecha, notifica e recarrega a lista', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     const comboDashboard = await abrirFormulario(user)
@@ -103,9 +103,9 @@ describe('F8.3 — Nova tabela de faixas (integração: /faixas — RF-42, RF-43
     expect(await screen.findByRole('button', { name: rotuloAcoesTabelaFaixas('PED Gerentes · Filial 101') })).toBeInTheDocument()
   })
 
-  it('com a filial 101 no cabeçalho: o diálogo não pede filial e o POST usa a filial do cabeçalho', async () => {
+  it('Validador também cadastra (P-04); com a filial 101 no cabeçalho o diálogo não pede filial e o POST usa a filial do cabeçalho', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao()
+    const chamadas = simularSessao('validador')
     renderizarApp('/faixas')
     await screen.findByRole('table', { name: 'Tabelas de faixas' })
     await user.selectOptions(within(screen.getByRole('banner')).getByRole('combobox', { name: 'Filial' }), '101')
@@ -131,66 +131,39 @@ describe('F8.3 — Nova tabela de faixas (integração: /faixas — RF-42, RF-43
     })
   })
 
-  it('dashboard e filial que já têm tabela: orientação para usar "Alterar faixas" e salvar desabilitado, sem POST', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const comboDashboard = await abrirFormulario(user)
-
-    await user.selectOptions(comboDashboard, 'PED Comercial')
-    await user.selectOptions(within(dialogo()).getByRole('combobox', { name: 'Filial' }), '102')
-
-    expect(within(dialogo()).getByText(NOTA_JA_EXISTE)).toBeInTheDocument()
-    expect(within(dialogo()).getByRole('button', { name: 'Salvar tabela de faixas' })).toBeDisabled()
-    expect(posts(chamadas)).toHaveLength(0)
-  })
-
-  it('linhas inválidas (RF-43): mensagem no diálogo e nenhum POST', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const comboDashboard = await abrirFormulario(user)
-
-    await user.selectOptions(comboDashboard, 'PED Gerentes')
-    await user.selectOptions(within(dialogo()).getByRole('combobox', { name: 'Filial' }), '101')
-    await preencherLinha(user, 1, '1.000', '500', '1')
-    await user.click(within(dialogo()).getByRole('button', { name: 'Salvar tabela de faixas' }))
-
-    expect(within(dialogo()).getByRole('alert')).toHaveTextContent('Na faixa 1, o valor “De” deve ser menor que “Até”.')
-    expect(posts(chamadas)).toHaveLength(0)
-  })
-
-  it('400 da API: a mensagem aparece no diálogo, que continua aberto e com os dados, sem notificação', async () => {
+  it('bloqueios sem POST (tabela já existente com salvar desabilitado; linhas inválidas — RF-43), 400 da API no diálogo, que continua aberto com os dados, e "Cancelar" fecha sem novo POST', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao('admin', {
       [`POST ${ROTA}`]: () => respostaErro(400, 'Existe sobreposição entre as faixas.'),
     })
     const comboDashboard = await abrirFormulario(user)
 
+    await user.selectOptions(comboDashboard, 'PED Comercial')
+    await user.selectOptions(within(dialogo()).getByRole('combobox', { name: 'Filial' }), '102')
+    expect(within(dialogo()).getByText(NOTA_JA_EXISTE)).toBeInTheDocument()
+    expect(within(dialogo()).getByRole('button', { name: 'Salvar tabela de faixas' })).toBeDisabled()
+
     await user.selectOptions(comboDashboard, 'PED Gerentes')
     await user.selectOptions(within(dialogo()).getByRole('combobox', { name: 'Filial' }), '101')
-    await preencherLinha(user, 1, '0', '1.000', '0')
+    await preencherLinha(user, 1, '1.000', '500', '1')
+    await user.click(within(dialogo()).getByRole('button', { name: 'Salvar tabela de faixas' }))
+    expect(within(dialogo()).getByRole('alert')).toHaveTextContent('Na faixa 1, o valor “De” deve ser menor que “Até”.')
+    expect(posts(chamadas)).toHaveLength(0)
+
+    await user.clear(campo('De', 1))
+    await colar(user, campo('De', 1), '0')
+    await user.clear(campo('Até', 1))
+    await colar(user, campo('Até', 1), '1.000')
     await user.click(within(dialogo()).getByRole('button', { name: 'Salvar tabela de faixas' }))
 
-    expect(await within(dialogo()).findByRole('alert')).toHaveTextContent('Existe sobreposição entre as faixas.')
+    await waitFor(() => expect(within(dialogo()).getByRole('alert')).toHaveTextContent('Existe sobreposição entre as faixas.'))
     expect(campo('Até', 1)).toHaveValue('1.000')
     expect(screen.queryByText('Tabela de faixas cadastrada.')).not.toBeInTheDocument()
     expect(posts(chamadas)).toHaveLength(1)
-  })
 
-  it('POST com 2xx sem a tabela no corpo conta como gravado: fecha, notifica e recarrega a lista', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('admin', {
-      [`POST ${ROTA}`]: () => respostaJson({ mensagem: 'Tabela de faixas cadastrada.' }, 201),
-    })
-    const comboDashboard = await abrirFormulario(user)
-
-    await user.selectOptions(comboDashboard, 'PED Gerentes')
-    await user.selectOptions(within(dialogo()).getByRole('combobox', { name: 'Filial' }), '101')
-    await preencherLinha(user, 1, '0', '1.000', '0')
-    await user.click(within(dialogo()).getByRole('button', { name: 'Salvar tabela de faixas' }))
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(await screen.findByText('Tabela de faixas cadastrada.')).toBeInTheDocument()
-    await waitFor(() => expect(getsFaixas(chamadas).length).toBeGreaterThanOrEqual(2))
+    await user.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(posts(chamadas)).toHaveLength(1)
   })
 
   it('falha ao carregar os dashboards: aviso de erro no diálogo com "Tentar novamente"', async () => {
@@ -203,30 +176,5 @@ describe('F8.3 — Nova tabela de faixas (integração: /faixas — RF-42, RF-43
 
     expect(await within(dialogo()).findByRole('alert')).toHaveTextContent('Falha ao consultar os dashboards.')
     expect(within(dialogo()).getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
-  })
-
-  it('Validador também cadastra (documento prevalece — P-04)', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('validador')
-    const comboDashboard = await abrirFormulario(user)
-
-    await user.selectOptions(comboDashboard, 'PED Gerentes')
-    await user.selectOptions(within(dialogo()).getByRole('combobox', { name: 'Filial' }), '102')
-    await preencherLinha(user, 1, '0', '1.000', '0')
-    await user.click(within(dialogo()).getByRole('button', { name: 'Salvar tabela de faixas' }))
-
-    await screen.findByText('Tabela de faixas cadastrada.')
-    expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ dashboard: 2, filial: '102' })
-  })
-
-  it('"Cancelar" fecha o diálogo sem POST', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    await abrirFormulario(user)
-
-    await user.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(posts(chamadas)).toHaveLength(0)
   })
 })

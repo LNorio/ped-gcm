@@ -102,7 +102,13 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
     if (comCampoCalculo) await colar(user, campoCalculo(dialogo), '  Clientes com a primeira compra no mês.  ')
   }
 
-  it('Admin vê a variante Admin (Identificador da consulta e Campo ou cálculo obrigatórios, sem Observação para a TI) com as sugestões de GET .../identificadores', async () => {
+  /*
+   * As validações do formulário (campo ou cálculo vazio, identificador limpo ao colar e ao digitar, sugestão
+   * escolhida e enviada) ficam no unitário FormularioDadoExterno.admin.test.tsx; o POST 2xx sem o dado
+   * (inclusive 201 vazio), no hook (useDadosExternos.cadastro.test.tsx). Aqui ficam os fluxos com a API.
+   */
+
+  it('Admin vê a variante Admin (Identificador da consulta e Campo ou cálculo obrigatórios, sem Observação para a TI nem o aviso de tarefa) com as sugestões de GET .../identificadores', async () => {
     const user = usuarioRapido()
     const chamadas = simularAdmin()
     const dialogo = await abrirCadastro(user)
@@ -110,29 +116,11 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
     expect(within(dialogo).getByLabelText('Identificador da consulta')).toHaveAttribute('aria-required', 'true')
     expect(campoCalculo(dialogo)).toHaveAttribute('aria-required', 'true')
     expect(within(dialogo).queryByLabelText('Observação para a TI')).not.toBeInTheDocument()
+    expect(within(dialogo).queryByText('Ao salvar, será aberta uma tarefa para a equipe de TI.')).not.toBeInTheDocument()
     const grupo = await within(dialogo).findByRole('group', { name: 'Identificadores existentes' })
     expect(within(grupo).getByRole('button', { name: 'VOLUME_VENDAS — usado por 2 dados' })).toBeInTheDocument()
     const getIdentificadores = chamadas.find((c) => c.metodo === 'GET' && c.caminho === `${ROTA}/identificadores`)!
     expect(cabecalhoDaChamada(getIdentificadores, 'Authorization')).toBe('Bearer token-salvo')
-  })
-
-  it('sem Campo ou cálculo (vazio ou só espaços) mostra "Descreva o campo a buscar ou o cálculo a fazer." e não faz o POST', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularAdmin()
-    const dialogo = await abrirCadastro(user)
-    await preencherComuns(user, dialogo, { comCampoCalculo: false })
-    await user.type(within(dialogo).getByLabelText('Identificador da consulta'), 'novos_clientes')
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-    expect(within(dialogo).getByText('Descreva o campo a buscar ou o cálculo a fazer.')).toBeInTheDocument()
-    expect(campoCalculo(dialogo)).toHaveAttribute('aria-invalid', 'true')
-
-    await user.type(campoCalculo(dialogo), '   ')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    expect(within(dialogo).getByText('Descreva o campo a buscar ou o cálculo a fazer.')).toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: 'Novo dado externo' })).toBeInTheDocument()
-    expect(posts(chamadas)).toHaveLength(0)
   })
 
   it('cadastra: POST com identificador em maiúsculas e campo ou cálculo sem espaços nas pontas → diálogo fecha, "Dado externo cadastrado." e o novo dado aparece Ativo', async () => {
@@ -169,49 +157,25 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
     expect(within(linha).getByText('NOVOS_CLIENTES')).toBeInTheDocument()
   })
 
-  it.each<[string, () => Response]>([
-    ['só { mensagem: "dado externo cadastrado" }', () => respostaJson({ mensagem: 'dado externo cadastrado' }, 201)],
-    ['201 com corpo vazio', () => new Response('', { status: 201 })],
-  ])(
-    'POST 2xx com %s (sem o dado): diálogo fecha, "Dado externo cadastrado.", sem alerta de erro e o novo dado aparece na lista recarregada',
-    async (_caso, resposta) => {
-      const user = usuarioRapido()
-      const chamadas = simularAdmin({ respostaCriacao: () => resposta() })
-      const dialogo = await abrirCadastro(user)
-      await preencherComuns(user, dialogo)
-      await user.type(within(dialogo).getByLabelText('Identificador da consulta'), 'novos_clientes')
-
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-      const notificacao = await screen.findByText('Dado externo cadastrado.')
-      expect(notificacao.closest('[role="status"]')).not.toBeNull()
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(posts(chamadas)).toHaveLength(1)
-      await waitFor(() => expect(getsLista(chamadas)).toHaveLength(2))
-      const linha = (await screen.findByText('Novos clientes')).closest('tr')!
-      expect(within(linha).getByText('Ativo')).toBeInTheDocument()
-      expect(within(linha).getByText('NOVOS_CLIENTES')).toBeInTheDocument()
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(screen.queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
-    },
-  )
-
-  it('identificador com acento, espaço e caractere especial: o campo descarta os inválidos (mantendo "-" e ".") ao colar e ao digitar e o POST leva o valor limpo', async () => {
+  it('POST 2xx só com { mensagem: "dado externo cadastrado" } (sem o dado): diálogo fecha, "Dado externo cadastrado.", sem alerta de erro e o novo dado aparece na lista recarregada', async () => {
     const user = usuarioRapido()
-    const chamadas = simularAdmin()
+    const chamadas = simularAdmin({ respostaCriacao: () => respostaJson({ mensagem: 'dado externo cadastrado' }, 201) })
     const dialogo = await abrirCadastro(user)
     await preencherComuns(user, dialogo)
-    const campo = within(dialogo).getByLabelText('Identificador da consulta')
-
-    await colar(user, campo, 'NOVOS-CLIENTES 2')
-    expect(campo).toHaveValue('NOVOS-CLIENTES2')
-    await user.type(campo, ' ação.v1/')
-    expect(campo).toHaveValue('NOVOS-CLIENTES2AO.V1')
+    await user.type(within(dialogo).getByLabelText('Identificador da consulta'), 'novos_clientes')
 
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
 
-    await screen.findByText('Dado externo cadastrado.')
-    expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ identificador: 'NOVOS-CLIENTES2AO.V1' })
+    const notificacao = await screen.findByText('Dado externo cadastrado.')
+    expect(notificacao.closest('[role="status"]')).not.toBeNull()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(posts(chamadas)).toHaveLength(1)
+    await waitFor(() => expect(getsLista(chamadas)).toHaveLength(2))
+    const linha = (await screen.findByText('Novos clientes')).closest('tr')!
+    expect(within(linha).getByText('Ativo')).toBeInTheDocument()
+    expect(within(linha).getByText('NOVOS_CLIENTES')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
   })
 
   it('400 da API com a regra do identificador: a mensagem aparece no formulário, que continua aberto com os dados, sem notificação', async () => {
@@ -229,31 +193,6 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
     expect(within(dialogo).getByLabelText('Identificador da consulta')).toHaveValue('NOVOS.CLIENTES-2')
     expect(within(dialogo).getByRole('button', { name: 'Salvar' })).toBeEnabled()
     expect(screen.queryByText('Dado externo cadastrado.')).not.toBeInTheDocument()
-  })
-
-  it('o Admin não vê o aviso de tarefa para a TI no formulário (cadastra já ativo, sem tarefa)', async () => {
-    const user = usuarioRapido()
-    simularAdmin()
-    const dialogo = await abrirCadastro(user)
-
-    expect(within(dialogo).queryByText('Ao salvar, será aberta uma tarefa para a equipe de TI.')).not.toBeInTheDocument()
-  })
-
-  it('escolher uma sugestão preenche o identificador e ele é enviado', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularAdmin()
-    const dialogo = await abrirCadastro(user)
-    await preencherComuns(user, dialogo)
-
-    const grupo = await within(dialogo).findByRole('group', { name: 'Identificadores existentes' })
-    await user.click(within(grupo).getByRole('button', { name: 'NOVOS_CLIENTES — usado por 0 dados' }))
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    await screen.findByText('Dado externo cadastrado.')
-    expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({
-      identificador: 'NOVOS_CLIENTES',
-      'campo calculo': 'Clientes com a primeira compra no mês.',
-    })
   })
 
   it('falha em GET .../identificadores não impede o cadastro (formulário sem sugestões)', async () => {

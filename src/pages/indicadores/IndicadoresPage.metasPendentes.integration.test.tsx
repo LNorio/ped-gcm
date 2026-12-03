@@ -173,7 +173,7 @@ describe('F6.12 — Definir metas pendentes (integração: /indicadores)', () =>
     expect(puts(chamadas)).toHaveLength(1)
   })
 
-  it('sem nenhuma filial preenchida: "Informe a meta de ao menos uma filial." e nenhum PUT', async () => {
+  it('sem nenhuma filial preenchida: "Informe a meta de ao menos uma filial." e nenhum PUT; "Cancelar" fecha a modal sem chamar a API', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     await abrirTela()
@@ -183,9 +183,15 @@ describe('F6.12 — Definir metas pendentes (integração: /indicadores)', () =>
 
     expect(within(modal()).getByText('Informe a meta de ao menos uma filial.')).toBeInTheDocument()
     expect(puts(chamadas)).toHaveLength(0)
+
+    await user.type(campo('101 - CAMPO GRANDE'), '10')
+    await user.click(within(modal()).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(puts(chamadas)).toHaveLength(0)
   })
 
-  it('400 com erros por filial: mensagem geral no alerta, erro no campo da filial e a modal continua aberta com os valores', async () => {
+  it('400 com erros por filial: mensagem geral no alerta, erro no campo da filial e a modal continua aberta com os valores; editar o campo limpa o erro dela', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao({
       aoDefinir: () =>
@@ -211,20 +217,12 @@ describe('F6.12 — Definir metas pendentes (integração: /indicadores)', () =>
     expect(campo('102 - DOURADOS')).toHaveValue('20')
     expect(screen.queryByText('Metas definidas.')).not.toBeInTheDocument()
     expect(gets(chamadas)).toHaveLength(consultasAntes)
-  })
 
-  it('depois do 400, editar o campo da filial limpa o erro dela', async () => {
-    const user = usuarioRapido()
-    simularSessao({ aoDefinir: () => respostaErrosPorFilial([{ filial: '101', mensagem: 'a filial 101 ja tem meta' }]) })
-    await abrirTela()
-    await abrirModal(user)
-    await user.type(campo('101 - CAMPO GRANDE'), '10')
-    await user.click(salvar())
-    await waitFor(() => expect(campo('101 - CAMPO GRANDE')).toHaveAttribute('aria-invalid', 'true'))
-
+    // Editar o campo da filial limpa o erro dela (o da outra filial continua).
     await user.type(campo('101 - CAMPO GRANDE'), '5')
 
     expect(campo('101 - CAMPO GRANDE')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(campo('102 - DOURADOS')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it.each([
@@ -241,19 +239,6 @@ describe('F6.12 — Definir metas pendentes (integração: /indicadores)', () =>
 
     expect(await within(modal()).findByRole('alert')).toHaveTextContent(mensagem)
     expect(campo('101 - CAMPO GRANDE')).toHaveValue('10')
-  })
-
-  it('"Cancelar" fecha a modal sem chamar a API', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    await abrirTela()
-    await abrirModal(user)
-    await user.type(campo('101 - CAMPO GRANDE'), '10')
-
-    await user.click(within(modal()).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(puts(chamadas)).toHaveLength(0)
   })
 
   it('clique duplo em "Salvar metas" faz um único PUT', async () => {

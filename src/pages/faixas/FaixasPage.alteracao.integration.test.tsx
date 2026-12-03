@@ -61,18 +61,34 @@ describe('F8.4 — Alterar faixas (integração: /faixas — RF-44, RF-43, RN-14
     return dialogo()
   }
 
-  it('Admin: diálogo largo com a próxima versão e as faixas vigentes; salvar faz PUT { motivo, faixas }, fecha, notifica e a tabela passa à v3', async () => {
+  it('Admin: "Cancelar" mantém a v2 sem PUT; diálogo largo com a próxima versão e as faixas vigentes; sem motivo e com linha inválida (RF-43) não grava; salvar faz PUT { motivo, faixas }, fecha, notifica e a tabela passa à v3', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
-    const janela = await abrirAlteracao(user)
+    await abrirAlteracao(user)
 
+    await user.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const linha = screen.getByRole('button', { name: rotuloAcoesTabelaFaixas(COMERCIAL_101) }).closest('tr')!
+    expect(within(linha).getByText('v2')).toBeInTheDocument()
+
+    await escolherAcao(user, rotuloAcoesTabelaFaixas(COMERCIAL_101), 'Alterar faixas')
+    const janela = dialogo()
     expect(janela).toHaveClass('dialogo--largo')
     expect(within(janela).getByText('Alterando faixas — será gerada a versão v3')).toBeInTheDocument()
     expect(campo('Até', 1)).toHaveValue('1.000,00')
 
+    await user.click(within(janela).getByRole('button', { name: 'Salvar nova versão' }))
+    expect(within(janela).getByText('Informe o motivo da alteração.')).toBeInTheDocument()
+
     await user.clear(campo('Alíquota', 3))
-    await user.type(campo('Alíquota', 3), '3,5')
+    await colar(user, campo('Alíquota', 3), '-1')
     await colar(user, within(janela).getByRole('textbox', { name: 'Motivo da alteração' }), 'Reajuste do trimestre')
+    await user.click(within(janela).getByRole('button', { name: 'Salvar nova versão' }))
+    expect(within(janela).getByRole('alert')).toHaveTextContent('A alíquota da faixa 3 não pode ser negativa.')
+    expect(puts(chamadas)).toHaveLength(0)
+
+    await user.clear(campo('Alíquota', 3))
+    await colar(user, campo('Alíquota', 3), '3,5')
     await user.click(within(janela).getByRole('button', { name: 'Salvar nova versão' }))
 
     const notificacao = await screen.findByText(MENSAGEM_SUCESSO)
@@ -90,41 +106,20 @@ describe('F8.4 — Alterar faixas (integração: /faixas — RF-44, RF-43, RN-14
       ],
     })
 
-    const linha = screen.getByRole('button', { name: rotuloAcoesTabelaFaixas(COMERCIAL_101) }).closest('tr')!
     await waitFor(() => expect(within(linha).getByText('v3')).toBeInTheDocument())
     await escolherAcao(user, rotuloAcoesTabelaFaixas(COMERCIAL_101), 'Ver faixas')
     expect(within(screen.getByRole('table', { name: `Faixas vigentes de ${COMERCIAL_101}` })).getByText(formatarPercentual(3.5))).toBeInTheDocument()
   })
 
-  it('sem motivo: "Informe o motivo da alteração." e nenhum PUT', async () => {
+  it('erros do PUT no diálogo, que continua aberto e sem notificação: 400 da API (faixas iguais às vigentes) e falha de rede ("Não foi possível conectar ao servidor.")', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const janela = await abrirAlteracao(user)
-
-    await user.click(within(janela).getByRole('button', { name: 'Salvar nova versão' }))
-
-    expect(within(janela).getByText('Informe o motivo da alteração.')).toBeInTheDocument()
-    expect(puts(chamadas)).toHaveLength(0)
-  })
-
-  it('linhas inválidas (RF-43): mensagem no diálogo e nenhum PUT', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const janela = await abrirAlteracao(user)
-
-    await user.clear(campo('Alíquota', 2))
-    await user.type(campo('Alíquota', 2), '-1')
-    await colar(user, within(janela).getByRole('textbox', { name: 'Motivo da alteração' }), 'Teste')
-    await user.click(within(janela).getByRole('button', { name: 'Salvar nova versão' }))
-
-    expect(within(janela).getByRole('alert')).toHaveTextContent('A alíquota da faixa 2 não pode ser negativa.')
-    expect(puts(chamadas)).toHaveLength(0)
-  })
-
-  it('400 da API (faixas iguais às vigentes): mensagem no diálogo, que continua aberto, sem notificação', async () => {
-    const user = usuarioRapido()
+    let tentativas = 0
     const chamadas = simularSessao('admin', {
-      [`PUT ${ROTA}/1`]: () => respostaErro(400, 'As faixas são iguais às da versão vigente.'),
+      [`PUT ${ROTA}/1`]: () => {
+        tentativas += 1
+        if (tentativas === 1) return respostaErro(400, 'As faixas são iguais às da versão vigente.')
+        throw new TypeError('Failed to fetch')
+      },
     })
     const janela = await abrirAlteracao(user)
 
@@ -134,65 +129,29 @@ describe('F8.4 — Alterar faixas (integração: /faixas — RF-44, RF-43, RN-14
     expect(await within(dialogo()).findByRole('alert')).toHaveTextContent('As faixas são iguais às da versão vigente.')
     expect(screen.queryByText(MENSAGEM_SUCESSO)).not.toBeInTheDocument()
     expect(puts(chamadas)).toHaveLength(1)
-  })
 
-  it('falha de rede: "Não foi possível conectar ao servidor." no diálogo', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin', {
-      [`PUT ${ROTA}/1`]: () => {
-        throw new TypeError('Failed to fetch')
-      },
-    })
-    const janela = await abrirAlteracao(user)
-
-    await colar(user, within(janela).getByRole('textbox', { name: 'Motivo da alteração' }), 'Reajuste')
     await user.clear(campo('Alíquota', 1))
-    await user.type(campo('Alíquota', 1), '0,5')
+    await colar(user, campo('Alíquota', 1), '0,5')
     await user.click(within(janela).getByRole('button', { name: 'Salvar nova versão' }))
 
-    expect(await within(dialogo()).findByRole('alert')).toHaveTextContent(MENSAGEM_SEM_CONEXAO)
+    await waitFor(() => expect(within(dialogo()).getByRole('alert')).toHaveTextContent(MENSAGEM_SEM_CONEXAO))
+    expect(screen.queryByText(MENSAGEM_SUCESSO)).not.toBeInTheDocument()
   })
 
-  it('PUT com 2xx sem a tabela no corpo conta como gravado: fecha, notifica e recarrega a lista', async () => {
+  it('Validador também altera faixas (P-04); PUT com 2xx sem a tabela no corpo conta como gravado: fecha, notifica e recarrega a lista', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao('admin', { [`PUT ${ROTA}/1`]: () => new Response(null, { status: 204 }) })
-    const janela = await abrirAlteracao(user)
-
-    await colar(user, within(janela).getByRole('textbox', { name: 'Motivo da alteração' }), 'Reajuste')
-    await user.clear(campo('Alíquota', 1))
-    await user.type(campo('Alíquota', 1), '0,5')
-    await user.click(within(janela).getByRole('button', { name: 'Salvar nova versão' }))
-
-    expect(await screen.findByText(MENSAGEM_SUCESSO)).toBeInTheDocument()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    await waitFor(() => expect(getsFaixas(chamadas).length).toBeGreaterThanOrEqual(2))
-  })
-
-  it('Validador também altera faixas (documento prevalece — P-04)', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('validador')
+    const chamadas = simularSessao('validador', { [`PUT ${ROTA}/2`]: () => new Response(null, { status: 204 }) })
     const janela = await abrirAlteracao(user, 'PED Comercial · Filial 102')
 
     expect(within(janela).getByText('Alterando faixas — será gerada a versão v2')).toBeInTheDocument()
     await user.clear(campo('Alíquota', 2))
-    await user.type(campo('Alíquota', 2), '2,5')
+    await colar(user, campo('Alíquota', 2), '2,5')
     await colar(user, within(janela).getByRole('textbox', { name: 'Motivo da alteração' }), 'Ajuste')
     await user.click(within(janela).getByRole('button', { name: 'Salvar nova versão' }))
 
-    await screen.findByText(MENSAGEM_SUCESSO)
-    expect(puts(chamadas)[0].caminho).toBe(`${ROTA}/2`)
-  })
-
-  it('"Cancelar" fecha o diálogo sem PUT e a tabela continua na versão vigente', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const janela = await abrirAlteracao(user)
-
-    await user.click(within(janela).getByRole('button', { name: 'Cancelar' }))
-
+    expect(await screen.findByText(MENSAGEM_SUCESSO)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(puts(chamadas)).toHaveLength(0)
-    const linha = screen.getByRole('button', { name: rotuloAcoesTabelaFaixas(COMERCIAL_101) }).closest('tr')!
-    expect(within(linha).getByText('v2')).toBeInTheDocument()
+    expect(puts(chamadas)[0].caminho).toBe(`${ROTA}/2`)
+    await waitFor(() => expect(getsFaixas(chamadas).length).toBeGreaterThanOrEqual(2))
   })
 })

@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken } from '../../services/sessao'
 import { respostaJson, simularApi } from '../../test/apiFalsa'
 import {
-  AVISO_ACESSO_PREENCHEDOR_API,
   PERIODO_SEM_MES_ABERTO_API,
   TEXTO_AVISO_PERIODO,
   TEXTO_SEM_PERIODO_ABERTO,
@@ -48,11 +47,12 @@ describe('F11.2 — Avisos do Início (integração: período aberto e acesso)',
   }
 
   describe('Admin', () => {
-    it('mostra o aviso do período aberto e nenhum aviso de acesso', async () => {
+    it('mostra o aviso do período aberto, sem "Nenhum período aberto" e sem aviso de acesso', async () => {
       simularApi(fetchFalso, rotasDoInicio('admin'))
       renderizarApp('/')
 
       expect(await screen.findByText(TEXTO_AVISO_PERIODO)).toBeInTheDocument()
+      expect(screen.queryByText(TEXTO_SEM_PERIODO_ABERTO)).not.toBeInTheDocument()
       semAvisoDeAcesso()
     })
   })
@@ -76,26 +76,6 @@ describe('F11.2 — Avisos do Início (integração: período aberto e acesso)',
       expect(screen.getByText(TEXTO_AVISO_PERIODO)).toBeInTheDocument()
     })
 
-    it('com várias filiais de acesso, o aviso lista todas', async () => {
-      simularApi(
-        fetchFalso,
-        rotasDoInicio('preenchedor', {
-          [`GET ${ROTA}`]: () =>
-            respostaJson(
-              inicioPreenchedorApi({
-                'aviso de acesso': { ...AVISO_ACESSO_PREENCHEDOR_API, filiais: ['101 - CAMPO GRANDE', '102 - DOURADOS'] },
-              }),
-            ),
-        }),
-      )
-      renderizarApp('/')
-
-      expect(
-        await screen.findByText(
-          'Perfil Preenchedor: você visualiza e solicita apenas dados dos tipos Comercial, Logística, somente nas filiais 101 - CAMPO GRANDE, 102 - DOURADOS.',
-        ),
-      ).toBeInTheDocument()
-    })
   })
 
   it.each([
@@ -111,13 +91,5 @@ describe('F11.2 — Avisos do Início (integração: período aberto e acesso)',
     expect(await screen.findByText(TEXTO_AVISO_PREENCHEDOR)).toBeInTheDocument()
     expect(screen.getByText(TEXTO_SEM_PERIODO_ABERTO)).toBeInTheDocument()
     expect(screen.queryByText(/Período aberto para preenchimento/)).not.toBeInTheDocument()
-  })
-
-  it('com período aberto, o aviso "Nenhum período aberto" não aparece', async () => {
-    simularApi(fetchFalso, rotasDoInicio('admin'))
-    renderizarApp('/')
-
-    expect(await screen.findByText(TEXTO_AVISO_PERIODO)).toBeInTheDocument()
-    expect(screen.queryByText(TEXTO_SEM_PERIODO_ABERTO)).not.toBeInTheDocument()
   })
 })

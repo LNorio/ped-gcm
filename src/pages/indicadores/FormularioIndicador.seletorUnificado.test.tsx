@@ -30,22 +30,13 @@ function linhasQueCasam(texto: string, padrao: RegExp): string[] {
  */
 describe('F1.22 — FormularioIndicador usa o SeletorBusca unificado', () => {
   describe('código (teste estático)', () => {
-    it('importa o SeletorBusca de src/components/', () => {
+    it('importa o SeletorBusca de src/components/ e não mantém o dropdown próprio (SeletorComponentes), os listeners de clique fora nem o CSS duplicado (.formulario-indicador__dd*)', () => {
       const importa = /import\s*\{[^}]*\bSeletorBusca\b[^}]*\}\s*from\s*['"]\.\.\/\.\.\/components\/SeletorBusca['"]/.test(fonteFormulario)
       expect(importa, "FormularioIndicador.tsx deve importar { SeletorBusca } de '../../components/SeletorBusca'").toBe(true)
-    })
-
-    it('não declara mais um dropdown próprio (SeletorComponentes)', () => {
       expect(linhasQueCasam(fonteFormulario, /\bfunction\s+SeletorComponentes\b/)).toEqual([])
       expect(linhasQueCasam(fonteFormulario, /\bSeletorComponentesProps\b/)).toEqual([])
       expect(linhasQueCasam(fonteFormulario, /<SeletorComponentes\b/)).toEqual([])
-    })
-
-    it('não registra mais os próprios listeners de clique fora (ficam no SeletorBusca)', () => {
       expect(linhasQueCasam(fonteFormulario, /addEventListener\(\s*['"](pointerdown|mousedown)['"]/)).toEqual([])
-    })
-
-    it('o CSS do formulário não tem mais as classes do dropdown duplicado (.formulario-indicador__dd*)', () => {
       expect(linhasQueCasam(cssFormulario, /\.formulario-indicador__dd/)).toEqual([])
     })
   })
@@ -71,18 +62,14 @@ describe('F1.22 — FormularioIndicador usa o SeletorBusca unificado', () => {
     const botaoApontamento = () => within(grupoApontamentos()).getByRole('button', { name: 'Selecionar apontamento' })
     const botaoDadoExterno = () => within(grupoDadoExterno()).getByRole('button', { name: 'Selecionar dado externo' })
 
-    it('"Selecionar apontamento" e "Selecionar dado externo" anunciam a lista suspensa (aria-haspopup="listbox")', () => {
+    it('"Selecionar apontamento" e "Selecionar dado externo" anunciam a lista suspensa (aria-haspopup="listbox") e, aberto, o painel tem a busca e a lista com as opções', async () => {
+      const user = usuarioRapido()
       renderizar()
 
       expect(botaoApontamento()).toHaveAttribute('aria-haspopup', 'listbox')
       expect(botaoApontamento()).toHaveAttribute('aria-expanded', 'false')
       expect(botaoDadoExterno()).toHaveAttribute('aria-haspopup', 'listbox')
       expect(botaoDadoExterno()).toHaveAttribute('aria-expanded', 'false')
-    })
-
-    it('aberto, o painel tem a busca e a lista com as opções', async () => {
-      const user = usuarioRapido()
-      renderizar()
 
       await user.click(botaoApontamento())
 

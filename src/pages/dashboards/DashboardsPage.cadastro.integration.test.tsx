@@ -22,7 +22,6 @@ import {
   rotaListarDashboards,
   rotaVinculos,
   tarefaBitrixGravacaoApi,
-  tarefaGravacaoApi,
   type DashboardApiFalso,
 } from '../../test/dashboardsFalsos'
 import { respostaIndicadoresApi } from '../../test/indicadoresFalsos'
@@ -131,7 +130,8 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
     const d = within(dialogo)
     await colar(user, d.getByRole('textbox', { name: 'Nome do dashboard' }), 'PED Supervisores')
     await user.selectOptions(d.getByRole('combobox', { name: 'Periodicidade de lançamento' }), 'Semestral')
-    await user.type(d.getByRole('textbox', { name: 'Pontuação base máxima' }), '120')
+    // Números colados de uma vez (a digitação dos campos tem os seus testes no FormularioDashboard).
+    await colar(user, d.getByRole('textbox', { name: 'Pontuação base máxima' }), '120')
     await user.click(d.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
     await user.click(
       within(d.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', {
@@ -144,8 +144,8 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
     const indicadores = d.getByRole('group', { name: 'Indicadores vinculados' })
     await abrirEEscolher(user, indicadores, 'Selecionar indicador', 'Indicadores', 'Cobertura de visitas')
     await abrirEEscolher(user, indicadores, 'Selecionar indicador', 'Indicadores', 'Vendas por zona')
-    await user.type(d.getByRole('textbox', { name: 'Pontos base de Cobertura de visitas neste dashboard' }), '70')
-    await user.type(d.getByRole('textbox', { name: 'Pontos base de Vendas por zona neste dashboard' }), '50')
+    await colar(user, d.getByRole('textbox', { name: 'Pontos base de Cobertura de visitas neste dashboard' }), '70')
+    await colar(user, d.getByRole('textbox', { name: 'Pontos base de Vendas por zona neste dashboard' }), '50')
     // F7.15: semestral exige o cálculo no período de cada indicador.
     await user.selectOptions(d.getByRole('combobox', { name: 'Cálculo no período de Cobertura de visitas' }), 'Fazer a média')
     await user.selectOptions(d.getByRole('combobox', { name: 'Cálculo no período de Vendas por zona' }), 'Somar')
@@ -158,7 +158,7 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
     await colar(user, within(bloco).getByRole('textbox', { name: 'Observação para a TI (opcional)' }), 'Prioridade alta.')
   }
 
-  it('Admin abre "Novo dashboard": diálogo largo e carga das listas (indicadores, dados externos e as três listas de vínculo)', async () => {
+  it('Admin abre "Novo dashboard": diálogo largo, carga das listas, bloco da tarefa sem prévia e "Cancelar" fecha sem gravar', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     const dialogo = await abrirCadastro(user)
@@ -170,13 +170,8 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
     expect([...tipos].sort()).toEqual(['cargos', 'colaboradores', 'filiais'])
     const vinculo = chamadas.find((c) => c.caminho === '/api/ped/vinculos')!
     expect(cabecalhoDaChamada(vinculo, 'Authorization')).toBe('Bearer token-salvo')
-  })
 
-  it('o diálogo já abre com o bloco da tarefa de construção (responsável, aviso e orientação), sem consultar a prévia', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const dialogo = await abrirCadastro(user)
-
+    // O diálogo já abre com o bloco da tarefa de construção (responsável, aviso e orientação), sem consultar a prévia.
     const bloco = within(within(dialogo).getByRole('region', { name: BLOCO }))
     expect(bloco.getByText('Responsável: Equipe de TI')).toBeInTheDocument()
     expect(bloco.getByText('O dashboard nasce inativo (em construção) e só fica ativo quando a TI concluir a tarefa.')).toBeInTheDocument()
@@ -184,9 +179,15 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
     expect(within(dialogo).queryByRole('button', { name: 'Ver prévia da tarefa' })).not.toBeInTheDocument()
     await avancar(ATRASO_PREVIA_MS + 100)
     expect(posts(chamadas, `${ROTA}/previa-tarefa`)).toHaveLength(0)
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(posts(chamadas, ROTA)).toHaveLength(0)
+    expect(posts(chamadas, `${ROTA}/previa-tarefa`)).toHaveLength(0)
   })
 
-  it('fluxo completo: preencher → prévia no bloco (POST previa-tarefa 500 ms depois) → salvar (POST) → diálogo fecha, notificação e o novo dashboard "Em construção (TI)" na lista', async () => {
+  it('fluxo completo (tarefa na fila, "id bitrix" null), parte 1: preencher → prévia no bloco (POST previa-tarefa 500 ms depois), sem gravar', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     const dialogo = await abrirCadastro(user)
@@ -200,11 +201,19 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
     expect(posts(chamadas, `${ROTA}/previa-tarefa`)).toHaveLength(1)
     expect(corpoDaChamada(posts(chamadas, `${ROTA}/previa-tarefa`)[0])).toEqual(CORPO_ESPERADO)
     expect(posts(chamadas, ROTA)).toHaveLength(0)
+  })
 
+  it('fluxo completo (tarefa na fila, "id bitrix" null), parte 2: preencher → salvar (POST) → diálogo fecha, notificação "em instantes" sem número e o novo dashboard "Em construção (TI)" na lista', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao()
+    const dialogo = await abrirCadastro(user)
+
+    await preencher(user, dialogo)
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
 
     const notificacao = await screen.findByText(MENSAGEM_CADASTRO_AGUARDANDO)
     expect(notificacao.closest('[role="status"]')).not.toBeNull()
+    expect(screen.queryByText(/Tarefa #\d/)).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(posts(chamadas, ROTA)).toHaveLength(1)
     expect(corpoDaChamada(posts(chamadas, ROTA)[0])).toEqual(CORPO_ESPERADO)
@@ -213,76 +222,60 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
     expect(within(within(tabela).getByText('PED Supervisores').closest('tr')!).getByText('Em construção (TI)')).toBeInTheDocument()
   })
 
-  it('tarefa já criada no Bitrix (status "enviada", "id bitrix" "328169"): "Dashboard cadastrado. Tarefa #328169 criada no Bitrix para a equipe de TI." (INT-04)', async () => {
+  // As demais variações da tarefa na resposta (sem "tarefa", "enviada" sem número, só { mensagem } e o formato
+  // anterior com "id") ficam na conversão do serviço (dashboardsService.test.ts, criarDashboard), que entrega
+  // à tela a tarefa com número ou sem número; aqui ficam as duas frases da notificação.
+  /**
+   * F1.18 — defeito do Enter (revisão de qualidade de 06/11/2026): Enter nas buscas dos dropdowns do diálogo
+   * ("Buscar indicador" e "Buscar colaborador") enviava o formulário e gravava o dashboard sem o usuário pedir.
+   * Com o formulário completo e válido, Enter na busca não faz o POST; só o botão grava.
+   */
+  it('formulário válido: Enter nas buscas "Buscar indicador" e "Buscar colaborador" não faz o POST (F1.18)', async () => {
     const user = usuarioRapido()
-    simularSessao({ perfil: 'validador', idTarefa: '328169' })
+    const chamadas = simularSessao({ perfil: 'validador', idTarefa: '328169' })
     const dialogo = await abrirCadastro(user)
 
     await preencher(user, dialogo)
+
+    const indicadores = within(dialogo).getByRole('group', { name: 'Indicadores vinculados' })
+    const botaoIndicador = within(indicadores).getByRole('button', { name: 'Selecionar indicador' })
+    if (botaoIndicador.getAttribute('aria-expanded') !== 'true') await user.click(botaoIndicador)
+    await user.type(within(indicadores).getByRole('searchbox', { name: 'Buscar indicador' }), 'fat{Enter}')
+    const botaoColaborador = within(dialogo).getByRole('button', { name: 'Selecionar colaborador' })
+    if (botaoColaborador.getAttribute('aria-expanded') !== 'true') await user.click(botaoColaborador)
+    await user.type(within(dialogo).getByRole('searchbox', { name: 'Buscar colaborador' }), 'ana{Enter}')
+
+    expect(posts(chamadas, ROTA)).toHaveLength(0)
+    expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Dashboard cadastrado\./)).not.toBeInTheDocument()
+  })
+
+  it('formulário válido: "Salvar" grava uma vez e, com a tarefa já criada no Bitrix (status "enviada", "id bitrix" "328169"), mostra "Dashboard cadastrado. Tarefa #328169 criada no Bitrix para a equipe de TI." (INT-04)', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao({ perfil: 'validador', idTarefa: '328169' })
+    const dialogo = await abrirCadastro(user)
+    await preencher(user, dialogo)
+
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
 
     const notificacao = await screen.findByText('Dashboard cadastrado. Tarefa #328169 criada no Bitrix para a equipe de TI.')
     expect(notificacao.closest('[role="status"]')).not.toBeNull()
     expect(screen.queryByText(/em instantes/)).not.toBeInTheDocument()
+    expect(posts(chamadas, ROTA)).toHaveLength(1)
   })
 
-  it('tarefa na fila (status "aguardando_envio", "id bitrix" null): "Dashboard cadastrado. A tarefa para a TI será criada no Bitrix em instantes.", sem número', async () => {
+  it('erros: a prévia com erro mostra o alerta no bloco da tarefa; o POST com erro mostra o alerta no diálogo, que continua aberto e sem mudar a lista; salvar de novo grava', async () => {
     const user = usuarioRapido()
-    simularSessao({ idTarefa: null })
-    const dialogo = await abrirCadastro(user)
-
-    await preencher(user, dialogo)
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
-
-    expect(await screen.findByText(MENSAGEM_CADASTRO_AGUARDANDO)).toBeInTheDocument()
-    expect(screen.queryByText(/Tarefa #\d/)).not.toBeInTheDocument()
-  })
-
-  it.each<[string, () => Response]>([
-    ['sem "tarefa" na resposta', () => respostaJson(respostaGravacaoApi(DASHBOARD_SUPERVISORES_API, null), 201)],
-    ['com status "enviada" mas sem número', () => respostaJson(respostaGravacaoApi(DASHBOARD_SUPERVISORES_API, { ...tarefaBitrixGravacaoApi('T', null), status: 'enviada' }), 201)],
-    ['só { mensagem } (2xx = gravado)', () => respostaJson({ mensagem: 'dashboard cadastrado' }, 201)],
-  ])('resposta %s: a notificação usa a frase sem número ("em instantes")', async (_caso, resposta) => {
-    const user = usuarioRapido()
-    simularSessao({ aoCriar: resposta })
-    const dialogo = await abrirCadastro(user)
-
-    await preencher(user, dialogo)
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
-
-    expect(await screen.findByText(MENSAGEM_CADASTRO_AGUARDANDO)).toBeInTheDocument()
-  })
-
-  it('formato anterior da tarefa ("id" sem "id bitrix") com status "enviada" continua mostrando o número', async () => {
-    const user = usuarioRapido()
-    simularSessao({
-      aoCriar: () =>
-        respostaJson(respostaGravacaoApi(DASHBOARD_SUPERVISORES_API, { ...tarefaGravacaoApi('[PED] Construir dashboard: PED Supervisores', 50), status: 'enviada' }), 201),
+    let tentativas = 0
+    const chamadas = simularSessao({
+      aoPrevia: () => respostaErro(400, 'O indicador Vendas por zona não pode entrar neste dashboard.'),
+      aoCriar: () => {
+        tentativas += 1
+        return tentativas === 1
+          ? respostaErro(400, 'O indicador Vendas por zona está inativo.')
+          : respostaJson(respostaGravacaoApi(DASHBOARD_SUPERVISORES_API, tarefaBitrixGravacaoApi('[PED] Construir dashboard: PED Supervisores', null)), 201)
+      },
     })
-    const dialogo = await abrirCadastro(user)
-
-    await preencher(user, dialogo)
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
-
-    expect(await screen.findByText('Dashboard cadastrado. Tarefa #50 criada no Bitrix para a equipe de TI.')).toBeInTheDocument()
-  })
-
-  it('erro no POST: alerta com a mensagem da API dentro do diálogo, que continua aberto; a lista não muda', async () => {
-    const user = usuarioRapido()
-    simularSessao({ aoCriar: () => respostaErro(400, 'O indicador Vendas por zona está inativo.') })
-    const dialogo = await abrirCadastro(user)
-
-    await preencher(user, dialogo)
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
-
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('O indicador Vendas por zona está inativo.')
-    expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
-    expect(within(screen.getByRole('table', { name: 'Dashboards' })).queryByText('PED Supervisores')).not.toBeInTheDocument()
-  })
-
-  it('erro na prévia (POST previa-tarefa): alerta dentro do bloco da tarefa; o cadastro ainda pode ser salvo', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao({ aoPrevia: () => respostaErro(400, 'O indicador Vendas por zona não pode entrar neste dashboard.') })
     const dialogo = await abrirCadastro(user)
 
     await preencher(user, dialogo)
@@ -293,8 +286,16 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
 
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
 
+    await waitFor(() =>
+      expect(within(dialogo).getAllByRole('alert').map((alerta) => alerta.textContent)).toContain('O indicador Vendas por zona está inativo.'),
+    )
+    expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: 'Dashboards' })).queryByText('PED Supervisores')).not.toBeInTheDocument()
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
+
     expect(await screen.findByText(MENSAGEM_CADASTRO_AGUARDANDO)).toBeInTheDocument()
-    expect(posts(chamadas, ROTA)).toHaveLength(1)
+    expect(posts(chamadas, ROTA)).toHaveLength(2)
   })
 
   it('erro ao carregar as listas de vínculo: alerta com a mensagem dentro do diálogo', async () => {
@@ -307,17 +308,5 @@ describe('F7.7 — Cadastro de dashboard com a tarefa de construção sempre vis
 
     const dialogo = screen.getByRole('dialog', { name: 'Novo dashboard' })
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Falha ao consultar os vínculos.')
-  })
-
-  it('"Cancelar" fecha o diálogo sem gravar', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const dialogo = await abrirCadastro(user)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(posts(chamadas, ROTA)).toHaveLength(0)
-    expect(posts(chamadas, `${ROTA}/previa-tarefa`)).toHaveLength(0)
   })
 })

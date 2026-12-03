@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cabecalhoDaChamada, respostaErro, respostaJson, simularApi } from '../test/apiFalsa'
 import {
+  MENSAGEM_FILIAL_FORA_DO_ESCOPO,
   MENSAGEM_FILIAL_INEXISTENTE,
+  MENSAGEM_SEM_FILIAL_DEFINIDA,
   PERIODO_COMERCIAL_API,
   PERIODO_SEM_MES_ABERTO_API,
   ULTIMAS_ADMIN_API,
+  ULTIMAS_COM_TIPO_DE_VALOR_API,
   inicioAdminApi,
   inicioPreenchedorApi,
 } from '../test/inicioFalsos'
-import type { Inicio } from '../types/dominio'
+import type { Inicio, UltimaAlteracaoInicio } from '../types/dominio'
 import { ApiError, MENSAGEM_RESPOSTA_INVALIDA, MENSAGEM_SEM_CONEXAO } from './api'
 import { obterInicio } from './inicioService'
 import { definirToken, limparToken } from './sessao'
@@ -282,5 +285,159 @@ describe('F11.1 — Serviço da tela Início (GET /api/ped/inicio)', () => {
 
       await expect(obterInicio()).rejects.toMatchObject({ status: 0, mensagem: MENSAGEM_SEM_CONEXAO })
     })
+  })
+})
+
+/**
+ * F11.1 (F12.12* do plano) — `"tipo de valor"` nas últimas alterações de `GET /api/ped/inicio`
+ * (Swagger de 25/11/2026, l. 448 e l. 500: "Mesmo rótulo de `GET /ped/apontamentos`", exemplo `Numeral`;
+ * resposta do back-end de 25/11/2026, seção 2).
+ *
+ * Interface esperada: `UltimaAlteracaoInicio.tipoValor: TipoValor | null` (`'porcentagem' | 'numeral' |
+ * 'booleano'`), convertido como `paraTipoValor` (F1.3): `Porcentagem`, `Numeral`, `Booleano` em qualquer
+ * caixa e sem espaços nas pontas. Ausente, `null` ou valor desconhecido vira `null` **sem rejeitar a
+ * resposta** (o campo só serve para formatar o valor; sem ele, a tela mantém o formato atual).
+ */
+describe('F11.1 — Serviço do Início: "tipo de valor" nas últimas alterações', () => {
+  let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    limparToken()
+    definirToken('token-123')
+    vi.stubEnv('VITE_API_URL', undefined)
+    fetchFalso = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+    limparToken()
+  })
+
+  function responder(alteracoes: unknown[]) {
+    simularApi(fetchFalso, { [`GET ${ROTA}`]: () => respostaJson(inicioAdminApi({ 'ultimas alteracoes': alteracoes as never })) })
+  }
+
+  it('converte "Porcentagem", "Numeral" e "Booleano" para tipoValor, na ordem da API', async () => {
+    responder(ULTIMAS_COM_TIPO_DE_VALOR_API)
+
+    const { ultimasAlteracoes } = await obterInicio()
+
+    expect(ultimasAlteracoes.map((a) => a.tipoValor)).toEqual(['porcentagem', 'porcentagem', 'numeral', 'booleano', 'numeral'])
+  })
+
+  it('a alteração completa leva o tipoValor junto dos demais campos', async () => {
+    responder([ULTIMAS_COM_TIPO_DE_VALOR_API[0]])
+
+    const [alteracao] = (await obterInicio()).ultimasAlteracoes
+
+    expect(alteracao).toEqual<UltimaAlteracaoInicio>({
+      acao: 'correcao',
+      apontamento: 'Cobertura de clientes',
+      competencia: '2026-10-01',
+      filial: '101',
+      valorAnterior: 5,
+      valorNovo: 6.5,
+      data: '2026-11-12 14:30:00',
+      usuario: 'Ana Costa',
+      tipoValor: 'porcentagem',
+    })
+  })
+
+  it('exemplo do Swagger ("tipo de valor": "Numeral", correção 5 → 6) vira tipoValor "numeral"', async () => {
+    responder([
+      {
+        acao: 'correcao',
+        apontamento: 'Metas atingidas',
+        'tipo de valor': 'Numeral',
+        competencia: '2026-11-01',
+        filial: '101',
+        'valor anterior': 5,
+        'valor novo': 6,
+        data: '2026-11-10 09:30:00-04:00',
+        usuario: 'Fulano de Tal',
+      },
+    ])
+
+    const [alteracao] = (await obterInicio()).ultimasAlteracoes
+
+    expect(alteracao).toMatchObject({ apontamento: 'Metas atingidas', tipoValor: 'numeral', valorAnterior: 5, valorNovo: 6 })
+  })
+
+  it.each([
+    ['"PORCENTAGEM"', 'PORCENTAGEM', 'porcentagem'],
+    ['" booleano "', ' booleano ', 'booleano'],
+  ])('tipo %s (outra caixa ou com espaços) é aceito como paraTipoValor', async (_caso, tipo, esperado) => {
+    responder([{ ...ULTIMAS_ADMIN_API[0], 'tipo de valor': tipo }])
+
+    const [alteracao] = (await obterInicio()).ultimasAlteracoes
+
+    expect(alteracao.tipoValor).toBe(esperado)
+  })
+
+  it.each([
+    ['ausente (formato anterior)', undefined],
+    ['null', null],
+    ['desconhecido', 'Moeda'],
+    ['número', 3],
+  ])('"tipo de valor" %s vira tipoValor null, sem rejeitar a resposta', async (_caso, tipo) => {
+    responder([{ ...ULTIMAS_ADMIN_API[0], 'tipo de valor': tipo }])
+
+    const [alteracao] = (await obterInicio()).ultimasAlteracoes
+
+    expect(alteracao.tipoValor).toBeNull()
+    expect(alteracao).toMatchObject({ apontamento: 'Cobertura de clientes', valorAnterior: 5, valorNovo: 6.5 })
+  })
+})
+
+/**
+ * F11.1 — D6 da resposta do back-end de 25/11/2026 (`docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md`):
+ * todos os perfis podem pedir `?filial=` dentro do próprio escopo. O serviço não conhece o perfil: envia a
+ * filial recebida (a do cabeçalho) sempre que houver uma, e os dois `403` do escopo chegam como `ApiError`
+ * com a mensagem da API:
+ * - filial fora do escopo: `403` "voce nao tem acesso a esta filial";
+ * - sem filial e sem abrangência: `403` "usuario sem filial definida".
+ */
+describe('F11.1 — Serviço do Início: ?filial= para todos os perfis e os 403 do escopo (D6)', () => {
+  let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    limparToken()
+    definirToken('token-123')
+    vi.stubEnv('VITE_API_URL', undefined)
+    fetchFalso = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+    limparToken()
+  })
+
+  it('a resposta de um Preenchedor também chega pela filial pedida (?filial=102), sem filtrar por perfil', async () => {
+    const chamadas = simularApi(fetchFalso, { [`GET ${ROTA}`]: () => respostaJson(inicioPreenchedorApi()) })
+
+    const inicio = await obterInicio('102')
+
+    expect([...chamadas[0].url.searchParams.entries()]).toEqual([['filial', '102']])
+    expect(inicio.perfil).toBe('preenchedor')
+  })
+
+  it('filial fora do escopo: 403 "voce nao tem acesso a esta filial" chega como ApiError com a mensagem', async () => {
+    simularApi(fetchFalso, { [`GET ${ROTA}`]: () => respostaErro(403, MENSAGEM_FILIAL_FORA_DO_ESCOPO) })
+
+    const promessa = obterInicio('200')
+
+    await expect(promessa).rejects.toBeInstanceOf(ApiError)
+    await expect(promessa).rejects.toMatchObject({ status: 403, mensagem: MENSAGEM_FILIAL_FORA_DO_ESCOPO })
+  })
+
+  it('sem filial e sem abrangência: 403 "usuario sem filial definida" chega como ApiError com a mensagem', async () => {
+    const chamadas = simularApi(fetchFalso, { [`GET ${ROTA}`]: () => respostaErro(403, MENSAGEM_SEM_FILIAL_DEFINIDA) })
+
+    await expect(obterInicio(null)).rejects.toMatchObject({ status: 403, mensagem: MENSAGEM_SEM_FILIAL_DEFINIDA })
+    expect(chamadas[0].url.search).toBe('')
   })
 })

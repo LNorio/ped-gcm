@@ -75,7 +75,7 @@ describe('F7.5 / F7.6 — Dropdowns do formulário de dashboard fecham ao clicar
 
   const titulo = (dialogo: HTMLElement) => within(dialogo).getByRole('heading', { name: 'Novo dashboard' })
 
-  it('indicadores: com "Selecionar indicador" aberto, clicar no título do diálogo fecha a lista e o diálogo continua aberto', async () => {
+  it('indicadores: clicar no título do diálogo fecha "Selecionar indicador" (o diálogo continua aberto); escolher um indicador mantém a lista aberta e digitar o nome do dashboard (fora) a fecha; Esc na busca fecha só a lista e devolve o foco ao botão', async () => {
     const user = usuarioRapido()
     simularSessao()
     const dialogo = await abrirCadastro(user)
@@ -89,15 +89,8 @@ describe('F7.5 / F7.6 — Dropdowns do formulário de dashboard fecham ao clicar
     expect(within(indicadores).queryByRole('listbox', { name: 'Indicadores' })).not.toBeInTheDocument()
     expect(botao).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
-  })
 
-  it('indicadores: escolher um indicador mantém a lista aberta; digitar o nome do dashboard (fora) a fecha', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    const dialogo = await abrirCadastro(user)
-    const indicadores = within(dialogo).getByRole('group', { name: 'Indicadores vinculados' })
-    await user.click(within(indicadores).getByRole('button', { name: 'Selecionar indicador' }))
-
+    await user.click(botao)
     await user.click(
       within(within(indicadores).getByRole('listbox', { name: 'Indicadores' })).getByRole('option', {
         name: (nome) => nome.startsWith('Cobertura de visitas'),
@@ -109,17 +102,9 @@ describe('F7.5 / F7.6 — Dropdowns do formulário de dashboard fecham ao clicar
 
     expect(within(indicadores).queryByRole('listbox', { name: 'Indicadores' })).not.toBeInTheDocument()
     expect(within(indicadores).getByRole('list', { name: 'Indicadores escolhidos' })).toHaveTextContent('Cobertura de visitas')
-  })
 
-  it('indicadores: Esc na busca fecha só a lista (o diálogo continua aberto) e devolve o foco ao botão', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    const dialogo = await abrirCadastro(user)
-    const indicadores = within(dialogo).getByRole('group', { name: 'Indicadores vinculados' })
-    const botao = within(indicadores).getByRole('button', { name: 'Selecionar indicador' })
     await user.click(botao)
     await user.click(within(indicadores).getByRole('searchbox', { name: 'Buscar indicador' }))
-
     await user.keyboard('{Escape}')
 
     expect(within(indicadores).queryByRole('listbox', { name: 'Indicadores' })).not.toBeInTheDocument()
@@ -127,7 +112,7 @@ describe('F7.5 / F7.6 — Dropdowns do formulário de dashboard fecham ao clicar
     expect(botao).toHaveFocus()
   })
 
-  it('vínculo: com "Selecionar colaborador" aberto, clicar no título do diálogo fecha a lista e o diálogo continua aberto', async () => {
+  it('vínculo: "Selecionar colaborador" fecha ao clicar no título e com Esc na busca; "Vincular dashboard a" fecha ao clicar no título sem trocar o tipo e com Esc; com a lista de filiais aberta, abrir "Selecionar indicador" deixa aberta só a de indicadores', async () => {
     const user = usuarioRapido()
     simularSessao()
     const dialogo = await abrirCadastro(user)
@@ -141,46 +126,18 @@ describe('F7.5 / F7.6 — Dropdowns do formulário de dashboard fecham ao clicar
     expect(within(dialogo).queryByRole('listbox', { name: 'Colaboradores vinculados' })).not.toBeInTheDocument()
     expect(botao).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
-  })
 
-  it('vínculo: Esc na busca de colaborador fecha só a lista e o diálogo continua aberto', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    const dialogo = await abrirCadastro(user)
-    await escolherTipoVinculo(user, dialogo, 'Colaboradores específicos')
-    const botao = within(dialogo).getByRole('button', { name: 'Selecionar colaborador' })
     await user.click(botao)
     await user.click(within(dialogo).getByRole('searchbox', { name: 'Buscar colaborador' }))
-
     await user.keyboard('{Escape}')
 
     expect(within(dialogo).queryByRole('listbox', { name: 'Colaboradores vinculados' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
     expect(botao).toHaveFocus()
-  })
 
-  it('vínculo: com a lista de filiais aberta, abrir "Selecionar indicador" deixa aberta só a lista de indicadores', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    const dialogo = await abrirCadastro(user)
-    await escolherTipoVinculo(user, dialogo, 'Filiais')
-    await user.click(within(dialogo).getByRole('button', { name: 'Selecionar filial' }))
-    expect(within(dialogo).getByRole('listbox', { name: 'Filiais vinculadas' })).toBeInTheDocument()
-
-    const indicadores = within(dialogo).getByRole('group', { name: 'Indicadores vinculados' })
-    await user.click(within(indicadores).getByRole('button', { name: 'Selecionar indicador' }))
-
-    expect(within(dialogo).queryByRole('listbox', { name: 'Filiais vinculadas' })).not.toBeInTheDocument()
-    expect(within(indicadores).getByRole('listbox', { name: 'Indicadores' })).toBeInTheDocument()
-  })
-
-  it('vínculo: com "Vincular dashboard a" aberto, clicar no título fecha a lista sem trocar o tipo; Esc fecha só a lista e o diálogo continua aberto', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    const dialogo = await abrirCadastro(user)
+    // "Vincular dashboard a": clicar fora não troca o tipo; Esc fecha só a lista.
     await escolherTipoVinculo(user, dialogo, 'Filiais')
     const botaoTipo = within(dialogo).getByRole('button', { name: /^Tipo de vínculo do dashboard/ })
-
     await user.click(botaoTipo)
     expect(within(dialogo).getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).toBeInTheDocument()
     await user.click(titulo(dialogo))
@@ -194,5 +151,15 @@ describe('F7.5 / F7.6 — Dropdowns do formulário de dashboard fecham ao clicar
     expect(within(dialogo).queryByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
     expect(botaoTipo).toHaveFocus()
+
+    // Só um dropdown aberto por vez.
+    await user.click(within(dialogo).getByRole('button', { name: 'Selecionar filial' }))
+    expect(within(dialogo).getByRole('listbox', { name: 'Filiais vinculadas' })).toBeInTheDocument()
+
+    const indicadores = within(dialogo).getByRole('group', { name: 'Indicadores vinculados' })
+    await user.click(within(indicadores).getByRole('button', { name: 'Selecionar indicador' }))
+
+    expect(within(dialogo).queryByRole('listbox', { name: 'Filiais vinculadas' })).not.toBeInTheDocument()
+    expect(within(indicadores).getByRole('listbox', { name: 'Indicadores' })).toBeInTheDocument()
   })
 })

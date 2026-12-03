@@ -1,13 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import { usuarioRapido } from '../../test/usuario'
 import { describe, expect, it, vi } from 'vitest'
-import { paraTipoApontamento } from '../../services/adaptadores'
-import { TIPO_LOGISTICA_API, TIPO_MARKETING_API } from '../../test/tiposFalsos'
+import { TIPO_LOGISTICA_API, TIPO_MARKETING_API, tipoDominio } from '../../test/tiposFalsos'
 import type { TipoApontamento } from '../../types/dominio'
 import { DialogoExcluirTipo } from './DialogoExcluirTipo'
 
-const LOGISTICA = paraTipoApontamento(TIPO_LOGISTICA_API)
-const MARKETING = paraTipoApontamento(TIPO_MARKETING_API)
+const LOGISTICA = tipoDominio(TIPO_LOGISTICA_API)
+const MARKETING = tipoDominio(TIPO_MARKETING_API)
 
 const IMPACTO_LOGISTICA = 'O tipo Logística será removido. Esta ação não pode ser desfeita.'
 const BLOQUEIO_MARKETING = 'Este tipo possui 3 apontamentos vinculados e não pode ser excluído.'

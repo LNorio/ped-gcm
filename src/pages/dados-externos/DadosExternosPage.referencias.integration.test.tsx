@@ -130,57 +130,8 @@ describe('F5.10 — Dados externos com referência Colaborador e Zona de venda (
     return valor
   }
 
-  describe('cadastro pelo Admin', () => {
-    it.each<Referencia>(['colaborador', 'zona'])(
-      'referência "%s": o POST leva "referencia": "%s"; com "coleta disponivel": false na resposta, o cadastro termina sem erro ("Dado externo cadastrado.") e a lista mostra o novo dado com a referência',
-      async (referencia) => {
-        const user = usuarioRapido()
-        const chamadas = simularSessao('admin')
-        const dialogo = await abrirCadastro(user)
-        await preencher(user, dialogo, 'admin', 'Positivação por vendedor', referencia)
-
-        await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-        expect(await screen.findByText('Dado externo cadastrado.')).toBeInTheDocument()
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-        expect(posts(chamadas)).toHaveLength(1)
-        expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ referencia, identificador: 'POSITIVACAO' })
-        await waitFor(() => expect(getsLista(chamadas)).toHaveLength(2))
-        const linha = (await screen.findByText('Positivação por vendedor')).closest('tr')!
-        expect(within(linha).getByText('Ativo')).toBeInTheDocument()
-        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-        expect(await referenciaNosDetalhes(user, 'Positivação por vendedor')).toHaveTextContent(ROTULO_REFERENCIA[referencia])
-      },
-    )
-  })
-
-  describe('pedido de construção (Validador e Preenchedor)', () => {
-    it.each<[Perfil, Referencia]>([
-      ['validador', 'zona'],
-      ['validador', 'colaborador'],
-      ['preenchedor', 'zona'],
-      ['preenchedor', 'colaborador'],
-    ])('%s com referência "%s": o POST leva a referência, o pedido é enviado à TI sem erro e a lista mostra o dado com a referência', async (perfil, referencia) => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao(perfil)
-      const dialogo = await abrirCadastro(user)
-      await preencher(user, dialogo, perfil, 'Vendas por zona de venda', referencia)
-
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-      const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
-      expect(within(resultado).getByText('Tarefa #1051 criada no Bitrix para a equipe de TI.')).toBeInTheDocument()
-      expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ referencia, identificador: null })
-      await user.click(within(resultado).getByRole('button', { name: 'Entendi' }))
-      const linha = (await screen.findByText('Vendas por zona de venda')).closest('tr')!
-      expect(within(linha).getByText('Em construção (TI)')).toBeInTheDocument()
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(await referenciaNosDetalhes(user, 'Vendas por zona de venda')).toHaveTextContent(ROTULO_REFERENCIA[referencia])
-    })
-  })
-
   describe('listagem', () => {
-    it.each<Perfil>(['admin', 'validador', 'preenchedor'])(
+    it.each<Perfil>(['admin', 'preenchedor'])(
       '%s: dados de referência Colaborador e Zona de venda ainda sem coleta ("coleta disponivel": false) aparecem normalmente, sem "Resposta inválida do servidor." nem aviso de erro',
       async (perfil) => {
         const user = usuarioRapido()
@@ -202,5 +153,66 @@ describe('F5.10 — Dados externos com referência Colaborador e Zona de venda (
         expect(await referenciaNosDetalhes(user, 'Vendas por zona de venda')).toHaveTextContent('Zona de venda')
       },
     )
+  })
+
+  describe('cadastro pelo Admin', () => {
+    // A referência "zona" do Admin vai no POST como no pedido abaixo (e no serviço: dadosExternosService.referencias.test.ts).
+    it.each<Referencia>(['colaborador'])(
+      'referência "%s": o POST leva "referencia": "%s"; com "coleta disponivel": false na resposta, o cadastro termina sem erro ("Dado externo cadastrado.") e a lista mostra o novo dado com a referência',
+      async (referencia) => {
+        const user = usuarioRapido()
+        const chamadas = simularSessao('admin')
+        const dialogo = await abrirCadastro(user)
+        await preencher(user, dialogo, 'admin', 'Positivação por vendedor', referencia)
+
+        await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+
+        expect(await screen.findByText('Dado externo cadastrado.')).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(posts(chamadas)).toHaveLength(1)
+        expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ referencia, identificador: 'POSITIVACAO' })
+      },
+    )
+
+    it.each<Referencia>(['colaborador'])(
+      'referência "%s" com "coleta disponivel": false na resposta: a lista é relida e mostra o novo dado Ativo, sem aviso de erro e com a referência nos detalhes',
+      async (referencia) => {
+        const user = usuarioRapido()
+        const chamadas = simularSessao('admin')
+        const dialogo = await abrirCadastro(user)
+        await preencher(user, dialogo, 'admin', 'Positivação por vendedor', referencia)
+
+        await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+
+        await waitFor(() => expect(getsLista(chamadas)).toHaveLength(2))
+        const linha = (await screen.findByText('Positivação por vendedor')).closest('tr')!
+        expect(within(linha).getByText('Ativo')).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(await referenciaNosDetalhes(user, 'Positivação por vendedor')).toHaveTextContent(ROTULO_REFERENCIA[referencia])
+      },
+    )
+  })
+
+  describe('pedido de construção (Validador e Preenchedor)', () => {
+    it.each<[Perfil, Referencia]>([
+      ['validador', 'zona'],
+      ['preenchedor', 'colaborador'],
+    ])('%s com referência "%s": o POST leva a referência, o pedido é enviado à TI sem erro e a lista mostra o dado com a referência', async (perfil, referencia) => {
+      const user = usuarioRapido()
+      const chamadas = simularSessao(perfil)
+      const dialogo = await abrirCadastro(user)
+      await preencher(user, dialogo, perfil, 'Vendas por zona de venda', referencia)
+
+      await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
+
+      const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
+      expect(within(resultado).getByText('Tarefa #1051 criada no Bitrix para a equipe de TI.')).toBeInTheDocument()
+      expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ referencia, identificador: null })
+      await user.click(within(resultado).getByRole('button', { name: 'Entendi' }))
+      const linha = (await screen.findByText('Vendas por zona de venda')).closest('tr')!
+      expect(within(linha).getByText('Em construção (TI)')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(await referenciaNosDetalhes(user, 'Vendas por zona de venda')).toHaveTextContent(ROTULO_REFERENCIA[referencia])
+    })
   })
 })

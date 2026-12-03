@@ -95,7 +95,7 @@ describe('F9.9 — DialogoEditarMetas (janela "Editar metas" — RF-72, RF-73, R
   }
 
   async function ajustar(user: Usuario, nome: string, meta: string, textoMotivo: string) {
-    if (meta) await user.type(novaMeta(nome), meta)
+    if (meta) await colar(user, novaMeta(nome), meta)
     if (textoMotivo) await colar(user, motivo(nome), textoMotivo)
   }
 
@@ -326,8 +326,8 @@ describe('F9.9 — DialogoEditarMetas (janela "Editar metas" — RF-72, RF-73, R
       const user = usuarioRapido()
       const { onConfirmar } = renderizar()
 
-      await user.type(novaMeta('Faturamento'), '600000')
-      if (textoMotivo) await user.type(motivo('Faturamento'), textoMotivo)
+      await colar(user, novaMeta('Faturamento'), '600000')
+      if (textoMotivo) await colar(user, motivo('Faturamento'), textoMotivo)
       await user.click(salvar())
 
       expect(motivo('Faturamento')).toHaveAttribute('aria-invalid', 'true')

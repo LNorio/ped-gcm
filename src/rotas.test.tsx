@@ -1,37 +1,20 @@
 import { render, screen, within } from '@testing-library/react'
 import { usuarioRapido } from './test/usuario'
-import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter, type RouteObject } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MemoryRouter, Route, RouterProvider, Routes, createMemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
 import { CAMINHOS, RotaProtegida, rotas } from './rotas'
 import type { Sessao } from './sessao/SessaoProvider'
 import { ProvedorSessaoFalso } from './test/ProvedorSessaoFalso'
 import { FILIAIS, acessoFalso } from './test/sessaoFalsa'
 
-function renderizarRotas(caminho: string, sessao: Partial<Sessao>, tabela: RouteObject[] = rotas) {
-  const roteador = createMemoryRouter(tabela, { initialEntries: [caminho] })
+function renderizarRotas(caminho: string, sessao: Partial<Sessao>) {
+  const roteador = createMemoryRouter(rotas, { initialEntries: [caminho] })
   render(
     <ProvedorSessaoFalso sessao={sessao}>
       <RouterProvider router={roteador} />
     </ProvedorSessaoFalso>,
   )
   return roteador
-}
-
-/** Elemento que falha ao renderizar, para exercitar o `errorElement` das rotas. */
-function Explode(): never {
-  throw new Error('Falha proposital de renderização')
-}
-
-/**
- * Tabela de rotas real acrescida de uma aba fictícia `/explode` (filha do layout) que lança
- * durante a renderização. Permite verificar o `errorElement` configurado em `rotas`.
- */
-function rotasComRotaQueLanca(): RouteObject[] {
-  return rotas.map((rota) =>
-    rota.path === CAMINHOS.inicio
-      ? { ...rota, children: [...(rota.children ?? []), { path: 'explode', element: <Explode /> }] }
-      : rota,
-  )
 }
 
 const admin = () => acessoFalso({ perfil: 'admin', todasAsFiliais: true, filiais: FILIAIS })
@@ -127,13 +110,6 @@ describe('F2.3 — Rotas e layout principal (rotas)', () => {
       expect(within(abas).getByRole('link', { name: titulo })).toHaveAttribute('aria-current', 'page')
     })
 
-    it('/login com sessão autenticada redireciona para o Início', async () => {
-      renderizarRotas('/login', { estado: 'autenticado', acesso: admin() })
-
-      expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
-      expect(screen.queryByRole('heading', { name: 'Programa de Excelência em Distribuição' })).not.toBeInTheDocument()
-    })
-
     it('/login com sessão anônima mostra a tela de login', () => {
       renderizarRotas('/login', { estado: 'anonimo', acesso: null })
 
@@ -184,24 +160,22 @@ describe('F2.3 — Rotas e layout principal (rotas)', () => {
   })
 
   describe('rota desconhecida (404)', () => {
-    it('URL desconhecida com sessão autenticada mostra "Página não encontrada" dentro do layout principal', async () => {
+    it('URL desconhecida com sessão autenticada mostra "Página não encontrada" dentro do layout, sem aba ativa e com "Voltar ao Início" para "/"', async () => {
+      const user = usuarioRapido()
       const roteador = renderizarRotas('/nao-existe', { estado: 'autenticado', acesso: admin() })
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeInTheDocument()
       expect(screen.getByRole('banner')).toHaveTextContent('Olá, Fulano')
-      expect(screen.getByRole('navigation', { name: 'Abas' })).toBeInTheDocument()
       expect(screen.getByRole('contentinfo')).toBeInTheDocument()
       // A URL é preservada (não há redirecionamento silencioso).
       expect(roteador.state.location.pathname).toBe('/nao-existe')
-    })
+      const abas = screen.getByRole('navigation', { name: 'Abas' })
+      for (const link of within(abas).getAllByRole('link')) {
+        expect(link).not.toHaveAttribute('aria-current')
+      }
 
-    it('a página não encontrada oferece o link "Voltar ao Início" apontando para "/"', async () => {
-      const user = usuarioRapido()
-      const roteador = renderizarRotas('/nao-existe', { estado: 'autenticado', acesso: admin() })
-
-      const voltar = await screen.findByRole('link', { name: 'Voltar ao Início' })
+      const voltar = screen.getByRole('link', { name: 'Voltar ao Início' })
       expect(voltar).toHaveAttribute('href', CAMINHOS.inicio)
-
       await user.click(voltar)
 
       expect(roteador.state.location.pathname).toBe(CAMINHOS.inicio)
@@ -214,56 +188,6 @@ describe('F2.3 — Rotas e layout principal (rotas)', () => {
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeInTheDocument()
       expect(screen.queryByRole('heading', { level: 1, name: 'Tipos' })).not.toBeInTheDocument()
-    })
-
-    it('na página não encontrada nenhuma aba fica marcada como ativa', async () => {
-      renderizarRotas('/nao-existe', { estado: 'autenticado', acesso: admin() })
-
-      await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' })
-      const abas = screen.getByRole('navigation', { name: 'Abas' })
-      for (const link of within(abas).getAllByRole('link')) {
-        expect(link).not.toHaveAttribute('aria-current')
-      }
-    })
-
-    it('URL desconhecida sem sessão redireciona para /login', () => {
-      const roteador = renderizarRotas('/nao-existe', { estado: 'anonimo', acesso: null })
-
-      expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
-      expect(screen.queryByRole('heading', { name: 'Página não encontrada' })).not.toBeInTheDocument()
-      expect(roteador.state.location.pathname).toBe(CAMINHOS.login)
-    })
-  })
-
-  describe('erro de renderização (errorElement)', () => {
-    afterEach(() => {
-      vi.restoreAllMocks()
-    })
-
-    it('um erro ao renderizar uma rota mostra "Ocorreu um erro inesperado" em português, sem o texto padrão do react-router', () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-
-      renderizarRotas('/explode', { estado: 'autenticado', acesso: admin() }, rotasComRotaQueLanca())
-
-      expect(screen.getByRole('heading', { level: 1, name: 'Ocorreu um erro inesperado' })).toBeInTheDocument()
-      expect(screen.queryByText(/Unexpected Application Error/i)).not.toBeInTheDocument()
-      expect(screen.queryByText(/Hey developer/i)).not.toBeInTheDocument()
-      expect(screen.queryByText('Falha proposital de renderização')).not.toBeInTheDocument()
-    })
-
-    it('a página de erro oferece "Voltar ao Início" que leva ao Início e sai do estado de erro', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      const user = usuarioRapido()
-      const roteador = renderizarRotas('/explode', { estado: 'autenticado', acesso: admin() }, rotasComRotaQueLanca())
-
-      const voltar = screen.getByRole('link', { name: 'Voltar ao Início' })
-      expect(voltar).toHaveAttribute('href', CAMINHOS.inicio)
-
-      await user.click(voltar)
-
-      expect(roteador.state.location.pathname).toBe(CAMINHOS.inicio)
-      expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
-      expect(screen.queryByRole('heading', { name: 'Ocorreu um erro inesperado' })).not.toBeInTheDocument()
     })
   })
 })

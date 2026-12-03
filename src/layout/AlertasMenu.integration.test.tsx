@@ -24,7 +24,7 @@ import {
 } from '../test/alertasMenuFalsos'
 import { rotasDoInicio } from '../test/inicioFalsos'
 import { renderizarApp } from '../test/renderizarApp'
-import { usuarioRapido } from '../test/usuario'
+import { colar, usuarioRapido } from '../test/usuario'
 
 /**
  * F2.12 — alertas das abas do menu desde o login (integração: sessão + layout + verificador + serviço,
@@ -90,8 +90,8 @@ describe('F2.12 — Alertas das abas do menu desde o login (integração)', () =
       )
       const { roteador } = renderizarApp('/login')
 
-      await user.type(await screen.findByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'segredo')
+      await colar(user, await screen.findByLabelText('Usuário'), 'fulano')
+      await colar(user, screen.getByLabelText('Senha'), 'segredo')
       await user.click(screen.getByRole('button', { name: 'Entrar' }))
       expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
 

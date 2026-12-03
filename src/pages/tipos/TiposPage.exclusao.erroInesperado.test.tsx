@@ -55,9 +55,9 @@ describe('F3.3 — Exclusão de tipo: erro inesperado (não ApiError)', () => {
     expect(result.current.erro).toBeNull()
   })
 
-  it('TiposPage: erro inesperado ao excluir fecha o diálogo, mostra a mensagem unificada e mantém a linha, sem notificação', async () => {
+  it('TiposPage: erro inesperado ao excluir fecha o diálogo, mostra a mensagem unificada e mantém a linha, sem notificação; uma exclusão posterior bem-sucedida remove o alerta e a linha', async () => {
     const user = usuarioRapido()
-    excluirTipoFalso.mockRejectedValue(new Error('detalhe técnico interno'))
+    excluirTipoFalso.mockRejectedValueOnce(new Error('detalhe técnico interno')).mockResolvedValueOnce(undefined)
     renderizar()
     await screen.findByRole('table', { name: 'Tipos de apontamento' })
 
@@ -72,17 +72,6 @@ describe('F3.3 — Exclusão de tipo: erro inesperado (não ApiError)', () => {
     expect(screen.getByRole('cell', { name: 'Logística' })).toBeInTheDocument()
     expect(screen.queryByText('Tipo excluído.')).not.toBeInTheDocument()
     expect(excluirTipoFalso).toHaveBeenCalledWith(TIPO_LOGISTICA_API.id)
-  })
-
-  it('depois do erro inesperado, uma exclusão bem-sucedida remove o alerta e a linha', async () => {
-    const user = usuarioRapido()
-    excluirTipoFalso.mockRejectedValueOnce(new Error('falha interna')).mockResolvedValueOnce(undefined)
-    renderizar()
-    await screen.findByRole('table', { name: 'Tipos de apontamento' })
-
-    await escolherAcao(user, rotuloAcoesTipo('Logística'), 'Excluir')
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_UNIFICADA)
 
     await escolherAcao(user, rotuloAcoesTipo('Logística'), 'Excluir')
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' }))

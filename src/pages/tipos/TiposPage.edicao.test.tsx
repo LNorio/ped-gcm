@@ -15,38 +15,19 @@ import {
   tiposApi,
   type TipoApontamentoApiFalso,
 } from '../../test/tiposFalsos'
+import {
+  aguardarListasDoDialogo,
+  celulaGruposDoTipo,
+  escolherVinculo,
+  segurarChamada,
+  trocarResposta,
+} from '../../test/tiposApontamentosTela'
 import { type Usuario, usuarioRapido } from '../../test/usuario'
 import type { Perfil } from '../../types/dominio'
 import { TiposPage } from './TiposPage'
 
 const tituloEdicao = (nome: string) => `Editar grupos do tipo ${nome}`
 const COMERCIAL_API = TIPOS_FIXOS_API[0]
-
-/**
- * Envolve o fetch simulado: a partir da segunda chamada a GET /api/ped/tipos-apontamento (as recargas),
- * a resposta só sai depois de `liberar()`. `transformar` pode trocar a resposta de outras chamadas.
- */
-function segurarRecargas(
-  fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>,
-  transformar: (metodo: string, resposta: Response) => Response = (_metodo, resposta) => resposta,
-) {
-  const original = fetchFalso.getMockImplementation()!
-  let liberar: () => void = () => {}
-  const portao = new Promise<void>((resolve) => {
-    liberar = resolve
-  })
-  let listagensFeitas = 0
-  fetchFalso.mockImplementation(async (entrada, init) => {
-    const metodo = (init?.method ?? 'GET').toUpperCase()
-    const texto = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url
-    if (metodo === 'GET' && new URL(texto, 'http://localhost').pathname === '/api/ped/tipos-apontamento') {
-      listagensFeitas += 1
-      if (listagensFeitas > 1) await portao
-    }
-    return transformar(metodo, await original(entrada, init))
-  })
-  return { liberar: () => liberar(), listagens: () => listagensFeitas }
-}
 
 describe('F3.5 — Edição dos grupos e usuários vinculados a um tipo (TiposPage)', () => {
   let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
@@ -101,43 +82,28 @@ describe('F3.5 — Edição dos grupos e usuários vinculados a um tipo (TiposPa
 
   const puts = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'PUT')
 
-  function renderizar(perfil: Perfil = 'admin') {
-    return render(
+  async function abrirTela(perfil: Perfil = 'admin') {
+    render(
       <ProvedorSessaoFalso sessao={{ acesso: acessoFalso({ perfil, todasAsFiliais: true, filiais: FILIAIS }) }}>
         <TiposPage />
       </ProvedorSessaoFalso>,
     )
-  }
-
-  async function abrirTela(perfil: Perfil = 'admin') {
-    renderizar(perfil)
     await screen.findByRole('table', { name: 'Tipos de apontamento' })
   }
 
   async function abrirEdicao(user: Usuario, nome: string) {
     await escolherAcao(user, rotuloAcoesTipo(nome), 'Editar grupos')
-    const dialogo = screen.getByRole('dialog', { name: tituloEdicao(nome) })
-    await within(dialogo).findByRole('button', { name: 'Selecionar grupo' })
-    await waitFor(() => expect(within(dialogo).queryByText('Carregando grupos e usuários…')).not.toBeInTheDocument())
-    return dialogo
+    return aguardarListasDoDialogo(tituloEdicao(nome))
   }
 
-  async function escolherGrupo(user: Usuario, dialogo: HTMLElement, rotulo: string) {
-    const grupo = within(dialogo).getByRole('group', { name: 'Grupos vinculados' })
-    if (within(grupo).queryByRole('listbox') === null) await user.click(within(grupo).getByRole('button', { name: 'Selecionar grupo' }))
-    await user.click(within(grupo).getByRole('option', { name: (nome) => nome.startsWith(rotulo) }))
-  }
+  const salvar = (dialogo: HTMLElement) => within(dialogo).getByRole('button', { name: 'Salvar alterações' })
 
-  function celulaGrupos(nome: string) {
-    return within(screen.getByRole('cell', { name: nome }).closest('tr')!).getAllByRole('cell')[2]
-  }
-
-  it.each<Perfil>(['admin', 'validador'])('%s vê "Editar grupos" no menu de todos os tipos, fixos e personalizados', async (perfil) => {
+  it.each<Perfil>(['admin', 'validador'])('%s vê "Editar grupos" no menu de tipos fixos e personalizados', async (perfil) => {
     const user = usuarioRapido()
     simularApiComEstado()
     await abrirTela(perfil)
 
-    for (const nome of ['Comercial', 'Contabilidade', 'Logística', 'Marketing']) {
+    for (const nome of ['Comercial', 'Marketing']) {
       expect(await itensDoMenuAcoes(user, rotuloAcoesTipo(nome))).toContain('Editar grupos')
     }
   })
@@ -150,12 +116,12 @@ describe('F3.5 — Edição dos grupos e usuários vinculados a um tipo (TiposPa
     expect(screen.queryByRole('menuitem', { name: 'Editar grupos' })).not.toBeInTheDocument()
   })
 
-  it('"Editar grupos" abre o diálogo largo "Editar grupos do tipo {nome}" com o nome somente leitura e os vínculos atuais, carregando as listas da API', async () => {
+  it('"Editar grupos" abre o diálogo largo com o nome somente leitura, os vínculos atuais e as listas da API; "Cancelar" fecha sem PUT, devolve o foco ao gatilho e reabrir mostra os vínculos originais', async () => {
     const user = usuarioRapido()
     const chamadas = simularApiComEstado()
     await abrirTela()
 
-    const dialogo = await abrirEdicao(user, 'Comercial')
+    let dialogo = await abrirEdicao(user, 'Comercial')
 
     expect(dialogo).toHaveAttribute('aria-modal', 'true')
     expect(dialogo).toHaveClass('dialogo--largo')
@@ -170,29 +136,46 @@ describe('F3.5 — Edição dos grupos e usuários vinculados a um tipo (TiposPa
     expect(within(within(dialogo).getByRole('list', { name: 'Usuários escolhidos' })).getByText(/Fulano/)).toBeInTheDocument()
     expect(chamadas.filter((c) => c.caminho === '/api/ped/grupos')).toHaveLength(1)
     expect(chamadas.filter((c) => c.caminho === '/api/ped/vinculos')).toHaveLength(1)
-    expect(within(dialogo).getByRole('button', { name: 'Salvar alterações' })).toBeDisabled()
+    expect(salvar(dialogo)).toBeDisabled()
+
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_ANALISTA FINANCEIRO')
+    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(puts(chamadas)).toHaveLength(0)
+    expect(screen.getByRole('button', { name: rotuloAcoesTipo('Comercial') })).toHaveFocus()
+
+    dialogo = await abrirEdicao(user, 'Comercial')
+    const reabertos = within(dialogo).getByRole('list', { name: 'Grupos escolhidos' })
+    expect(within(reabertos).getAllByRole('listitem')).toHaveLength(2)
+    expect(reabertos).not.toHaveTextContent('DEF_ANALISTA FINANCEIRO')
   })
 
-  it('tipo fixo: trocar os grupos faz PUT /{id} só com { grupos }, fecha o diálogo, notifica "Tipo atualizado." e a tabela mostra os novos grupos', async () => {
+  it('tipo fixo: trocar os grupos faz PUT /{id} só com { grupos } e "Salvar alterações" desabilitado durante a chamada; depois fecha, notifica "Tipo atualizado." e a tabela mostra os novos grupos', async () => {
     const user = usuarioRapido()
     const chamadas = simularApiComEstado()
+    const put = segurarChamada(fetchFalso, `PUT /api/ped/tipos-apontamento/${COMERCIAL_API.id}`)
     await abrirTela()
     const dialogo = await abrirEdicao(user, 'Comercial')
 
     await user.click(within(dialogo).getByRole('button', { name: 'Remover DEF_GERENTE DE LOJA' }))
-    await escolherGrupo(user, dialogo, 'DEF_ANALISTA FINANCEIRO')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_ANALISTA FINANCEIRO')
+    await user.click(salvar(dialogo))
 
-    const notificacao = await screen.findByText('Tipo atualizado.')
-    expect(notificacao.closest('[role="status"]')).toHaveClass('notificacao--sucesso')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(salvar(dialogo)).toBeDisabled())
     expect(puts(chamadas)).toHaveLength(1)
     expect(puts(chamadas)[0].caminho).toBe(`/api/ped/tipos-apontamento/${COMERCIAL_API.id}`)
     expect(corpoDaChamada(puts(chamadas)[0])).toEqual({ grupos: [4, 9] })
     expect(cabecalhoDaChamada(puts(chamadas)[0], 'Authorization')).toBe('Bearer token-123')
-    await waitFor(() => expect(celulaGrupos('Comercial')).toHaveTextContent('DEF_ANALISTA FINANCEIRO'))
-    expect(celulaGrupos('Comercial')).not.toHaveTextContent('DEF_GERENTE DE LOJA')
-    expect(celulaGrupos('Comercial')).toHaveTextContent('1 usuário vinculado')
+
+    put.liberar()
+
+    const notificacao = await screen.findByText('Tipo atualizado.')
+    expect(notificacao.closest('[role="status"]')).toHaveClass('notificacao--sucesso')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(celulaGruposDoTipo('Comercial')).toHaveTextContent('DEF_ANALISTA FINANCEIRO'))
+    expect(celulaGruposDoTipo('Comercial')).not.toHaveTextContent('DEF_GERENTE DE LOJA')
+    expect(celulaGruposDoTipo('Comercial')).toHaveTextContent('1 usuário vinculado')
   })
 
   it('tipo personalizado: alterar só os usuários envia { usuarios }', async () => {
@@ -202,143 +185,26 @@ describe('F3.5 — Edição dos grupos e usuários vinculados a um tipo (TiposPa
     const dialogo = await abrirEdicao(user, 'Logística')
 
     await user.click(within(dialogo).getByRole('button', { name: 'Remover Fulano' }))
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
+    await user.click(salvar(dialogo))
 
     await screen.findByText('Tipo atualizado.')
     expect(corpoDaChamada(puts(chamadas)[0])).toEqual({ usuarios: [] })
-    await waitFor(() => expect(celulaGrupos('Logística')).not.toHaveTextContent('usuário'))
+    await waitFor(() => expect(celulaGruposDoTipo('Logística')).not.toHaveTextContent('usuário'))
   })
 
-  it('"2xx = gravado": resposta sem tipo reconhecível recarrega a lista e mostra os vínculos gravados', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularApiComEstado()
-    // Substitui só o corpo da resposta do PUT, mantendo a gravação na lista.
-    const original = fetchFalso.getMockImplementation()!
-    fetchFalso.mockImplementation(async (entrada, init) => {
-      const resposta = await original(entrada, init)
-      return init?.method === 'PUT' ? respostaJson({ mensagem: 'tipo atualizado' }) : resposta
-    })
-    await abrirTela()
-    const dialogo = await abrirEdicao(user, 'Comercial')
-
-    await escolherGrupo(user, dialogo, 'DEF_SUPERVISÃO LOGÍSTICA')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-    await screen.findByText('Tipo atualizado.')
-    await waitFor(() => expect(celulaGrupos('Comercial')).toHaveTextContent('DEF_SUPERVISÃO LOGÍSTICA'))
-    expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === '/api/ped/tipos-apontamento').length).toBeGreaterThanOrEqual(2)
-  })
-
-  it('"Salvar alterações" fica desabilitado durante a chamada', async () => {
-    const user = usuarioRapido()
-    let liberar: () => void = () => {}
-    simularApiComEstado(
-      () =>
-        new Promise<Response>((resolve) => {
-          liberar = () => resolve(respostaJson({ mensagem: 'tipo atualizado' }))
-        }),
-    )
-    await abrirTela()
-    const dialogo = await abrirEdicao(user, 'Comercial')
-    await escolherGrupo(user, dialogo, 'DEF_ANALISTA FINANCEIRO')
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Salvar alterações' })).toBeDisabled())
-    liberar()
-    await screen.findByText('Tipo atualizado.')
-  })
-
-  it('erro da API (403): o diálogo continua aberto com a mensagem, a tabela não muda e não há notificação', async () => {
-    const user = usuarioRapido()
-    simularApiComEstado(() => respostaErro(403, 'Sem permissão.'))
-    await abrirTela()
-    const dialogo = await abrirEdicao(user, 'Comercial')
-    await escolherGrupo(user, dialogo, 'DEF_ANALISTA FINANCEIRO')
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Sem permissão.')
-    expect(screen.getByRole('dialog', { name: tituloEdicao('Comercial') })).toBeInTheDocument()
-    expect(screen.queryByText('Tipo atualizado.')).not.toBeInTheDocument()
-    expect(celulaGrupos('Comercial')).not.toHaveTextContent('DEF_ANALISTA FINANCEIRO')
-  })
-
-  it('falha de rede mostra a mensagem padrão de conexão dentro do diálogo', async () => {
-    const user = usuarioRapido()
-    simularApiComEstado(() => Promise.reject(new TypeError('Failed to fetch')))
-    await abrirTela()
-    const dialogo = await abrirEdicao(user, 'Comercial')
-    await escolherGrupo(user, dialogo, 'DEF_ANALISTA FINANCEIRO')
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(MENSAGEM_SEM_CONEXAO)
-  })
-
-  it('"Cancelar" fecha sem chamar a API e devolve o foco ao gatilho do menu da linha', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularApiComEstado()
-    await abrirTela()
-    const dialogo = await abrirEdicao(user, 'Comercial')
-    await escolherGrupo(user, dialogo, 'DEF_ANALISTA FINANCEIRO')
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(puts(chamadas)).toHaveLength(0)
-    expect(screen.getByRole('button', { name: rotuloAcoesTipo('Comercial') })).toHaveFocus()
-  })
-
-  it('reabrir a edição depois de cancelar mostra os vínculos originais (descarta o que não foi salvo)', async () => {
-    const user = usuarioRapido()
-    simularApiComEstado()
-    await abrirTela()
-    let dialogo = await abrirEdicao(user, 'Comercial')
-    await escolherGrupo(user, dialogo, 'DEF_ANALISTA FINANCEIRO')
-    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
-
-    dialogo = await abrirEdicao(user, 'Comercial')
-
-    const escolhidos = within(dialogo).getByRole('list', { name: 'Grupos escolhidos' })
-    expect(within(escolhidos).getAllByRole('listitem')).toHaveLength(2)
-    expect(escolhidos).not.toHaveTextContent('DEF_ANALISTA FINANCEIRO')
-  })
-
-  it.each([
-    ['Buscar grupo', 'Selecionar grupo', 'Grupos vinculados'],
-    ['Buscar usuário', 'Selecionar usuário', 'Usuários vinculados'],
-  ])('Enter na busca "%s" não envia o formulário (sem PUT), mesmo com os vínculos alterados', async (rotuloBusca, rotuloBotao, rotuloGrupo) => {
-    const user = usuarioRapido()
-    const chamadas = simularApiComEstado()
-    await abrirTela()
-    const dialogo = await abrirEdicao(user, 'Comercial')
-    await escolherGrupo(user, dialogo, 'DEF_ANALISTA FINANCEIRO')
-    expect(within(dialogo).getByRole('button', { name: 'Salvar alterações' })).toBeEnabled()
-    const grupo = within(dialogo).getByRole('group', { name: rotuloGrupo })
-    if (within(grupo).queryByRole('searchbox') === null) await user.click(within(grupo).getByRole('button', { name: rotuloBotao }))
-
-    await user.type(within(grupo).getByRole('searchbox', { name: rotuloBusca }), 'a{Enter}')
-
-    expect(puts(chamadas)).toHaveLength(0)
-    expect(screen.getByRole('dialog', { name: tituloEdicao('Comercial') })).toBeInTheDocument()
-    expect(screen.queryByText('Tipo atualizado.')).not.toBeInTheDocument()
-  })
-
-  it('"2xx = gravado" (resposta sem tipo): a tabela continua visível durante a recarga e, ao terminar, o foco volta ao gatilho do menu da linha', async () => {
+  it('"2xx = gravado" (resposta sem tipo): a tabela continua visível durante a recarga e, ao terminar, mostra os vínculos gravados e o foco volta ao gatilho do menu da linha', async () => {
     const user = usuarioRapido()
     simularApiComEstado()
     // O PUT grava na lista mas responde sem o tipo; as recargas do GET ficam pendentes até liberar().
-    const recargas = segurarRecargas(fetchFalso, (metodo, resposta) =>
-      metodo === 'PUT' ? respostaJson({ mensagem: 'tipo atualizado' }) : resposta,
-    )
+    trocarResposta(fetchFalso, 'PUT', () => respostaJson({ mensagem: 'tipo atualizado' }))
+    const recargas = segurarChamada(fetchFalso, 'GET /api/ped/tipos-apontamento', 2)
     await abrirTela()
     const dialogo = await abrirEdicao(user, 'Comercial')
-    await escolherGrupo(user, dialogo, 'DEF_SUPERVISÃO LOGÍSTICA')
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_SUPERVISÃO LOGÍSTICA')
 
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
+    await user.click(salvar(dialogo))
 
-    await waitFor(() => expect(recargas.listagens()).toBe(2))
+    await waitFor(() => expect(recargas.feitas()).toBe(2))
     expect(screen.getByRole('table', { name: 'Tipos de apontamento' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: rotuloAcoesTipo('Comercial') })).toBeInTheDocument()
 
@@ -346,7 +212,50 @@ describe('F3.5 — Edição dos grupos e usuários vinculados a um tipo (TiposPa
 
     await screen.findByText('Tipo atualizado.')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(celulaGrupos('Comercial')).toHaveTextContent('DEF_SUPERVISÃO LOGÍSTICA')
+    expect(celulaGruposDoTipo('Comercial')).toHaveTextContent('DEF_SUPERVISÃO LOGÍSTICA')
     expect(screen.getByRole('button', { name: rotuloAcoesTipo('Comercial') })).toHaveFocus()
+  })
+
+  it('erros do PUT (403 com a mensagem da API, falha de rede): o diálogo continua aberto com a mensagem, a tabela não muda e não há notificação', async () => {
+    const user = usuarioRapido()
+    let tentativa = 0
+    simularApiComEstado(() => {
+      tentativa += 1
+      return tentativa === 1 ? respostaErro(403, 'Sem permissão.') : Promise.reject(new TypeError('Failed to fetch'))
+    })
+    await abrirTela()
+    const dialogo = await abrirEdicao(user, 'Comercial')
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_ANALISTA FINANCEIRO')
+
+    await user.click(salvar(dialogo))
+
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('Sem permissão.')
+    expect(screen.getByRole('dialog', { name: tituloEdicao('Comercial') })).toBeInTheDocument()
+    expect(screen.queryByText('Tipo atualizado.')).not.toBeInTheDocument()
+    expect(celulaGruposDoTipo('Comercial')).not.toHaveTextContent('DEF_ANALISTA FINANCEIRO')
+
+    await user.click(salvar(dialogo))
+
+    await waitFor(() => expect(within(dialogo).getByRole('alert')).toHaveTextContent(MENSAGEM_SEM_CONEXAO))
+    expect(screen.queryByText('Tipo atualizado.')).not.toBeInTheDocument()
+  })
+
+  it('Enter nas buscas "Buscar grupo" e "Buscar usuário" não envia o formulário (sem PUT), mesmo com os vínculos alterados', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularApiComEstado()
+    await abrirTela()
+    const dialogo = await abrirEdicao(user, 'Comercial')
+    await escolherVinculo(user, dialogo, 'Grupos vinculados', 'DEF_ANALISTA FINANCEIRO')
+    expect(salvar(dialogo)).toBeEnabled()
+
+    const grupos = within(dialogo).getByRole('group', { name: 'Grupos vinculados' })
+    await user.type(within(grupos).getByRole('searchbox', { name: 'Buscar grupo' }), 'a{Enter}')
+    const usuarios = within(dialogo).getByRole('group', { name: 'Usuários vinculados' })
+    await user.click(within(usuarios).getByRole('button', { name: 'Selecionar usuário' }))
+    await user.type(within(usuarios).getByRole('searchbox', { name: 'Buscar usuário' }), 'a{Enter}')
+
+    expect(puts(chamadas)).toHaveLength(0)
+    expect(screen.getByRole('dialog', { name: tituloEdicao('Comercial') })).toBeInTheDocument()
+    expect(screen.queryByText('Tipo atualizado.')).not.toBeInTheDocument()
   })
 })

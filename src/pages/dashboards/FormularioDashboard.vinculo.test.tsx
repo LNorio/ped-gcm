@@ -19,6 +19,9 @@ const LISTAS: ListasFormularioDashboard = {
   colaboradores: COLABORADORES_VINCULO,
 }
 
+/** Erro que o envio do formulário vazio mostra; a ausência dele indica que não houve envio. */
+const ERRO_NOME = 'Informe o nome do dashboard.'
+
 describe('F7.5 — FormularioDashboard: vínculo do dashboard no formulário (RF-49, RF-50, protótipo dashModal)', () => {
   function renderizar() {
     const onPrevia = vi.fn().mockResolvedValue({ titulo: 'T', descricao: 'D' })
@@ -59,37 +62,24 @@ describe('F7.5 — FormularioDashboard: vínculo do dashboard no formulário (RF
     expect(within(screen.getByRole('listbox', { name: 'Cargos vinculados' })).getAllByRole('option')).toHaveLength(CARGOS_VINCULO.length)
   })
 
-  it('não existe mais o erro "Selecione o tipo de vínculo." (o tipo sempre tem valor)', async () => {
-    const user = usuarioRapido()
-    renderizar()
-
-    await user.click(enviar())
-
-    expect(screen.queryByText('Selecione o tipo de vínculo.')).not.toBeInTheDocument()
-  })
-
-  it.each([
-    ['Filiais', 'Selecione ao menos uma filial.'],
-    ['Cargos de colaboradores', 'Selecione ao menos um cargo de colaboradores.'],
-    ['Colaboradores específicos', 'Selecione ao menos um colaborador.'],
-  ])('tipo "%s" sem itens: "%s" e não salva', async (rotuloTipo, mensagem) => {
+  it('cada tipo sem itens mostra o erro próprio e não salva (não existe mais "Selecione o tipo de vínculo."); trocar o tipo limpa o erro do anterior; escolher itens limpa o erro', async () => {
     const user = usuarioRapido()
     const { onSalvar } = renderizar()
 
-    await escolherTipo(user, rotuloTipo)
     await user.click(enviar())
 
-    expect(screen.getByText(mensagem)).toBeInTheDocument()
-    expect(onSalvar).not.toHaveBeenCalled()
-  })
+    expect(screen.getByText('Selecione ao menos um cargo de colaboradores.')).toBeInTheDocument()
+    expect(screen.queryByText('Selecione o tipo de vínculo.')).not.toBeInTheDocument()
 
-  it('escolher um item limpa o erro dos itens', async () => {
-    const user = usuarioRapido()
-    renderizar()
+    await escolherTipo(user, 'Colaboradores específicos')
+    expect(screen.queryByText('Selecione ao menos um cargo de colaboradores.')).not.toBeInTheDocument()
+    await user.click(enviar())
+    expect(screen.getByText('Selecione ao menos um colaborador.')).toBeInTheDocument()
 
     await escolherTipo(user, 'Filiais')
     await user.click(enviar())
     expect(screen.getByText('Selecione ao menos uma filial.')).toBeInTheDocument()
+    expect(onSalvar).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Selecionar todas' }))
 
@@ -98,15 +88,33 @@ describe('F7.5 — FormularioDashboard: vínculo do dashboard no formulário (RF
     expect(screen.getByText('No encerramento serão geradas 4 imagens (uma por filial) nas filiais 100, 101, 102, 103.')).toBeInTheDocument()
   })
 
-  it('trocar o tipo limpa o erro dos itens do tipo anterior', async () => {
+  /**
+   * F1.18 — defeito do Enter (revisão de qualidade de 06/11/2026): Enter nas buscas do vínculo ("Buscar cargo" e
+   * "Buscar colaborador", SeletorBusca da SecaoVinculo) enviava o formulário (envio implícito). Enter na busca
+   * não envia: não chama onSalvar nem mostra os erros de validação do envio.
+   */
+  it('F1.18: Enter nas buscas "Buscar cargo" e "Buscar colaborador" não envia (sem onSalvar e sem os erros do envio); depois, "Salvar e criar tarefa no Bitrix" continua enviando', async () => {
     const user = usuarioRapido()
-    renderizar()
+    const { onSalvar } = renderizar()
 
-    await user.click(enviar())
-    expect(screen.getByText('Selecione ao menos um cargo de colaboradores.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Selecionar cargo de colaboradores' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar cargo' }), 'gerente{Enter}')
+
+    expect(onSalvar).not.toHaveBeenCalled()
+    expect(screen.queryByText(ERRO_NOME)).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Buscar cargo' })).toHaveValue('gerente')
 
     await escolherTipo(user, 'Colaboradores específicos')
+    await user.click(screen.getByRole('button', { name: 'Selecionar colaborador' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar colaborador' }), 'ana{Enter}')
 
-    expect(screen.queryByText('Selecione ao menos um cargo de colaboradores.')).not.toBeInTheDocument()
+    expect(onSalvar).not.toHaveBeenCalled()
+    expect(screen.queryByText(ERRO_NOME)).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Buscar colaborador' })).toHaveValue('ana')
+
+    await user.click(enviar())
+
+    expect(screen.getByText(ERRO_NOME)).toBeInTheDocument()
+    expect(screen.getByText('Selecione ao menos um colaborador.')).toBeInTheDocument()
   })
 })

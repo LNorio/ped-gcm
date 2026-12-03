@@ -13,7 +13,12 @@ import {
   respostaEncerramentoApi,
   type PreviaFechamentoApiFalsa,
 } from '../../test/fechamentosFalsos'
-import { carregarFechamentoDominio, carregarPreviaDominio } from '../../test/previaFalsos'
+import {
+  AVISO_DRG_API,
+  carregarFechamentoDominio,
+  carregarPreviaDominio,
+  previaComercialComResumoRealApi,
+} from '../../test/previaFalsos'
 import { usuarioRapido } from '../../test/usuario'
 import { DialogoEncerrarFechamento, type DialogoEncerrarFechamentoProps } from './DialogoEncerrarFechamento'
 
@@ -298,6 +303,41 @@ describe('F10.5 — DialogoEncerrarFechamento (encerramento manual com confirma�
       await user.keyboard('{Escape}')
       await waitFor(() => expect(onCancelar).toHaveBeenCalledTimes(2))
       expect(posts(chamadas)).toHaveLength(0)
+    })
+  })
+
+  /**
+   * Aviso geral da prévia (resposta do back-end de 25/11/2026,
+   * `docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md`, seção 4): os itens de `resumo.avisos`
+   * (hoje, o aviso único do DRG) aparecem **uma vez** na confirmação, junto dos avisos de pendências e de
+   * falta de faixas — com a prévia recebida ou com a consultada pelo próprio diálogo. O texto repetido nos
+   * avisos das imagens não se repete.
+   */
+  describe('aviso geral do DRG uma vez só', () => {
+    it('com a prévia recebida: o aviso do DRG aparece uma vez, com os avisos de pendências e de falta de faixas', async () => {
+      const previa = await carregarPreviaDominio(fetchFalso, previaComercialComResumoRealApi(), 1)
+      renderizar({ previa })
+
+      expect(within(dialogo()).getAllByText(AVISO_DRG_API)).toHaveLength(1)
+      expect(within(dialogo()).getByText(/^Filiais com lançamentos pendentes: 102\./)).toBeInTheDocument()
+      expect(within(dialogo()).getByText(/^Filiais sem tabela de faixas: 102\./)).toBeInTheDocument()
+    })
+
+    it('aberto pelo menu (consulta a prévia): o aviso do DRG aparece uma vez', async () => {
+      renderizar({}, { [ROTA_PREVIA]: () => respostaJson(previaComercialComResumoRealApi()) })
+
+      await within(dialogo()).findByText('Total de imagens a gerar: 2 (uma por filial)')
+      expect(within(dialogo()).getAllByText(AVISO_DRG_API)).toHaveLength(1)
+    })
+
+    it('sem resumo.avisos, o aviso do DRG não aparece na confirmação', async () => {
+      const api = previaComercialComResumoRealApi()
+      api.resumo.avisos = []
+      const previa = await carregarPreviaDominio(fetchFalso, api, 1)
+      renderizar({ previa })
+
+      expect(within(dialogo()).getByText('Total de imagens a gerar: 2 (uma por filial)')).toBeInTheDocument()
+      expect(within(dialogo()).queryByText(AVISO_DRG_API)).not.toBeInTheDocument()
     })
   })
 })

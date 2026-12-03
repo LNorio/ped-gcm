@@ -185,6 +185,79 @@ describe('F6.11 — Fonte da meta via API (integração: /indicadores)', () => {
     return dialogo
   }
 
+  describe('listagem e filtro', () => {
+    it('Validador vê as etiquetas de situação e a tarefa, sem as ações de integração', async () => {
+      const user = usuarioRapido()
+      simular({ perfil: 'validador' })
+      await abrirTela()
+
+      expect(within(linha('Novos clientes com meta da TI')).getByText('Aguardando primeira consulta')).toBeInTheDocument()
+      expect(within(linha('Novos clientes com meta da TI')).getByText('#4521')).toBeInTheDocument()
+      expect(within(linha('Cobertura com meta da TI')).getByText('Erro na consulta da meta')).toBeInTheDocument()
+      expect(within(linha('Volume Mann com meta do ERP')).getByText('Sem meta no mês')).toBeInTheDocument()
+      expect(within(linha('Faturamento com meta da TI')).getByText('Aguardando envio ao Bitrix')).toBeInTheDocument()
+      const itens = await itensDoMenuAcoes(user, rotuloAcoesIndicador('Faturamento com meta do ERP'))
+      expect(itens).not.toContain('Ver integração do dado externo')
+    })
+
+    it('Admin: filtro "Integração pendente (TI)" por último; escolher consulta situacao=integracao_pendente e mostra só os pendentes da fonte integracao', async () => {
+      const user = usuarioRapido()
+      const chamadas = simular()
+      await abrirTela()
+
+      const opcoes = within(screen.getByRole('listbox', { name: 'Situação' })).getAllByRole('option')
+      expect(opcoes.map((opcao) => opcao.textContent)).toEqual([
+        'Todas',
+        'Ativos',
+        'Inativos',
+        'Aguardando meta',
+        'Meta pendente por filial',
+        'Com problemas',
+        'Integração pendente (TI)',
+      ])
+
+      await user.click(opcoes[opcoes.length - 1])
+
+      await waitFor(() =>
+        expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA).at(-1)?.url.searchParams.get('situacao')).toBe(
+          'integracao_pendente',
+        ),
+      )
+      await waitFor(() => expect(within(tabela()).queryByText('Margem com meta da TI')).not.toBeInTheDocument())
+      expect(within(tabela()).getByText('Faturamento com meta da TI')).toBeInTheDocument()
+    })
+
+    it('Validador: filtro "Integração pendente (TI)" por último; escolher consulta situacao=integracao_pendente e mostra só os pendentes da fonte integracao, sem as ações de integração', async () => {
+      const user = usuarioRapido()
+      const chamadas = simular({ perfil: 'validador' })
+      await abrirTela()
+
+      const opcoes = within(screen.getByRole('listbox', { name: 'Situação' })).getAllByRole('option')
+      expect(opcoes.map((opcao) => opcao.textContent)).toEqual([
+        'Todas',
+        'Ativos',
+        'Inativos',
+        'Aguardando meta',
+        'Meta pendente por filial',
+        'Com problemas',
+        'Integração pendente (TI)',
+      ])
+
+      await user.click(opcoes[opcoes.length - 1])
+
+      await waitFor(() =>
+        expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA).at(-1)?.url.searchParams.get('situacao')).toBe(
+          'integracao_pendente',
+        ),
+      )
+      await waitFor(() => expect(within(tabela()).queryByText('Margem com meta da TI')).not.toBeInTheDocument())
+      expect(within(linha('Faturamento com meta da TI')).getByText('Integração pendente (TI)')).toBeInTheDocument()
+      const itens = await itensDoMenuAcoes(user, rotuloAcoesIndicador('Faturamento com meta da TI'))
+      expect(itens).not.toContain('Preencher integração')
+      expect(itens).not.toContain('Configurações')
+    })
+  })
+
   describe('cadastro', () => {
     it('Admin, fonte dado_externo: POST com "fonte da meta" dado_externo; "Indicador cadastrado." e a linha com "Via API", sem etiqueta de pendência', async () => {
       const user = usuarioRapido()
@@ -232,17 +305,6 @@ describe('F6.11 — Fonte da meta via API (integração: /indicadores)', () => {
       expect(await screen.findByText('Indicador cadastrado. A tarefa para a TI será criada no Bitrix em instantes.')).toBeInTheDocument()
     })
 
-    it('Admin, fonte integracao: "Indicador cadastrado." (o Admin não gera tarefa)', async () => {
-      const user = usuarioRapido()
-      simular()
-      await abrirTela()
-
-      await cadastrarComFaturamento(user, 'integracao')
-
-      expect(await screen.findByText('Indicador cadastrado.')).toBeInTheDocument()
-      expect(screen.queryByText(/criada no Bitrix/)).not.toBeInTheDocument()
-    })
-
     it('Validador, fonte dado_externo: "Indicador cadastrado." (sem tarefa)', async () => {
       const user = usuarioRapido()
       simular({ perfil: 'validador' })
@@ -269,7 +331,7 @@ describe('F6.11 — Fonte da meta via API (integração: /indicadores)', () => {
       expect(await screen.findByText('Indicador cadastrado.')).toBeInTheDocument()
     })
 
-    it('fase 1 ("meta via api".integracao false): aviso da consulta na fonte integracao, sem bloquear o envio; some na fonte dado_externo', async () => {
+    it('fase 1 ("meta via api".integracao false): aviso da consulta na fonte integracao, sem bloquear o envio; some na fonte dado_externo; o Admin não gera tarefa ("Indicador cadastrado.")', async () => {
       const user = usuarioRapido()
       const chamadas = simular()
       await abrirTela()
@@ -283,7 +345,9 @@ describe('F6.11 — Fonte da meta via API (integração: /indicadores)', () => {
 
       await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
       await screen.findByText('Indicador cadastrado.')
+      expect(screen.queryByText(/criada no Bitrix/)).not.toBeInTheDocument()
       expect(posts(chamadas)).toHaveLength(1)
+      expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ 'fonte da meta': 'integracao' })
     })
 
     it('"meta via api".integracao true: sem o aviso na fonte integracao', async () => {
@@ -362,79 +426,6 @@ describe('F6.11 — Fonte da meta via API (integração: /indicadores)', () => {
       const put = puts(chamadas).find((c) => c.caminho === `${ROTA}/${INDICADOR_DEVOLUCOES_API.id}/meta`)!
       expect(corpoDaChamada(put)).toMatchObject({ 'origem da meta': 'terceiro', 'fonte da meta': 'integracao' })
       await waitFor(() => expect(within(linha('Devoluções de venda')).getByText('Integração pendente (TI)')).toBeInTheDocument())
-    })
-  })
-
-  describe('listagem e filtro', () => {
-    it('Validador vê as etiquetas de situação e a tarefa, sem as ações de integração', async () => {
-      const user = usuarioRapido()
-      simular({ perfil: 'validador' })
-      await abrirTela()
-
-      expect(within(linha('Novos clientes com meta da TI')).getByText('Aguardando primeira consulta')).toBeInTheDocument()
-      expect(within(linha('Novos clientes com meta da TI')).getByText('#4521')).toBeInTheDocument()
-      expect(within(linha('Cobertura com meta da TI')).getByText('Erro na consulta da meta')).toBeInTheDocument()
-      expect(within(linha('Volume Mann com meta do ERP')).getByText('Sem meta no mês')).toBeInTheDocument()
-      expect(within(linha('Faturamento com meta da TI')).getByText('Aguardando envio ao Bitrix')).toBeInTheDocument()
-      const itens = await itensDoMenuAcoes(user, rotuloAcoesIndicador('Faturamento com meta do ERP'))
-      expect(itens).not.toContain('Ver integração do dado externo')
-    })
-
-    it('Admin: filtro "Integração pendente (TI)" por último; escolher consulta situacao=integracao_pendente e mostra só os pendentes da fonte integracao', async () => {
-      const user = usuarioRapido()
-      const chamadas = simular()
-      await abrirTela()
-
-      const opcoes = within(screen.getByRole('listbox', { name: 'Situação' })).getAllByRole('option')
-      expect(opcoes.map((opcao) => opcao.textContent)).toEqual([
-        'Todas',
-        'Ativos',
-        'Inativos',
-        'Aguardando meta',
-        'Meta pendente por filial',
-        'Com problemas',
-        'Integração pendente (TI)',
-      ])
-
-      await user.click(opcoes[opcoes.length - 1])
-
-      await waitFor(() =>
-        expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA).at(-1)?.url.searchParams.get('situacao')).toBe(
-          'integracao_pendente',
-        ),
-      )
-      await waitFor(() => expect(within(tabela()).queryByText('Margem com meta da TI')).not.toBeInTheDocument())
-      expect(within(tabela()).getByText('Faturamento com meta da TI')).toBeInTheDocument()
-    })
-
-    it('Validador: filtro "Integração pendente (TI)" por último; escolher consulta situacao=integracao_pendente e mostra só os pendentes da fonte integracao, sem as ações de integração', async () => {
-      const user = usuarioRapido()
-      const chamadas = simular({ perfil: 'validador' })
-      await abrirTela()
-
-      const opcoes = within(screen.getByRole('listbox', { name: 'Situação' })).getAllByRole('option')
-      expect(opcoes.map((opcao) => opcao.textContent)).toEqual([
-        'Todas',
-        'Ativos',
-        'Inativos',
-        'Aguardando meta',
-        'Meta pendente por filial',
-        'Com problemas',
-        'Integração pendente (TI)',
-      ])
-
-      await user.click(opcoes[opcoes.length - 1])
-
-      await waitFor(() =>
-        expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA).at(-1)?.url.searchParams.get('situacao')).toBe(
-          'integracao_pendente',
-        ),
-      )
-      await waitFor(() => expect(within(tabela()).queryByText('Margem com meta da TI')).not.toBeInTheDocument())
-      expect(within(linha('Faturamento com meta da TI')).getByText('Integração pendente (TI)')).toBeInTheDocument()
-      const itens = await itensDoMenuAcoes(user, rotuloAcoesIndicador('Faturamento com meta da TI'))
-      expect(itens).not.toContain('Preencher integração')
-      expect(itens).not.toContain('Configurações')
     })
   })
 

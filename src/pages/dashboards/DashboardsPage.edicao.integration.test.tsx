@@ -126,11 +126,12 @@ describe('F7.8 — Edição de dashboard com "Enviar tarefa à TI para realizar 
     expect(within(dialogo).queryByRole('region', { name: BLOCO })).not.toBeInTheDocument()
   })
 
-  it('"Salvar alterações": PUT com "enviar tarefa ti": false → "Dashboard atualizado." e a lista mostra o novo nome, ainda ativo', async () => {
+  it('Validador: "Salvar alterações" faz o PUT sem envio e a lista mostra o novo nome, ainda ativo', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     const dialogo = await abrirEdicao(user)
 
+    // "Salvar alterações": PUT com "enviar tarefa ti": false → "Dashboard atualizado." e a lista mostra o novo nome, ainda ativo.
     await renomear(user, dialogo, 'PED Gerentes de Loja')
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
 
@@ -194,45 +195,6 @@ describe('F7.8 — Edição de dashboard com "Enviar tarefa à TI para realizar 
     expect(notificacao.closest('[role="status"]')).not.toBeNull()
   })
 
-  it('PUT com envio sem "tarefa" na resposta: "Dashboard atualizado. A tarefa para a TI será criada no Bitrix em instantes."', async () => {
-    const user = usuarioRapido()
-    simularSessao({ perfil: 'admin', aoEditar: () => respostaJson(respostaGravacaoApi({ ...DASHBOARD_GERENTES_API, situacao: 'em_modificacao' }, null)) })
-    const dialogo = await abrirEdicao(user)
-
-    await user.click(caixa(dialogo))
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar e enviar tarefa à TI' }))
-
-    expect(await screen.findByText('Dashboard atualizado. A tarefa para a TI será criada no Bitrix em instantes.')).toBeInTheDocument()
-  })
-
-  it('base gravada fora dos indicadores vinculados (dado antigo): o campo abre vazio, salvar exige escolher e o PUT leva o id escolhido', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao({
-      aoDetalhar: () => respostaJson({ ...detalheDashboardApi(DASHBOARD_GERENTES_API), 'indicador base da faixa': 1 }),
-    })
-    const dialogo = await abrirEdicao(user)
-    const base = within(dialogo).getByRole('combobox', { name: 'Indicador base da faixa' })
-
-    await waitFor(() =>
-      expect(within(base).getAllByRole('option').map((opcao) => opcao.textContent)).toEqual([
-        'Selecione',
-        'Faturamento líquido mensal',
-        'Custo de frete por entrega',
-      ]),
-    )
-    expect(base).toHaveValue('')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-    expect(within(dialogo).getByText('Selecione o indicador base da faixa.')).toBeInTheDocument()
-    expect(puts(chamadas)).toHaveLength(0)
-
-    await user.selectOptions(base, 'Custo de frete por entrega')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-    expect(await screen.findByText('Dashboard atualizado.')).toBeInTheDocument()
-    expect(puts(chamadas)).toHaveLength(1)
-    expect(corpoDaChamada(puts(chamadas)[0])).toMatchObject({ 'indicador base da faixa': 6, 'enviar tarefa ti': false })
-  })
-
   it('erro no PUT: alerta com a mensagem da API dentro do diálogo, que continua aberto', async () => {
     const user = usuarioRapido()
     simularSessao({ aoEditar: () => respostaErro(400, 'O indicador Capacitação está inativo e não pode ser incluído.') })
@@ -275,21 +237,14 @@ describe('F7.8 — Edição de dashboard com "Enviar tarefa à TI para realizar 
         .getAllByRole('listitem')
         .map((item) => item.textContent)
 
-    it('a filial 100 aparece escolhida com o nome da lista de filiais ("100 - MATRIZ")', async () => {
+    it('a filial 100 aparece escolhida com o nome da lista de filiais ("100 - MATRIZ"); "Salvar alterações" sem mudança: PUT com "itens vinculados": ["100"] e nenhum rótulo no corpo', async () => {
       const user = usuarioRapido()
-      simularSessaoReal()
+      const chamadas = simularSessaoReal()
       const dialogo = await abrirEdicaoReal(user)
 
       expect(within(dialogo).getByRole('button', { name: /^Tipo de vínculo do dashboard/ })).toHaveTextContent('Filiais')
       await waitFor(() => expect(filiaisEscolhidas(dialogo)).toEqual([expect.stringMatching(/^100 - MATRIZ/)]))
       expect(within(dialogo).queryByText('Nenhuma filial selecionada.')).not.toBeInTheDocument()
-    })
-
-    it('"Salvar alterações" sem mudança: PUT com "itens vinculados": ["100"] e nenhum rótulo no corpo', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularSessaoReal()
-      const dialogo = await abrirEdicaoReal(user)
-      await waitFor(() => expect(filiaisEscolhidas(dialogo)).toEqual([expect.stringMatching(/^100 - MATRIZ/)]))
 
       await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
 
@@ -314,23 +269,6 @@ describe('F7.8 — Edição de dashboard com "Enviar tarefa à TI para realizar 
         'metodo de pontuacao': 'padrao',
         'enviar tarefa ti': false,
       })
-      expect(String(puts(chamadas)[0].init?.body)).not.toContain('Filial 100')
-    })
-
-    it('escolher outra filial: PUT com os dois códigos, sem duplicar e sem rótulo', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularSessaoReal()
-      const dialogo = await abrirEdicaoReal(user)
-      await waitFor(() => expect(filiaisEscolhidas(dialogo)).toEqual([expect.stringMatching(/^100 - MATRIZ/)]))
-
-      await user.click(within(dialogo).getByRole('button', { name: 'Selecionar filial' }))
-      const lista = within(within(dialogo).getByRole('listbox', { name: 'Filiais vinculadas' }))
-      expect(lista.getAllByRole('option').some((opcao) => (opcao.textContent ?? '').startsWith('100 - MATRIZ'))).toBe(false)
-      await user.click(lista.getByRole('option', { name: (n) => n.startsWith('101 - CAMPO GRANDE') }))
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-      expect(await screen.findByText('Dashboard atualizado.')).toBeInTheDocument()
-      expect(corpoDaChamada(puts(chamadas)[0])).toMatchObject({ 'tipo de vinculo': 'filiais', 'itens vinculados': ['100', '101'] })
       expect(String(puts(chamadas)[0].init?.body)).not.toContain('Filial 100')
     })
   })

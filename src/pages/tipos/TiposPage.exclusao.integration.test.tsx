@@ -69,6 +69,18 @@ describe('F3.3 — Exclusão de tipo personalizado (integração: /tipos com Adm
     await user.click(within(dialogo).getByRole('button', { name: 'Excluir' }))
   }
 
+  it('401 ao excluir (token recusado) encerra a sessão e volta ao login com "Sua sessão expirou. Entre novamente."', async () => {
+    const user = usuarioRapido()
+    simularSessao('admin', () => respostaErro(401))
+    await abrirTipos()
+
+    await confirmarExclusao(user, 'Logística')
+
+    expect(await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_SESSAO_EXPIRADA)
+    expect(obterToken()).toBeNull()
+  })
+
   it('Admin exclui um tipo personalizado: confirmação → DELETE com o token → notificação "Tipo excluído." → linha removida', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao('admin')
@@ -94,24 +106,12 @@ describe('F3.3 — Exclusão de tipo personalizado (integração: /tipos com Adm
     expect(deletes[0].init?.body).toBeUndefined()
   })
 
-  it('Validador exclui um tipo personalizado do mesmo modo que o Admin (documento de requisitos prevalece)', async () => {
+  it('Validador vê "Excluir" nos personalizados (não nos fixos); recusado pela API (403), vê a mensagem, o diálogo fecha, a linha fica e a sessão continua', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao('validador')
+    simularSessao('validador', () => respostaErro(403, 'Apenas o administrador pode excluir tipos.'))
     await abrirTipos()
     expect(screen.getByText('Validador')).toBeInTheDocument()
-
-    await confirmarExclusao(user, 'Logística')
-
-    await screen.findByText('Tipo excluído.')
-    await waitFor(() => expect(screen.queryByRole('cell', { name: 'Logística' })).not.toBeInTheDocument())
-    expect(exclusoes(chamadas)).toHaveLength(1)
-    expect(cabecalhoDaChamada(exclusoes(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
-  })
-
-  it('Validador recusado pela API (403): a mensagem da API é exibida, o diálogo fecha e a linha permanece', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('validador', () => respostaErro(403, 'Apenas o administrador pode excluir tipos.'))
-    await abrirTipos()
+    expect(await itensDoMenuAcoes(user, rotuloAcoesTipo('Comercial'))).not.toContain('Excluir')
 
     await confirmarExclusao(user, 'Logística')
 
@@ -119,73 +119,26 @@ describe('F3.3 — Exclusão de tipo personalizado (integração: /tipos com Adm
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Logística' })).toBeInTheDocument()
     expect(screen.queryByText('Tipo excluído.')).not.toBeInTheDocument()
-    expect(exclusoes(chamadas)).toHaveLength(1)
     // 403 não encerra a sessão: a tela continua em Tipos.
     expect(screen.getByRole('heading', { level: 1, name: 'Tipos' })).toBeInTheDocument()
   })
 
-  it('Admin recebe 400 da API (regra do back-end): a mensagem é exibida e a linha permanece', async () => {
+  it('Validador recusado pela API (403): uma nova tentativa aceita exclui como o Admin (documento de requisitos prevalece)', async () => {
     const user = usuarioRapido()
-    simularSessao('admin', () => respostaErro(400, 'Tipo possui apontamentos vinculados.'))
+    let tentativa = 0
+    const chamadas = simularSessao('validador', () => {
+      tentativa += 1
+      return tentativa === 1 ? respostaErro(403, 'Apenas o administrador pode excluir tipos.') : undefined
+    })
     await abrirTipos()
+    await confirmarExclusao(user, 'Logística')
+    await screen.findByRole('alert')
 
     await confirmarExclusao(user, 'Logística')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Tipo possui apontamentos vinculados.')
-    expect(screen.getByRole('cell', { name: 'Logística' })).toBeInTheDocument()
-  })
-
-  it('tipo com apontamentos: diálogo bloqueado com o motivo e "Entendi"; nenhuma chamada DELETE', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('admin')
-    await abrirTipos()
-
-    await escolherAcao(user, rotuloAcoesTipo('Marketing'), 'Excluir')
-
-    const dialogo = screen.getByRole('dialog', { name: 'Excluir tipo' })
-    expect(
-      within(dialogo).getByText('Este tipo possui 3 apontamentos vinculados e não pode ser excluído.'),
-    ).toBeInTheDocument()
-    expect(within(dialogo).queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
-    await user.click(within(dialogo).getByRole('button', { name: 'Entendi' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('cell', { name: 'Marketing' })).toBeInTheDocument()
-    expect(exclusoes(chamadas)).toHaveLength(0)
-  })
-
-  it('Cancelar na confirmação não chama a API e mantém a linha', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('validador')
-    await abrirTipos()
-
-    await escolherAcao(user, rotuloAcoesTipo('Logística'), 'Excluir')
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('cell', { name: 'Logística' })).toBeInTheDocument()
-    expect(exclusoes(chamadas)).toHaveLength(0)
-  })
-
-  it('tipos fixos não têm "Excluir" no menu de ações na tela completa', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin')
-    await abrirTipos()
-
-    expect(await itensDoMenuAcoes(user, rotuloAcoesTipo('Comercial'))).not.toContain('Excluir')
-    expect(await itensDoMenuAcoes(user, rotuloAcoesTipo('Contabilidade'))).not.toContain('Excluir')
-    expect(await itensDoMenuAcoes(user, rotuloAcoesTipo('Logística'))).toContain('Excluir')
-  })
-
-  it('401 ao excluir (token recusado) encerra a sessão e volta ao login com "Sua sessão expirou. Entre novamente."', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin', () => respostaErro(401))
-    await abrirTipos()
-
-    await confirmarExclusao(user, 'Logística')
-
-    expect(await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_SESSAO_EXPIRADA)
-    expect(obterToken()).toBeNull()
+    await screen.findByText('Tipo excluído.')
+    await waitFor(() => expect(screen.queryByRole('cell', { name: 'Logística' })).not.toBeInTheDocument())
+    expect(exclusoes(chamadas)).toHaveLength(2)
+    expect(cabecalhoDaChamada(exclusoes(chamadas)[1], 'Authorization')).toBe('Bearer token-salvo')
   })
 })

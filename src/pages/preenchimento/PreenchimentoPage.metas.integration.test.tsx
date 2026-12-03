@@ -121,10 +121,13 @@ describe('F9.9 — Editar metas no Preenchimento (integração: /preenchimento)'
     return dialogo()
   }
 
+
   async function ajustar(user: Usuario, nome: string, meta: string, textoMotivo: string) {
-    await user.type(novaMeta(nome), meta)
+    await colar(user, novaMeta(nome), meta)
     await colar(user, motivo(nome), textoMotivo)
   }
+
+  const salvarMetas = () => within(dialogo()).getByRole('button', { name: 'Salvar metas' })
 
   describe('botão "Editar metas (N)" (RF-71)', () => {
     it('com a filial e o mês aberto, consulta GET /api/ped/metas com filial e mes_de_referencia e mostra "Editar metas (2)"', async () => {
@@ -137,12 +140,6 @@ describe('F9.9 — Editar metas no Preenchimento (integração: /preenchimento)'
       expect(parametros.get('filial')).toBe('101')
       expect(parametros.get('mes_de_referencia')).toBe('2026-10')
       expect(cabecalhoDaChamada(getsMetas(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
-    })
-
-    it('a contagem acompanha a quantidade de indicadores da janela', async () => {
-      simularSessao({ janela: janelaMetasComFinanceiroApi() })
-
-      expect(await abrirTela(3)).toBeInTheDocument()
     })
 
     it('sem indicadores na janela, o botão não aparece', async () => {
@@ -181,15 +178,14 @@ describe('F9.9 — Editar metas no Preenchimento (integração: /preenchimento)'
   })
 
   describe('janela (RF-72)', () => {
-    it('abre "Editar metas" (diálogo largo) com filial, mês, situação e os indicadores com a meta vigente e "Ajustada"', async () => {
+    it('abre "Editar metas" (diálogo largo) com filial, mês, situação e os indicadores com a meta vigente e "Ajustada"; validações do front ("ao menos um indicador", meta igual à vigente, motivo vazio) não chamam a API; "Cancelar" fecha sem PUT', async () => {
       const user = usuarioRapido()
-      simularSessao()
+      const { chamadas } = simularSessao()
 
       await abrirJanela(user)
 
       expect(dialogo()).toHaveClass('dialogo--largo')
       expect(titulos()).toEqual(['Indicador', 'Meta vigente', 'Nova meta', 'Motivo'])
-
       expect(valor('Filial')).toBe('101 - CAMPO GRANDE')
       expect(valor('Mês')).toBe('10/2026')
       expect(valor('Situação')).toBe('Aberto')
@@ -197,9 +193,26 @@ describe('F9.9 — Editar metas no Preenchimento (integração: /preenchimento)'
       expect(within(celula('Cobertura de clientes', 'Indicador')).getByText('Ajustada')).toBeInTheDocument()
       expect(celula('Faturamento', 'Meta vigente')).toHaveTextContent('500.000,00')
       expect(within(celula('Faturamento', 'Indicador')).queryByText('Ajustada')).not.toBeInTheDocument()
+
+      await user.click(salvarMetas())
+      expect(within(dialogo()).getByText('Informe a nova meta de ao menos um indicador.')).toBeInTheDocument()
+
+      await ajustar(user, 'Faturamento', '500000', 'sem mudança')
+      await colar(user, novaMeta('Cobertura de clientes'), '1900')
+      await user.click(salvarMetas())
+
+      expect(novaMeta('Faturamento')).toHaveAccessibleDescription('A nova meta deve ser diferente da meta vigente.')
+      expect(motivo('Cobertura de clientes')).toHaveAccessibleDescription('Informe o motivo do ajuste.')
+      expect(putsMetas(chamadas)).toHaveLength(0)
+
+      await user.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
+
+      expect(screen.queryByRole('dialog', { name: 'Editar metas' })).not.toBeInTheDocument()
+      expect(putsMetas(chamadas)).toHaveLength(0)
+      expect(screen.getByRole('button', { name: 'Editar metas (2)' })).toBeInTheDocument()
     })
 
-    it('filtro "Tipo" mostra só os indicadores do tipo escolhido', async () => {
+    it('a contagem acompanha a quantidade de indicadores da janela ("Editar metas (3)") e o filtro "Tipo" mostra só os indicadores do tipo escolhido', async () => {
       const user = usuarioRapido()
       simularSessao({ janela: janelaMetasComFinanceiroApi() })
       await abrirJanela(user, 3)
@@ -223,154 +236,80 @@ describe('F9.9 — Editar metas no Preenchimento (integração: /preenchimento)'
     })
   })
 
-  describe('ajuste (RF-73, RN-07)', () => {
-    it('envia o lote num único PUT, notifica "Metas ajustadas.", fecha a janela e recarrega as metas', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirJanela(user)
+  it('ajuste (RF-73, RN-07): envia o lote num único PUT, notifica "Metas ajustadas.", fecha a janela e recarrega as metas; reaberta, mostra a nova meta vigente e "Ajustada"', async () => {
+    const user = usuarioRapido()
+    const { chamadas } = simularSessao()
+    await abrirJanela(user)
 
-      await ajustar(user, 'Faturamento', '520.000,50', 'reforma da loja')
-      await ajustar(user, 'Cobertura de clientes', '1800', 'sazonalidade')
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
+    await ajustar(user, 'Faturamento', '520.000,50', 'reforma da loja')
+    await ajustar(user, 'Cobertura de clientes', '1800', 'sazonalidade')
+    await user.click(salvarMetas())
 
-      const notificacao = await screen.findByText('Metas ajustadas.')
-      expect(notificacao.closest('[role="status"]')).not.toBeNull()
-      expect(screen.queryByRole('dialog', { name: 'Editar metas' })).not.toBeInTheDocument()
-      expect(putsMetas(chamadas)).toHaveLength(1)
-      expect(cabecalhoDaChamada(putsMetas(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
-      expect(corpoDaChamada(putsMetas(chamadas)[0])).toEqual({
-        filial: '101',
-        'mes de referencia': '2026-10-01',
-        itens: [
-          { 'id indicador': 12, meta: 1800, motivo: 'sazonalidade' },
-          { 'id indicador': 13, meta: 520000.5, motivo: 'reforma da loja' },
-        ],
-      })
-      await waitFor(() => expect(getsMetas(chamadas)).toHaveLength(2))
+    const notificacao = await screen.findByText('Metas ajustadas.')
+    expect(notificacao.closest('[role="status"]')).not.toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Editar metas' })).not.toBeInTheDocument()
+    expect(putsMetas(chamadas)).toHaveLength(1)
+    expect(cabecalhoDaChamada(putsMetas(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
+    expect(corpoDaChamada(putsMetas(chamadas)[0])).toEqual({
+      filial: '101',
+      'mes de referencia': '2026-10-01',
+      itens: [
+        { 'id indicador': 12, meta: 1800, motivo: 'sazonalidade' },
+        { 'id indicador': 13, meta: 520000.5, motivo: 'reforma da loja' },
+      ],
     })
+    await waitFor(() => expect(getsMetas(chamadas)).toHaveLength(2))
 
-    it('depois da recarga, a janela mostra a nova meta vigente e a etiqueta "Ajustada"', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirJanela(user)
+    await user.click(await screen.findByRole('button', { name: 'Editar metas (2)' }))
 
-      await ajustar(user, 'Faturamento', '520.000,50', 'reforma da loja')
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
-      await screen.findByText('Metas ajustadas.')
-      await waitFor(() => expect(getsMetas(chamadas)).toHaveLength(2))
-
-      await user.click(await screen.findByRole('button', { name: 'Editar metas (2)' }))
-
-      await waitFor(() => expect(celula('Faturamento', 'Meta vigente')).toHaveTextContent('520.000,50'))
-      expect(within(celula('Faturamento', 'Indicador')).getByText('Ajustada')).toBeInTheDocument()
-      expect(novaMeta('Faturamento')).toHaveValue('')
-    })
-
-    it('validação no front: meta igual à vigente e motivo vazio não chamam a API', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirJanela(user)
-
-      await ajustar(user, 'Faturamento', '500000', 'sem mudança')
-      await user.type(novaMeta('Cobertura de clientes'), '1900')
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
-
-      expect(novaMeta('Faturamento')).toHaveAccessibleDescription('A nova meta deve ser diferente da meta vigente.')
-      expect(motivo('Cobertura de clientes')).toHaveAccessibleDescription('Informe o motivo do ajuste.')
-      expect(putsMetas(chamadas)).toHaveLength(0)
-      expect(dialogo()).toBeInTheDocument()
-    })
-
-    it('"Salvar metas" sem nenhuma linha mostra "Informe a nova meta de ao menos um indicador." e não chama a API', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirJanela(user)
-
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
-
-      expect(within(dialogo()).getByText('Informe a nova meta de ao menos um indicador.')).toBeInTheDocument()
-      expect(putsMetas(chamadas)).toHaveLength(0)
-    })
-
-    it('"Cancelar" fecha sem chamar a API', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirJanela(user)
-
-      await ajustar(user, 'Faturamento', '600000', 'teste')
-      await user.click(within(dialogo()).getByRole('button', { name: 'Cancelar' }))
-
-      expect(screen.queryByRole('dialog', { name: 'Editar metas' })).not.toBeInTheDocument()
-      expect(putsMetas(chamadas)).toHaveLength(0)
-      expect(screen.getByRole('button', { name: 'Editar metas (2)' })).toBeInTheDocument()
-    })
+    await waitFor(() => expect(celula('Faturamento', 'Meta vigente')).toHaveTextContent('520.000,50'))
+    expect(within(celula('Faturamento', 'Indicador')).getByText('Ajustada')).toBeInTheDocument()
+    expect(novaMeta('Faturamento')).toHaveValue('')
   })
 
-  describe('erros do ajuste', () => {
-    it('403 (meta pela integração ou tipo sem acesso): a janela continua aberta com a mensagem da API, sem notificação', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao({ respostaPut: () => respostaErro(403, MENSAGEM_403_META_INTEGRACAO) })
-      await abrirJanela(user)
-
-      await ajustar(user, 'Faturamento', '520000', 'reforma da loja')
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
-
-      expect(await within(dialogo()).findByRole('alert')).toHaveTextContent(MENSAGEM_403_META_INTEGRACAO)
-      expect(putsMetas(chamadas)).toHaveLength(1)
-      expect(screen.queryByText('Metas ajustadas.')).not.toBeInTheDocument()
-      expect(novaMeta('Faturamento')).toHaveValue('520000')
-      expect(motivo('Faturamento')).toHaveValue('reforma da loja')
-      expect(getsMetas(chamadas)).toHaveLength(1)
+  it('erros do ajuste mantêm a janela aberta com os valores e sem notificação nem recarga: 403 com a mensagem da API, 403 sem mensagem (padrão de permissão), 400 de filial sem meta (erro do item na linha); corrigido, salvar de novo conclui', async () => {
+    const user = usuarioRapido()
+    let tentativas = 0
+    const { chamadas } = simularSessao({
+      respostaPut: () => {
+        tentativas += 1
+        if (tentativas === 1) return respostaErro(403, MENSAGEM_403_META_INTEGRACAO)
+        if (tentativas === 2) return respostaErro(403)
+        if (tentativas === 3) {
+          return respostaJson({ mensagem: MENSAGEM_400_SEM_META_FILIAL, erros: [{ 'id indicador': 13, mensagem: MENSAGEM_400_SEM_META_FILIAL }] }, 400)
+        }
+        return respostaJson({ mensagem: 'metas ajustadas', ajustadas: 2 })
+      },
     })
+    await abrirJanela(user)
 
-    it('403 sem mensagem mostra a mensagem padrão de permissão', async () => {
-      const user = usuarioRapido()
-      simularSessao({ respostaPut: () => respostaErro(403) })
-      await abrirJanela(user)
+    await ajustar(user, 'Faturamento', '520000', 'reforma da loja')
+    await user.click(salvarMetas())
 
-      await ajustar(user, 'Faturamento', '520000', 'reforma da loja')
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
+    expect(await within(dialogo()).findByRole('alert')).toHaveTextContent(MENSAGEM_403_META_INTEGRACAO)
+    expect(putsMetas(chamadas)).toHaveLength(1)
+    expect(screen.queryByText('Metas ajustadas.')).not.toBeInTheDocument()
+    expect(novaMeta('Faturamento')).toHaveValue('520000')
+    expect(motivo('Faturamento')).toHaveValue('reforma da loja')
+    expect(getsMetas(chamadas)).toHaveLength(1)
 
-      expect(await within(dialogo()).findByRole('alert')).toHaveTextContent('Você não tem permissão para esta ação.')
-    })
+    await user.click(salvarMetas())
+    await waitFor(() => expect(within(dialogo()).getByRole('alert')).toHaveTextContent('Você não tem permissão para esta ação.'))
 
-    it('400 de filial sem meta: mensagem no alerta e o erro do item na linha do indicador', async () => {
-      const user = usuarioRapido()
-      simularSessao({
-        respostaPut: () =>
-          respostaJson({ mensagem: MENSAGEM_400_SEM_META_FILIAL, erros: [{ 'id indicador': 13, mensagem: MENSAGEM_400_SEM_META_FILIAL }] }, 400),
-      })
-      await abrirJanela(user)
+    await ajustar(user, 'Cobertura de clientes', '1800', 'sazonalidade')
+    await user.click(salvarMetas())
 
-      await ajustar(user, 'Faturamento', '520000', 'reforma da loja')
-      await ajustar(user, 'Cobertura de clientes', '1800', 'sazonalidade')
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
+    await waitFor(() => expect(within(dialogo()).getByRole('alert')).toHaveTextContent(MENSAGEM_400_SEM_META_FILIAL))
+    expect(novaMeta('Faturamento')).toHaveAttribute('aria-invalid', 'true')
+    expect(novaMeta('Faturamento')).toHaveAccessibleDescription(MENSAGEM_400_SEM_META_FILIAL)
+    expect(novaMeta('Cobertura de clientes')).not.toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByText('Metas ajustadas.')).not.toBeInTheDocument()
+    expect(getsMetas(chamadas)).toHaveLength(1)
 
-      expect(await within(dialogo()).findByRole('alert')).toHaveTextContent(MENSAGEM_400_SEM_META_FILIAL)
-      expect(novaMeta('Faturamento')).toHaveAttribute('aria-invalid', 'true')
-      expect(novaMeta('Faturamento')).toHaveAccessibleDescription(MENSAGEM_400_SEM_META_FILIAL)
-      expect(novaMeta('Cobertura de clientes')).not.toHaveAttribute('aria-invalid', 'true')
-      expect(screen.queryByText('Metas ajustadas.')).not.toBeInTheDocument()
-    })
+    await user.click(salvarMetas())
 
-    it('depois de um erro, corrigir e salvar de novo envia e conclui', async () => {
-      const user = usuarioRapido()
-      let falhar = true
-      const { chamadas } = simularSessao({
-        respostaPut: () => (falhar ? respostaErro(400, 'a nova meta deve ser diferente da vigente') : respostaJson({ mensagem: 'metas ajustadas', ajustadas: 1 })),
-      })
-      await abrirJanela(user)
-
-      await ajustar(user, 'Faturamento', '520000', 'reforma da loja')
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
-      await within(dialogo()).findByRole('alert')
-
-      falhar = false
-      await user.click(within(dialogo()).getByRole('button', { name: 'Salvar metas' }))
-
-      await screen.findByText('Metas ajustadas.')
-      expect(putsMetas(chamadas)).toHaveLength(2)
-      expect(screen.queryByRole('dialog', { name: 'Editar metas' })).not.toBeInTheDocument()
-    })
+    await screen.findByText('Metas ajustadas.')
+    expect(putsMetas(chamadas)).toHaveLength(4)
+    expect(screen.queryByRole('dialog', { name: 'Editar metas' })).not.toBeInTheDocument()
   })
 })

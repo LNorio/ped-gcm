@@ -9,7 +9,7 @@ import {
   tabelasFaixasComSituacaoApi,
 } from '../../test/faixasFalsos'
 import { FILIAIS } from '../../test/sessaoFalsa'
-import { usuarioRapido, type Usuario } from '../../test/usuario'
+import { colar, usuarioRapido, type Usuario } from '../../test/usuario'
 import { FormularioTabelaFaixas, type FormularioTabelaFaixasProps } from './FormularioTabelaFaixas'
 
 const DASHBOARDS = [DASHBOARD_COMERCIAL_API, DASHBOARD_GERENTES_API, DASHBOARD_SUPERVISORES_API].map(paraDashboard)
@@ -51,9 +51,9 @@ function filialIndisponivel(): boolean {
 }
 
 async function preencherFaixa(user: Usuario) {
-  await user.type(campo('De', 1), '0')
-  await user.type(campo('Até', 1), '2.000')
-  await user.type(campo('Alíquota', 1), '1')
+  await colar(user, campo('De', 1), '0')
+  await colar(user, campo('Até', 1), '2.000')
+  await colar(user, campo('Alíquota', 1), '1')
 }
 
 /**

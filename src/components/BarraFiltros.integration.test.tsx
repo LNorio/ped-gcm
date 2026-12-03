@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
-import { usuarioRapido } from '../test/usuario'
+import { colar, usuarioRapido } from '../test/usuario'
 import { useMemo, useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { normalizarBusca } from '../utils/formato'
@@ -107,7 +107,7 @@ function nomesVisiveis() {
 }
 
 describe('F1.10 — Barra de filtros + tabela (integração)', () => {
-  it('mostra todos os registros sem filtros, com as contagens por situação e por tipo', () => {
+  it('mostra todos os registros sem filtros, com as contagens por situação e por tipo e sem "Limpar filtros"', () => {
     render(<TelaApontamentos />)
 
     expect(nomesVisiveis()).toEqual([
@@ -123,51 +123,43 @@ describe('F1.10 — Barra de filtros + tabela (integração)', () => {
     const grupo = screen.getByRole('group', { name: 'Tipo' })
     expect(within(grupo).getByRole('button', { name: /Comercial/ })).toHaveTextContent('2')
     expect(within(grupo).getByRole('button', { name: /Contabilidade/ })).toHaveTextContent('1')
+    expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
   })
 
-  it('a busca ignora acentos e maiúsculas (RNF-09) e procura em vários campos', async () => {
+  it('a busca ignora acentos e maiúsculas (RNF-09), procura em vários campos e, sem resultado, mostra o estado vazio', async () => {
     const user = usuarioRapido()
     render(<TelaApontamentos />)
+    const busca = screen.getByRole('searchbox', { name: 'Buscar apontamento' })
 
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar apontamento' }), 'COBERTÚRA')
+    await colar(user, busca, 'COBERTÚRA')
     expect(nomesVisiveis()).toEqual(['Percentual de cobertura'])
 
-    await user.clear(screen.getByRole('searchbox', { name: 'Buscar apontamento' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar apontamento' }), 'acao')
+    await user.clear(busca)
+    await colar(user, busca, 'acao')
     expect(nomesVisiveis()).toEqual(['Ação de retenção'])
 
-    await user.clear(screen.getByRole('searchbox', { name: 'Buscar apontamento' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar apontamento' }), 'balancete')
+    await user.clear(busca)
+    await colar(user, busca, 'balancete')
     expect(nomesVisiveis()).toEqual(['Fechamento contábil'])
-  })
 
-  it('a busca sem resultado mostra o estado vazio da tabela', async () => {
-    const user = usuarioRapido()
-    render(<TelaApontamentos />)
-
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar apontamento' }), 'inexistente')
-
+    await user.clear(busca)
+    await colar(user, busca, 'inexistente')
     expect(screen.getByText('Nenhum apontamento encontrado para a busca.')).toBeInTheDocument()
     expect(within(screen.getByRole('listbox', { name: 'Situação' })).getByRole('option', { name: /Todas/ })).toHaveTextContent(
       '0',
     )
   })
 
-  it('o chip de situação filtra a lista e marca a opção selecionada', async () => {
+  it('a situação filtra a lista e marca a opção selecionada; o botão de tipo filtra e, clicado de novo, desmarca', async () => {
     const user = usuarioRapido()
     render(<TelaApontamentos />)
 
     await user.click(screen.getByRole('option', { name: /Inativos/ }))
-
     expect(nomesVisiveis()).toEqual(['Fechamento contábil'])
     expect(screen.getByRole('option', { name: /Inativos/ })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('option', { name: /Todas/ })).toHaveAttribute('aria-selected', 'false')
-  })
 
-  it('o botão de tipo filtra a lista e clicar de novo desmarca', async () => {
-    const user = usuarioRapido()
-    render(<TelaApontamentos />)
-
+    await user.click(screen.getByRole('option', { name: /Todas/ }))
     await user.click(screen.getByRole('button', { name: /Comercial/ }))
     expect(nomesVisiveis()).toEqual(['Visitas realizadas', 'Percentual de cobertura'])
     expect(screen.getByRole('button', { name: /Comercial/ })).toHaveAttribute('aria-pressed', 'true')
@@ -177,11 +169,11 @@ describe('F1.10 — Barra de filtros + tabela (integração)', () => {
     expect(screen.getByRole('button', { name: /Comercial/ })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('busca, situação e tipo combinam, e as contagens dos tipos refletem a busca e a situação', async () => {
+  it('busca, situação e tipo combinam (contagens dos tipos refletem busca e situação) e "Limpar filtros" restaura a lista completa', async () => {
     const user = usuarioRapido()
     render(<TelaApontamentos />)
 
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar apontamento' }), 'clientes')
+    await colar(user, screen.getByRole('searchbox', { name: 'Buscar apontamento' }), 'clientes')
     await user.click(screen.getByRole('option', { name: /Ativos/ }))
 
     const grupo = screen.getByRole('group', { name: 'Tipo' })
@@ -190,17 +182,6 @@ describe('F1.10 — Barra de filtros + tabela (integração)', () => {
 
     await user.click(within(grupo).getByRole('button', { name: /Comercial/ }))
     expect(nomesVisiveis()).toEqual(['Visitas realizadas', 'Percentual de cobertura'])
-  })
-
-  it('"Limpar filtros" aparece com filtros ativos e restaura a lista completa', async () => {
-    const user = usuarioRapido()
-    render(<TelaApontamentos />)
-    expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
-
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar apontamento' }), 'visitas')
-    await user.click(screen.getByRole('option', { name: /Ativos/ }))
-    await user.click(screen.getByRole('button', { name: /Comercial/ }))
-    expect(nomesVisiveis()).toEqual(['Visitas realizadas'])
 
     await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
 

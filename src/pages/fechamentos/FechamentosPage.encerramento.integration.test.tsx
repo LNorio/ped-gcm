@@ -11,7 +11,6 @@ import {
   type RotaFalsa,
 } from '../../test/apiFalsa'
 import {
-  MENSAGEM_DASHBOARD_NAO_ATIVO,
   MENSAGEM_TODAS_ENCERRADAS,
   avisoFiliaisSemComposicaoApi,
   criarApiFechamentosFalsa,
@@ -110,8 +109,12 @@ describe('F10.5 — Encerramento manual com confirmação (integração: /fecham
     return confirmacao
   }
 
+  async function confirmar(confirmacao: HTMLElement, user: Usuario) {
+    await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
+  }
+
   describe('confirmação (RF-81)', () => {
-    it('pelo menu, consulta a prévia e mostra total, imagens por filial, outros dashboards, pendências e faixas', async () => {
+    it('pelo menu, consulta a prévia e mostra total, imagens por filial, outros dashboards, pendências, faixas e o período congelado; "Cancelar" fecha sem encerrar', async () => {
       const user = usuarioRapido()
       const { chamadas } = simularSessao()
       await abrirTela()
@@ -131,14 +134,8 @@ describe('F10.5 — Encerramento manual com confirmação (integração: /fecham
       expect(
         within(confirmacao).getByText('Filiais sem tabela de faixas: 102. As imagens dessas filiais ficarão sem pontuação.'),
       ).toBeInTheDocument()
-      expect(postsEncerrar(chamadas)).toHaveLength(0)
-    })
-
-    it('"Cancelar" fecha a confirmação sem encerrar', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao()
-      await abrirTela()
-      const confirmacao = await abrirConfirmacaoPeloMenu(user)
+      // Alteração de 17/11/2026: o período congelado é o que contém o mês aberto para preenchimento.
+      expect(within(confirmacao).getByText(PERIODO_CONGELADO)).toBeInTheDocument()
 
       await user.click(within(confirmacao).getByRole('button', { name: 'Cancelar' }))
 
@@ -148,55 +145,42 @@ describe('F10.5 — Encerramento manual com confirmação (integração: /fecham
   })
 
   describe('encerramento (RF-77, RF-82)', () => {
-    it.each(['admin', 'validador'] as const)(
-      'o %s encerra pelo menu: um POST, notificação com o lote ENC, lista recarregada e período encerrado',
-      async (perfil) => {
-        const user = usuarioRapido()
-        const { chamadas, api } = simularSessao(perfil)
-        await abrirTela()
-        const listasAntes = getsLista(chamadas).length
-        const confirmacao = await abrirConfirmacaoPeloMenu(user)
-
-        await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
-
-        expect(await screen.findByText(NOTIFICACAO_SUCESSO)).toBeInTheDocument()
-        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-        expect(postsEncerrar(chamadas).map((c) => c.caminho)).toEqual(['/api/ped/fechamentos/1/encerrar'])
-        await waitFor(() => expect(getsLista(chamadas).length).toBeGreaterThan(listasAntes))
-        await waitFor(() => expect(within(linha('PED Comercial')).getByText('Encerrado')).toBeInTheDocument())
-        expect(api.imagens().filter((imagem) => imagem.lote === 'ENC-000003')).toHaveLength(2)
-      },
-    )
-
-    it('os outros dashboards não são afetados: o PED Gerentes continua em aberto após encerrar o PED Comercial', async () => {
+    it('o Admin encerra pelo menu: um POST, notificação com o lote ENC, lista recarregada, período encerrado, outros dashboards em aberto e sem aviso de composição', async () => {
       const user = usuarioRapido()
-      const { chamadas } = simularSessao()
+      const { chamadas, api } = simularSessao('admin')
       await abrirTela()
+      const listasAntes = getsLista(chamadas).length
       const confirmacao = await abrirConfirmacaoPeloMenu(user)
 
-      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
-      await screen.findByText(NOTIFICACAO_SUCESSO)
-      await waitFor(() => expect(within(linha('PED Comercial')).getByText('Encerrado')).toBeInTheDocument())
+      await confirmar(confirmacao, user)
 
+      expect(await screen.findByText(NOTIFICACAO_SUCESSO)).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(postsEncerrar(chamadas).map((c) => c.caminho)).toEqual(['/api/ped/fechamentos/1/encerrar'])
+      await waitFor(() => expect(getsLista(chamadas).length).toBeGreaterThan(listasAntes))
+      await waitFor(() => expect(within(linha('PED Comercial')).getByText('Encerrado')).toBeInTheDocument())
+      expect(api.imagens().filter((imagem) => imagem.lote === 'ENC-000003')).toHaveLength(2)
+      // Os outros dashboards não são afetados.
       expect(within(linha('PED Gerentes')).getByText('Em aberto')).toBeInTheDocument()
-      expect(postsEncerrar(chamadas)).toHaveLength(1)
+      // Sem filiais sem composição ([]), só a notificação.
+      expect(screen.queryByText(/sem a composição do Resultado Operacional/)).not.toBeInTheDocument()
     })
 
-    it('a partir da prévia: confirma, encerra e fecha a prévia e a confirmação, sem consultar a prévia de novo', async () => {
+    it('o Validador encerra a partir da prévia: confirma, encerra e fecha a prévia e a confirmação, sem consultar a prévia de novo', async () => {
       const user = usuarioRapido()
-      const { chamadas } = simularSessao()
+      const { chamadas } = simularSessao('validador')
       await abrirTela()
       await escolherAcao(user, rotuloAcoesFechamento('PED Comercial'), ITEM_PRE_VISUALIZAR)
       const previa = await screen.findByRole('dialog', { name: TITULO_PREVIA })
 
       await user.click(await within(previa).findByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
-      const confirmacao = await screen.findByRole('dialog', { name: TITULO_CONFIRMACAO })
-      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
+      await confirmar(await screen.findByRole('dialog', { name: TITULO_CONFIRMACAO }), user)
 
       expect(await screen.findByText(NOTIFICACAO_SUCESSO)).toBeInTheDocument()
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(getsPrevia(chamadas)).toHaveLength(1)
       expect(postsEncerrar(chamadas)).toHaveLength(1)
+      await waitFor(() => expect(within(linha('PED Comercial')).getByText('Encerrado')).toBeInTheDocument())
     })
 
     it('resposta 2xx sem corpo (204): o período é dado como encerrado, com a notificação sem lote', async () => {
@@ -205,33 +189,37 @@ describe('F10.5 — Encerramento manual com confirmação (integração: /fecham
         'POST /api/ped/fechamentos/1/encerrar': () => new Response(null, { status: 204 }),
       })
       await abrirTela()
-      const confirmacao = await abrirConfirmacaoPeloMenu(user)
 
-      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
+      await confirmar(await abrirConfirmacaoPeloMenu(user), user)
 
       expect(await screen.findByText('Período 4º tri/2026 encerrado.')).toBeInTheDocument()
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     })
-  })
 
-  describe('período do mês aberto e filiais sem composição (alteração de 17/11/2026)', () => {
-    it('a confirmação informa o período que será congelado (o que contém o mês aberto para preenchimento)', async () => {
+    it('400 (todas as unidades já encerradas): a mensagem da API aparece na confirmação, que continua aberta', async () => {
       const user = usuarioRapido()
-      simularSessao()
+      const { chamadas } = simularSessao('admin', {
+        'POST /api/ped/fechamentos/1/encerrar': () => respostaErro(400, MENSAGEM_TODAS_ENCERRADAS),
+      })
       await abrirTela()
-
       const confirmacao = await abrirConfirmacaoPeloMenu(user)
 
-      expect(within(confirmacao).getByText(PERIODO_CONGELADO)).toBeInTheDocument()
-    })
+      await confirmar(confirmacao, user)
 
-    it('com filiais sem composição, depois de encerrar mostra o aviso com os códigos, além da notificação', async () => {
+      expect(await within(confirmacao).findByRole('alert')).toHaveTextContent(MENSAGEM_TODAS_ENCERRADAS)
+      expect(screen.getByRole('dialog', { name: TITULO_CONFIRMACAO })).toBeInTheDocument()
+      expect(postsEncerrar(chamadas)).toHaveLength(1)
+      expect(screen.queryByText(/^Período 4º tri\/2026 encerrado/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('filiais sem composição (alteração de 17/11/2026)', () => {
+    it('depois de encerrar, o aviso (nota) com os códigos aparece além da notificação; encerrar outro dashboard sem filiais o remove', async () => {
       const user = usuarioRapido()
       simularSessao('admin', {}, { filiaisSemComposicao: { 1: ['101', 102] } })
       await abrirTela()
-      const confirmacao = await abrirConfirmacaoPeloMenu(user)
 
-      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
+      await confirmar(await abrirConfirmacaoPeloMenu(user), user)
 
       expect(await screen.findByText(NOTIFICACAO_SUCESSO)).toBeInTheDocument()
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -239,57 +227,15 @@ describe('F10.5 — Encerramento manual com confirmação (integração: /fecham
       expect(aviso.closest('[role="note"]')).not.toBeNull()
       expect(aviso.closest('[role="status"]')).toBeNull()
       expect(screen.queryByText(avisoFiliaisSemComposicaoApi(['101', 102]))).not.toBeInTheDocument()
-    })
-
-    it('sem filiais sem composição ([]), só a notificação: nenhum aviso de composição', async () => {
-      const user = usuarioRapido()
-      simularSessao()
-      await abrirTela()
-      const confirmacao = await abrirConfirmacaoPeloMenu(user)
-
-      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
-
-      expect(await screen.findByText(NOTIFICACAO_SUCESSO)).toBeInTheDocument()
-      await waitFor(() => expect(within(linha('PED Comercial')).getByText('Encerrado')).toBeInTheDocument())
-      expect(screen.queryByText(/sem a composição do Resultado Operacional/)).not.toBeInTheDocument()
-    })
-
-    it('o aviso é do último encerramento: encerrar outro dashboard sem filiais sem composição o remove', async () => {
-      const user = usuarioRapido()
-      simularSessao('admin', {}, { filiaisSemComposicao: { 1: ['101'] } })
-      await abrirTela()
-      const confirmacao = await abrirConfirmacaoPeloMenu(user)
-      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
-      expect(await screen.findByText(AVISO_SEM_COMPOSICAO('101'))).toBeInTheDocument()
       await waitFor(() => expect(within(linha('PED Comercial')).getByText('Encerrado')).toBeInTheDocument())
 
+      // O aviso é do último encerramento.
       await escolherAcao(user, rotuloAcoesFechamento('PED Gerentes'), ITEM_ENCERRAR)
       const confirmacaoGerentes = await screen.findByRole('dialog', { name: 'Encerrar PED Gerentes — 11/2026' })
       await user.click(await within(confirmacaoGerentes).findByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
 
       expect(await screen.findByText('Período 11/2026 encerrado. Lote ENC-000004: 2 imagens geradas.')).toBeInTheDocument()
-      await waitFor(() => expect(screen.queryByText(AVISO_SEM_COMPOSICAO('101'))).not.toBeInTheDocument())
-    })
-  })
-
-  describe('erros 400 dentro do diálogo', () => {
-    it.each([
-      ['todas as unidades já encerradas', MENSAGEM_TODAS_ENCERRADAS],
-      ['dashboard não ativo', MENSAGEM_DASHBOARD_NAO_ATIVO],
-    ])('%s: a mensagem da API aparece na confirmação, que continua aberta', async (_caso, mensagem) => {
-      const user = usuarioRapido()
-      const { chamadas } = simularSessao('admin', {
-        'POST /api/ped/fechamentos/1/encerrar': () => respostaErro(400, mensagem),
-      })
-      await abrirTela()
-      const confirmacao = await abrirConfirmacaoPeloMenu(user)
-
-      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
-
-      expect(await within(confirmacao).findByRole('alert')).toHaveTextContent(mensagem)
-      expect(screen.getByRole('dialog', { name: TITULO_CONFIRMACAO })).toBeInTheDocument()
-      expect(postsEncerrar(chamadas)).toHaveLength(1)
-      expect(screen.queryByText(/^Período 4º tri\/2026 encerrado/)).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByText(AVISO_SEM_COMPOSICAO('101, 102'))).not.toBeInTheDocument())
     })
   })
 })

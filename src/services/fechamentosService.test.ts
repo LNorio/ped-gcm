@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import fechamentosReais from '../../docs/backend/exemplos-reais/fechamentos.json'
+import imagensReais from '../../docs/backend/exemplos-reais/imagens.json'
+import previaReal from '../../docs/backend/exemplos-reais/previa.json'
 import { cabecalhoDaChamada, respostaErro, respostaJson, simularApi } from '../test/apiFalsa'
 import {
   FECHAMENTO_COMERCIAL_API,
@@ -15,9 +18,19 @@ import {
   resumoEncerramentoApi,
   resumoNumericoApi,
 } from '../test/fechamentosFalsos'
-import type { Fechamento, ImagemCongelada, PreviaFechamento, ResultadoEncerramento, ResumoFechamento } from '../types/dominio'
+import { AVISO_DRG_API, AVISO_LANCAMENTOS_PENDENTES_IMAGEM_API, previaComercialComResumoRealApi } from '../test/previaFalsos'
+import type {
+  FaixasDaImagem,
+  Fechamento,
+  ImagemCongelada,
+  PreviaFechamento,
+  ProgressoDaFilial,
+  ResultadoEncerramento,
+  ResumoFechamento,
+} from '../types/dominio'
 import { ApiError, MENSAGEM_RESPOSTA_INVALIDA, MENSAGEM_SEM_CONEXAO } from './api'
 import { encerrarFechamento, listarFechamentos, obterPreviaFechamento } from './fechamentosService'
+import { listarImagens } from './imagensService'
 import { definirToken, limparToken } from './sessao'
 
 const ROTA = '/api/ped/fechamentos'
@@ -637,5 +650,299 @@ describe('F10.1 — Serviço dos fechamentos: lista, prévia e encerramento (RF-
       fetchFalso.mockRejectedValue(new TypeError('Failed to fetch'))
       await expect(encerrarFechamento(1)).rejects.toMatchObject({ status: 0, mensagem: MENSAGEM_SEM_CONEXAO })
     })
+  })
+})
+
+/**
+ * Garantia de contrato (F10.1): os serviços da aba Fechamentos convertem, sem erro e com os valores
+ * certos, as respostas reais do back-end salvas em `docs/backend/exemplos-reais/` (enviadas pelo usuário
+ * em 16/11/2026). Motivo: contra o servidor real, a aba mostrava "Resposta inválida do servidor.".
+ *
+ * - `fechamentos.json` (`GET /api/ped/fechamentos`): "indicadores com problema" e "unidades sem tabela
+ *   de faixas" chegam como **contagens numéricas** (0), não como listas; "periodo atual" "11/2026".
+ * - `imagens.json` (`GET /api/ped/imagens`): lista vazia.
+ * - `previa.json` (`GET /api/ped/fechamentos/{id}/previa`, enviado em 24/11/2026, resumido em 2 imagens):
+ *   `unidade.filial` como `{ codigo, nome }`, `unidade.colaborador` como `{ id, nome, cargo }` e as faixas
+ *   dentro de `pontuacao.faixas`. Motivo: a pré-visualização mostrava "Filial · 60 imagens", sem o código.
+ *
+ * Os JSONs não podem ser alterados para fazer o teste passar: eles são a resposta real.
+ */
+describe('F10.1 — Serviços dos fechamentos: contrato com as respostas reais', () => {
+  let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    limparToken()
+    definirToken('token-123')
+    vi.stubEnv('VITE_API_URL', undefined)
+    fetchFalso = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+    limparToken()
+  })
+
+  describe('GET /api/ped/fechamentos (fechamentos.json)', () => {
+    it('converte a linha do PED sem erro, com as contagens 0 de indicadores com problema e de unidades sem tabela de faixas', async () => {
+      simularApi(fetchFalso, { 'GET /api/ped/fechamentos': () => respostaJson(fechamentosReais) })
+
+      await expect(listarFechamentos()).resolves.toEqual<Fechamento[]>([
+        {
+          id: 2,
+          nome: 'PED',
+          tipoVinculo: 'cargos',
+          itensVinculados: ['Consultor de Vendas Balcão'],
+          periodicidade: 'mensal',
+          periodoAtual: '11/2026',
+          situacaoDoPeriodo: 'aberto',
+          unidadesDeImagem: 60,
+          unidadesEncerradas: 0,
+          unidadesComPendencias: 60,
+          progresso: { preenchidos: 0, total: 420 },
+          indicadoresComProblema: [],
+          quantidadeIndicadoresComProblema: 0,
+          unidadesSemTabelaDeFaixas: [],
+          quantidadeUnidadesSemTabelaDeFaixas: 0,
+          acessoRestrito: false,
+        },
+      ])
+    })
+  })
+
+  describe('GET /api/ped/imagens (imagens.json)', () => {
+    it('lista vazia resolve [] sem erro', async () => {
+      simularApi(fetchFalso, { 'GET /api/ped/imagens': () => respostaJson(imagensReais) })
+
+      await expect(listarImagens()).resolves.toEqual([])
+    })
+  })
+
+  describe('GET /api/ped/fechamentos/{id}/previa (previa.json)', () => {
+    const FAIXAS_V2: FaixasDaImagem = {
+      nome: null,
+      versao: 2,
+      linhas: [
+        { de: 0, ate: 200000, aliquota: 2.75 },
+        { de: 200000.01, ate: 300000, aliquota: 2.22 },
+        { de: 300000.01, ate: 400000, aliquota: 2.21 },
+        { de: 400000.01, ate: 500000, aliquota: 1.95 },
+        { de: 500000.01, ate: 600000, aliquota: 1.8 },
+        { de: 600000.01, ate: 700000, aliquota: 1.68 },
+      ],
+    }
+
+    function responderPrevia() {
+      simularApi(fetchFalso, { 'GET /api/ped/fechamentos/2/previa': () => respostaJson(previaReal) })
+    }
+
+    it('converte a prévia real sem erro, com o dashboard (texto "PED"), o período e o resumo numérico', async () => {
+      responderPrevia()
+
+      const previa = await obterPreviaFechamento(2)
+
+      expect(previa.dashboard).toMatchObject({ nome: 'PED' })
+      expect(previa.periodo).toEqual({ codigo: '10/2026', inicio: '2026-10-01', fim: '2026-10-31' })
+      expect(previa.resumo).toEqual<ResumoFechamento>({
+        imagensAGerar: 33,
+        unidadesJaEncerradas: { quantidade: 60, unidades: [] },
+        unidadesComPendencias: { quantidade: 32, unidades: [] },
+        unidadesSemTabelaDeFaixas: { quantidade: 0, unidades: [] },
+        avisos: [],
+      })
+      expect(previa.imagens).toHaveLength(2)
+    })
+
+    it('filial em { codigo, nome } vira filial "403"/"Filial 403" e "101"/"Filial 101" (nunca null)', async () => {
+      responderPrevia()
+
+      const { imagens } = await obterPreviaFechamento(2)
+
+      expect(imagens.map((imagem) => imagem.unidade.filial)).toEqual(['403', '101'])
+      expect(imagens.map((imagem) => imagem.unidade.nomeFilial)).toEqual(['Filial 403', 'Filial 101'])
+    })
+
+    it('colaborador em { id, nome, cargo }: tipo "colaborador", idColaborador 242/250, nome, cargo e a chave da prévia', async () => {
+      responderPrevia()
+
+      const [alexandre, andre] = await obterPreviaFechamento(2).then((previa) => previa.imagens)
+
+      expect(alexandre).toMatchObject({
+        chave: 'colaborador:242',
+        tipo: 'colaborador',
+        idColaborador: 242,
+        unidade: { filial: '403', nomeFilial: 'Filial 403', colaborador: 'Alexandre dos Santos Sousa', cargo: 'Gerente' },
+      })
+      expect(andre).toMatchObject({
+        chave: 'colaborador:250',
+        tipo: 'colaborador',
+        idColaborador: 250,
+        unidade: { filial: '101', nomeFilial: 'Filial 101', colaborador: 'Andre Luiz Mendes Monteiro', cargo: 'Gerente' },
+      })
+    })
+
+    it('faixas lidas de "pontuacao.faixas" (versão 2, 6 linhas), já que não vêm na raiz da imagem', async () => {
+      responderPrevia()
+
+      const { imagens } = await obterPreviaFechamento(2)
+
+      expect(imagens[0].faixas).toEqual(FAIXAS_V2)
+      expect(imagens[1].faixas).toEqual(FAIXAS_V2)
+    })
+
+    it('demais campos da imagem real: dashboard em objeto, PED, pontuação, indicadores, pendências e avisos ("composicao do resultado", "id indicador" e "sentido" tolerados)', async () => {
+      responderPrevia()
+
+      const [alexandre, andre] = await obterPreviaFechamento(2).then((previa) => previa.imagens)
+
+      expect(alexandre.dashboard).toEqual({
+        id: 2,
+        nome: 'PED',
+        periodicidade: 'mensal',
+        pontuacaoMaxima: 120,
+        tipoVinculo: 'cargos',
+        formulaDePontuacao: 'teste',
+      })
+      expect(alexandre).toMatchObject({
+        id: null,
+        pedPercentual: 47.59,
+        pontosBaseTotal: 120,
+        resultadoOperacional: { indicador: 'Faturamento', valor: 4087767.24 },
+        pontuacao: {
+          calculada: true,
+          faixaAtual: { de: 600000.01, ate: 700000, aliquota: 1.68 },
+          opcaoSelecionada: 'B',
+          baseDeCalculo: 68674.49,
+          valor: 32682.19,
+        },
+      })
+      expect(alexandre.indicadores).toHaveLength(6)
+      expect(alexandre.indicadores[5]).toMatchObject({ indicador: 'Litragem Texaco', meta: null, realizado: null })
+      expect(alexandre.pendencias).toHaveLength(7)
+      expect(alexandre.avisos).toHaveLength(2)
+      expect(andre).toMatchObject({ pedPercentual: 87.41, pendencias: [], pontuacao: { valor: 69494.53 } })
+    })
+  })
+})
+
+/**
+ * F10.1 — Prévia do fechamento no formato de 24/11/2026 (resposta do back-end de 25/11/2026,
+ * `docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md`, seções 2 e 4; Swagger de 25/11/2026,
+ * schema `ResumoFechamento`, l. 6453–6466). É o RF-80.
+ *
+ * Interface esperada:
+ * - `PreviaFechamento.progressoPorFilial: ProgressoDaFilial[]` (só a prévia traz o campo, por isso fica na
+ *   prévia e não em `ResumoFechamento`, que também serve ao encerramento);
+ * - `ProgressoDaFilial { filial: string; nomeFilial: string | null; preenchidos: number; total: number }`,
+ *   lido de `resumo."progresso por filial"[]` `{ filial, "nome filial", preenchidos, total }`, na ordem da
+ *   API; `filial` numérica vira texto; `"nome filial"` ausente ou `null` vira `null`;
+ * - campo ausente, `null` ou que não é lista → `[]`, **sem rejeitar a prévia** (é só informativo); itens
+ *   fora do formato (sem filial, contagens que não são número) são ignorados;
+ * - `resumo.avisos` continua lido como hoje (o aviso único do DRG chega em `resumo.avisos`) e
+ *   `imagens[].avisos` continua com todos os avisos da imagem (o filtro do texto repetido é da tela).
+ */
+describe('F10.1 — Serviço da prévia: "progresso por filial" e aviso do DRG no resumo', () => {
+  let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    limparToken()
+    definirToken('token-123')
+    vi.stubEnv('VITE_API_URL', undefined)
+    fetchFalso = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+    limparToken()
+  })
+
+  function responder(previa: unknown) {
+    simularApi(fetchFalso, { [`GET ${ROTA}/1/previa`]: () => respostaJson(previa) })
+  }
+
+  it('converte resumo."progresso por filial" em progressoPorFilial, na ordem da API', async () => {
+    responder(previaComercialComResumoRealApi())
+
+    const previa = await obterPreviaFechamento(1)
+
+    expect(previa.progressoPorFilial).toEqual<ProgressoDaFilial[]>([
+      { filial: '101', nomeFilial: 'CAMPO GRANDE', preenchidos: 3, total: 3 },
+      { filial: '102', nomeFilial: 'DOURADOS', preenchidos: 2, total: 3 },
+    ])
+  })
+
+  it('filial numérica vira texto e "nome filial" ausente ou null vira nomeFilial null', async () => {
+    responder(
+      previaComercialComResumoRealApi([
+        { filial: 101, preenchidos: 1, total: 2 },
+        { filial: '403', 'nome filial': null, preenchidos: 0, total: 5 },
+      ]),
+    )
+
+    const previa = await obterPreviaFechamento(1)
+
+    expect(previa.progressoPorFilial).toEqual<ProgressoDaFilial[]>([
+      { filial: '101', nomeFilial: null, preenchidos: 1, total: 2 },
+      { filial: '403', nomeFilial: null, preenchidos: 0, total: 5 },
+    ])
+  })
+
+  it.each([
+    ['ausente (prévia anterior ao deploy de 24/11/2026)', undefined],
+    ['null', null],
+    ['lista vazia (nenhuma unidade aberta)', []],
+    ['um objeto (não lista)', { filial: '101' }],
+  ])('"progresso por filial" %s vira [], sem rejeitar a prévia', async (_caso, progresso) => {
+    const api = previaComercialComResumoRealApi()
+    if (progresso === undefined) delete api.resumo['progresso por filial']
+    else api.resumo['progresso por filial'] = progresso
+    responder(api)
+
+    const previa = await obterPreviaFechamento(1)
+
+    expect(previa.progressoPorFilial).toEqual([])
+    expect(previa.imagens).toHaveLength(2)
+    expect(previa.resumo.imagensAGerar).toBe(2)
+  })
+
+  it('itens fora do formato (sem filial, contagem em texto ou que não são objeto) são ignorados; os válidos ficam', async () => {
+    responder(
+      previaComercialComResumoRealApi([
+        { 'nome filial': 'SEM CÓDIGO', preenchidos: 1, total: 1 },
+        { filial: '101', 'nome filial': 'CAMPO GRANDE', preenchidos: '3', total: 3 },
+        'texto',
+        { filial: '102', 'nome filial': 'DOURADOS', preenchidos: 2, total: 3 },
+      ]),
+    )
+
+    const previa = await obterPreviaFechamento(1)
+
+    expect(previa.progressoPorFilial).toEqual<ProgressoDaFilial[]>([{ filial: '102', nomeFilial: 'DOURADOS', preenchidos: 2, total: 3 }])
+  })
+
+  it('o aviso único do DRG chega em resumo.avisos; os avisos de cada imagem continuam completos', async () => {
+    responder(previaComercialComResumoRealApi())
+
+    const previa = await obterPreviaFechamento(1)
+
+    expect(previa.resumo.avisos).toEqual([AVISO_DRG_API])
+    expect(previa.imagens[0].avisos).toEqual([AVISO_DRG_API])
+    expect(previa.imagens[1].avisos).toEqual([
+      'Filial 102 sem tabela de faixas: sem pontuação',
+      AVISO_DRG_API,
+      AVISO_LANCAMENTOS_PENDENTES_IMAGEM_API,
+    ])
+  })
+
+  it('o encerramento não ganha o campo: o resultado continua sem progressoPorFilial', async () => {
+    simularApi(fetchFalso, { [`POST ${ROTA}/1/encerrar`]: () => respostaJson(respostaEncerramentoApi()) })
+
+    const resultado = await encerrarFechamento(1)
+
+    expect(resultado).not.toHaveProperty('progressoPorFilial')
+    expect(resultado.resumo).not.toHaveProperty('progressoPorFilial')
   })
 })

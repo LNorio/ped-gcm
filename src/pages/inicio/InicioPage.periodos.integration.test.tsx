@@ -55,10 +55,12 @@ describe('F11.4 — Períodos em aberto e "Preencher" no Início (integração)'
     return resultado
   }
 
+
   describe('Admin', () => {
-    it('com "Todas as filiais": os 3 dashboards na ordem da API, com periodicidade, período atual e progresso', async () => {
+    it('com "Todas as filiais": os 3 dashboards na ordem da API e o link do período; a filial 101 atualiza a lista; "Preencher" leva à aba Preenchimento', async () => {
+      const user = usuarioRapido()
       simularApi(fetchFalso, rotasDoInicio('admin'))
-      await abrirInicio('PED Comercial')
+      const { roteador } = await abrirInicio('PED Comercial')
 
       const [comercial, gerentes, vendedores] = itens()
       expect(itens()).toHaveLength(3)
@@ -71,38 +73,18 @@ describe('F11.4 — Períodos em aberto e "Preencher" no Início (integração)'
       expect(within(vendedores).getByText('PED Vendedores')).toBeInTheDocument()
       expect(within(vendedores).getByText('Anual · período 2026')).toBeInTheDocument()
       expect(within(vendedores).getByText('0 de 0 lançamentos')).toBeInTheDocument()
-    })
+      // Com mês aberto, o link "Preencher apontamentos do período" aparece.
+      expect(screen.getByRole('link', { name: 'Preencher apontamentos do período' })).toHaveAttribute('href', '/preenchimento')
 
-    it('trocar a filial do cabeçalho para 101 atualiza a lista e o progresso (só o PED Comercial, 2 de 3)', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicio('admin'))
-      await abrirInicio('PED Gerentes')
-
+      // Trocar a filial do cabeçalho para 101 atualiza a lista e o progresso (só o PED Comercial, 2 de 3).
       await user.selectOptions(seletorFilial(), '101')
 
       await waitFor(() => expect(screen.queryByRole('link', { name: 'Preencher PED Gerentes' })).not.toBeInTheDocument())
       await screen.findByRole('link', { name: 'Preencher PED Comercial' })
       expect(itens()).toHaveLength(1)
       expect(within(itens()[0]).getByText('2 de 3 lançamentos')).toBeInTheDocument()
-    })
 
-    it('"Preencher apontamentos do período" leva à aba Preenchimento', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicio('admin'))
-      const { roteador } = await abrirInicio('PED Comercial')
-
-      await user.click(screen.getByRole('link', { name: 'Preencher apontamentos do período' }))
-
-      expect(await screen.findByRole('heading', { level: 1, name: 'Preenchimento' })).toBeInTheDocument()
-      expect(roteador.state.location.pathname).toBe('/preenchimento')
-    })
-
-    it('"Preencher" de um dashboard leva à aba Preenchimento', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicio('admin'))
-      const { roteador } = await abrirInicio('PED Gerentes')
-
-      await user.click(screen.getByRole('link', { name: 'Preencher PED Gerentes' }))
+      await user.click(screen.getByRole('link', { name: 'Preencher PED Comercial' }))
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Preenchimento' })).toBeInTheDocument()
       expect(roteador.state.location.pathname).toBe('/preenchimento')
@@ -122,30 +104,15 @@ describe('F11.4 — Períodos em aberto e "Preencher" no Início (integração)'
   })
 
   describe('Preenchedor', () => {
-    it('só os dashboards com apontamentos dos seus tipos, com o progresso desses tipos (PED Comercial, 2 de 3)', async () => {
+    it('só os dashboards dos seus tipos, com o progresso desses tipos (PED Comercial, 2 de 3); "Preencher apontamentos do período" leva à aba Preenchimento', async () => {
+      const user = usuarioRapido()
       simularApi(fetchFalso, rotasDoInicio('preenchedor'))
-      await abrirInicio('PED Comercial')
+      const { roteador } = await abrirInicio('PED Comercial')
 
       expect(itens()).toHaveLength(1)
       expect(within(itens()[0]).getByText('Trimestral · período 4º tri/2026')).toBeInTheDocument()
       expect(within(itens()[0]).getByText('2 de 3 lançamentos')).toBeInTheDocument()
-    })
-
-    it('"Preencher" leva à aba Preenchimento', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicio('preenchedor'))
-      const { roteador } = await abrirInicio('PED Comercial')
-
-      await user.click(screen.getByRole('link', { name: 'Preencher PED Comercial' }))
-
-      expect(await screen.findByRole('heading', { level: 1, name: 'Preenchimento' })).toBeInTheDocument()
-      expect(roteador.state.location.pathname).toBe('/preenchimento')
-    })
-
-    it('"Preencher apontamentos do período" também aparece para o Preenchedor e leva à aba Preenchimento', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicio('preenchedor'))
-      const { roteador } = await abrirInicio('PED Comercial')
+      expect(within(itens()[0]).getByRole('link', { name: 'Preencher PED Comercial' })).toHaveAttribute('href', '/preenchimento')
 
       await user.click(screen.getByRole('link', { name: 'Preencher apontamentos do período' }))
 
@@ -153,37 +120,16 @@ describe('F11.4 — Períodos em aberto e "Preencher" no Início (integração)'
       expect(roteador.state.location.pathname).toBe('/preenchimento')
     })
   })
+
   describe('sem mês aberto para preenchimento (alteração de 17/11/2026)', () => {
     it.each([
-      ['"periodo aberto" null', null],
-      ['"mes de referencia" null', PERIODO_SEM_MES_ABERTO_API],
-    ])('Admin, %s: o link "Preencher apontamentos do período" não aparece', async (_caso, periodo) => {
-      simularApi(
-        fetchFalso,
-        rotasDoInicio('admin', { 'GET /api/ped/inicio': () => respostaJson(inicioAdminApi({ 'periodo aberto': periodo })) }),
-      )
+      ['Admin, "periodo aberto" null', 'admin', inicioAdminApi({ 'periodo aberto': null })],
+      ['Preenchedor, "mes de referencia" null', 'preenchedor', inicioPreenchedorApi({ 'periodo aberto': PERIODO_SEM_MES_ABERTO_API })],
+    ] as const)('%s: o link "Preencher apontamentos do período" não aparece', async (_caso, perfil, inicio) => {
+      simularApi(fetchFalso, rotasDoInicio(perfil, { 'GET /api/ped/inicio': () => respostaJson(inicio) }))
       await abrirInicio('PED Comercial')
 
       expect(screen.queryByRole('link', { name: 'Preencher apontamentos do período' })).not.toBeInTheDocument()
-    })
-
-    it('Preenchedor sem mês aberto: o link "Preencher apontamentos do período" também não aparece', async () => {
-      simularApi(
-        fetchFalso,
-        rotasDoInicio('preenchedor', {
-          'GET /api/ped/inicio': () => respostaJson(inicioPreenchedorApi({ 'periodo aberto': PERIODO_SEM_MES_ABERTO_API })),
-        }),
-      )
-      await abrirInicio('PED Comercial')
-
-      expect(screen.queryByRole('link', { name: 'Preencher apontamentos do período' })).not.toBeInTheDocument()
-    })
-
-    it('com mês aberto, o link continua (Admin)', async () => {
-      simularApi(fetchFalso, rotasDoInicio('admin'))
-      await abrirInicio('PED Comercial')
-
-      expect(screen.getByRole('link', { name: 'Preencher apontamentos do período' })).toHaveAttribute('href', '/preenchimento')
     })
   })
 })

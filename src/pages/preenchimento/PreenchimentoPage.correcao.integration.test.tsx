@@ -65,28 +65,50 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
     const user = usuarioRapido()
     await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
     const dialogo = dialogoCorrecao()
-    await user.type(within(dialogo).getByRole('textbox', { name: 'Novo valor' }), valor)
+    await colar(user, within(dialogo).getByRole('textbox', { name: 'Novo valor' }), valor)
     if (motivo) await colar(user, within(dialogo).getByRole('textbox', { name: 'Motivo da correção' }), motivo)
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar correção' }))
     return user
   }
 
   describe('correção (RF-68)', () => {
-    it('"Corrigir" abre o diálogo com o apontamento e o valor atual', async () => {
+    it('"Corrigir" abre o diálogo com o valor atual; "Cancelar" fecha sem enviar e mantém os valores do lote; valor igual ao atual e motivo vazio não enviam; valor diferente e motivo: PUT com um item e o motivo, fecha, notifica "1 correção salva." e recarrega com o novo valor', async () => {
       const user = usuarioRapido()
-      await abrirTela()
+      const { chamadas } = await abrirTela()
+      const telasAntes = getsDe(chamadas, ROTA_PREENCHIMENTO).length
+      await user.click(aba('Comercial'))
+      await user.click(within(linha('Vitrine montada')).getByRole('button', { name: 'Sim' }))
+      await user.click(aba('Financeiro'))
 
       await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
 
       expect(dialogoCorrecao()).toHaveTextContent('Inadimplência')
       expect(within(dialogoCorrecao()).getByText('Valor atual: 80,00%')).toBeInTheDocument()
-    })
+      await user.click(within(dialogoCorrecao()).getByRole('button', { name: 'Cancelar' }))
+      expect(screen.queryByRole('dialog', { name: 'Corrigir lançamento' })).not.toBeInTheDocument()
+      await user.click(aba('Comercial'))
+      expect(within(linha('Vitrine montada')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true')
+      await user.click(aba('Financeiro'))
 
-    it('valor diferente e motivo: PUT com um item e o motivo; fecha, notifica "1 correção salva." e recarrega com o novo valor', async () => {
-      const { chamadas } = await abrirTela()
-      const telasAntes = getsDe(chamadas, ROTA_PREENCHIMENTO).length
+      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
+      const novoValor = () => within(dialogoCorrecao()).getByRole('textbox', { name: 'Novo valor' })
+      const motivo = () => within(dialogoCorrecao()).getByRole('textbox', { name: 'Motivo da correção' })
+      const salvarCorrecao = () => within(dialogoCorrecao()).getByRole('button', { name: 'Salvar correção' })
 
-      await corrigirInadimplencia('85,5', 'digitação errada')
+      await colar(user, novoValor(), '80')
+      await colar(user, motivo(), 'sem mudança')
+      await user.click(salvarCorrecao())
+      expect(within(dialogoCorrecao()).getByText('O novo valor deve ser diferente do atual.')).toBeInTheDocument()
+
+      await user.clear(novoValor())
+      await colar(user, novoValor(), '85,5')
+      await user.clear(motivo())
+      await user.click(salvarCorrecao())
+      expect(within(dialogoCorrecao()).getByText('Informe o motivo da correção.')).toBeInTheDocument()
+      expect(putsPreenchimento(chamadas)).toHaveLength(0)
+
+      await colar(user, motivo(), 'digitação errada')
+      await user.click(salvarCorrecao())
 
       await waitFor(() => expect(putsPreenchimento(chamadas)).toHaveLength(1))
       expect(corpoDaChamada(putsPreenchimento(chamadas)[0])).toEqual({
@@ -100,75 +122,34 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
       await waitFor(() => expect(within(linha('Inadimplência')).getByText('85,50%')).toBeInTheDocument())
     })
 
-    it('valor igual ao atual: mensagem no diálogo e nada é enviado', async () => {
-      const { chamadas } = await abrirTela()
-
-      await corrigirInadimplencia('80', 'sem mudança')
-
-      expect(within(dialogoCorrecao()).getByText('O novo valor deve ser diferente do atual.')).toBeInTheDocument()
-      expect(putsPreenchimento(chamadas)).toHaveLength(0)
-    })
-
-    it('sem motivo: "Informe o motivo da correção." e nada é enviado', async () => {
-      const { chamadas } = await abrirTela()
-
-      await corrigirInadimplencia('90', '')
-
-      expect(within(dialogoCorrecao()).getByText('Informe o motivo da correção.')).toBeInTheDocument()
-      expect(putsPreenchimento(chamadas)).toHaveLength(0)
-    })
-
-    it('recusa da API (400): a mensagem aparece no diálogo, que continua aberto, e a tela não recarrega', async () => {
-      const { chamadas } = await abrirTela({ respostaPut: () => respostaErro(400, 'O mês informado não está aberto para lançamentos.') })
+    it('recusas da API: a mensagem geral (400) e a do item corrigido aparecem no diálogo, que continua aberto, e a tela não recarrega', async () => {
+      let tentativas = 0
+      const { chamadas } = await abrirTela({
+        respostaPut: () => {
+          tentativas += 1
+          return tentativas === 1
+            ? respostaErro(400, 'O mês informado não está aberto para lançamentos.')
+            : respostaJson({ mensagem: 'Lote recusado.', erros: [{ 'id apontamento': 9, mensagem: 'O motivo deve ter ao menos 10 caracteres.' }] }, 400)
+        },
+      })
       const telasAntes = getsDe(chamadas, ROTA_PREENCHIMENTO).length
 
-      await corrigirInadimplencia('85', 'ajuste')
+      const user = await corrigirInadimplencia('85', 'curto')
 
       expect(await within(dialogoCorrecao()).findByText('O mês informado não está aberto para lançamentos.')).toBeInTheDocument()
       expect(dialogoCorrecao()).toBeInTheDocument()
       expect(getsDe(chamadas, ROTA_PREENCHIMENTO)).toHaveLength(telasAntes)
       expect(screen.queryByText('1 correção salva.')).not.toBeInTheDocument()
-    })
 
-    it('recusa com erro do item corrigido: a mensagem do item aparece no diálogo', async () => {
-      await abrirTela({
-        respostaPut: () =>
-          respostaJson({ mensagem: 'Lote recusado.', erros: [{ 'id apontamento': 9, mensagem: 'O motivo deve ter ao menos 10 caracteres.' }] }, 400),
-      })
-
-      await corrigirInadimplencia('85', 'curto')
+      await user.click(within(dialogoCorrecao()).getByRole('button', { name: 'Salvar correção' }))
 
       expect(await within(dialogoCorrecao()).findByText('O motivo deve ter ao menos 10 caracteres.')).toBeInTheDocument()
-    })
-
-    it('"Cancelar" fecha o diálogo sem enviar', async () => {
-      const user = usuarioRapido()
-      const { chamadas } = await abrirTela()
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
-
-      await user.click(within(dialogoCorrecao()).getByRole('button', { name: 'Cancelar' }))
-
-      expect(screen.queryByRole('dialog', { name: 'Corrigir lançamento' })).not.toBeInTheDocument()
-      expect(putsPreenchimento(chamadas)).toHaveLength(0)
-    })
-
-    it('valores digitados no lote continuam depois de uma correção cancelada', async () => {
-      const user = usuarioRapido()
-      await abrirTela()
-      await user.click(aba('Comercial'))
-      await user.click(within(linha('Vitrine montada')).getByRole('button', { name: 'Sim' }))
-
-      await user.click(aba('Financeiro'))
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Corrigir\b/ }))
-      await user.click(within(dialogoCorrecao()).getByRole('button', { name: 'Cancelar' }))
-      await user.click(aba('Comercial'))
-
-      expect(within(linha('Vitrine montada')).getByRole('button', { name: 'Sim' })).toHaveAttribute('aria-pressed', 'true')
+      expect(getsDe(chamadas, ROTA_PREENCHIMENTO)).toHaveLength(telasAntes)
     })
   })
 
   describe('histórico (RF-69, RNF-01)', () => {
-    it('"Histórico" mostra lançamento e correções da filial e do mês, do mais recente para o mais antigo', async () => {
+    it('"Histórico" mostra lançamento e correções da filial e do mês, do mais recente para o mais antigo; "Fechar" fecha', async () => {
       const user = usuarioRapido()
       const { chamadas } = await abrirTela()
 
@@ -188,6 +169,10 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
       expect(consulta).toHaveLength(1)
       expect(consulta[0].url.searchParams.get('filial')).toBe('101')
       expect(consulta[0].url.searchParams.get('mes_de_referencia')).toBe('2026-10')
+
+      await user.click(within(dialogoHistorico()).getByRole('button', { name: 'Fechar' }))
+
+      expect(screen.queryByRole('dialog', { name: 'Histórico do apontamento' })).not.toBeInTheDocument()
     })
 
     it('na consulta de um mês fechado, o histórico é o daquele mês', async () => {
@@ -204,17 +189,6 @@ describe('F9.7 — Correção e histórico do apontamento (integração: /preenc
 
       await waitFor(() => expect(getsDe(chamadas, ROTA_HISTORICO_9)).toHaveLength(1))
       expect(getsDe(chamadas, ROTA_HISTORICO_9)[0].url.searchParams.get('mes_de_referencia')).toBe('2026-09')
-    })
-
-    it('"Fechar" fecha o histórico', async () => {
-      const user = usuarioRapido()
-      await abrirTela()
-      await user.click(within(linha('Inadimplência')).getByRole('button', { name: /^Histórico\b/ }))
-      await within(dialogoHistorico()).findByRole('table', { name: 'Lançamentos e correções' })
-
-      await user.click(within(dialogoHistorico()).getByRole('button', { name: 'Fechar' }))
-
-      expect(screen.queryByRole('dialog', { name: 'Histórico do apontamento' })).not.toBeInTheDocument()
     })
   })
 })

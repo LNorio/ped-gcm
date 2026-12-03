@@ -86,18 +86,8 @@ describe('F5.4 — Cadastro de dado externo: campos comuns (integração: /dados
     expect(posts(chamadas)).toHaveLength(0)
   })
 
-  it('validação local impede o POST quando falta campo obrigatório', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('admin', () => respostaErro(500))
-    const dialogo = await abrirCadastro(user)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    expect(within(dialogo).getByText('Informe o nome.')).toBeInTheDocument()
-    expect(posts(chamadas)).toHaveLength(0)
-  })
-
-  it.each(['admin', 'validador', 'preenchedor'] as const)(
+  // A validação local (que impede o envio) está no unitário FormularioDadoExterno.cadastro.test.tsx.
+  it.each(['admin', 'preenchedor'] as const)(
     '%s: 400 "ainda não está disponível" (referência não liberada) aparece no formulário com a mensagem da API, sem perder os dados',
     async (perfil) => {
       const user = usuarioRapido()

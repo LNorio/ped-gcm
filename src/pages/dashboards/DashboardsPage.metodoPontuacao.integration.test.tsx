@@ -1,34 +1,36 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken } from '../../services/sessao'
-import { FILIAIS_API, acessoApi, corpoDaChamada, respostaErro, respostaJson, simularApi, type ChamadaRegistrada } from '../../test/apiFalsa'
+import { FILIAIS_API, acessoApi, corpoDaChamada, respostaJson, simularApi, type ChamadaRegistrada, type RotaFalsa } from '../../test/apiFalsa'
 import { respostaDadosExternosApi } from '../../test/dadosExternosFalsos'
 import {
   DASHBOARD_GERENTES_API,
-  DASHBOARD_SUPERVISORES_API,
   dadosExternosParaDashboardApi,
   dashboardsApi,
   detalheDashboardApi,
   indicadoresParaDashboardApi,
-  previaTarefaApi,
   respostaGravacaoApi,
   rotaListarDashboards,
   rotaVinculos,
-  tarefaBitrixGravacaoApi,
   type DashboardApiFalso,
 } from '../../test/dashboardsFalsos'
 import { respostaIndicadoresApi } from '../../test/indicadoresFalsos'
 import { escolherAcao, rotuloAcoesDashboard } from '../../test/menuAcoes'
 import { renderizarApp } from '../../test/renderizarApp'
-import { type Usuario, colar, usuarioRapido } from '../../test/usuario'
+import { type Usuario, usuarioRapido } from '../../test/usuario'
 
 const ROTA = '/api/ped/dashboards'
-const ATRASO_PREVIA_MS = 500
+const ROTA_METODOS = 'GET /api/ped/metodos-pontuacao'
 const ROTULO_METODO = 'Método de pontuação'
 const ERRO_METODO_INDISPONIVEL = 'Escolha um método de pontuação disponível.'
-const MENSAGEM_METODO_INVALIDO = 'metodo de pontuacao invalido: use um destes: padrao'
 /** Código de um método que deixou de existir no back-end. */
 const METODO_REMOVIDO = 'regressiva_2025'
+
+const METODOS_API = [
+  { codigo: 'padrao', nome: 'Padrão', disponivel: true },
+  { codigo: 'ponderado', nome: 'Ponderado por peso', disponivel: true },
+  { codigo: 'antigo', nome: 'Antigo', disponivel: false },
+]
 
 /**
  * F7.16 — Método de pontuação do dashboard (integração: página + formulário + hook + serviço, só a rede
@@ -36,20 +38,25 @@ const METODO_REMOVIDO = 'regressiva_2025'
  * ou `null`) na listagem e no detalhe; opcional no POST, no PUT e na `previa-tarefa`; código inválido = `400`
  * "metodo de pontuacao invalido: use um destes: padrao".
  *
- * - Cadastro: "Método de pontuação" começa em "Padrão"; a prévia e o POST levam `"metodo de pontuacao": "padrao"`.
- * - Edição: o campo vem do detalhe (`null` → "Padrão") e o PUT o devolve; código fora da lista aparece como
- *   "{código} (indisponível)" e barra o envio com "Escolha um método de pontuação disponível.".
- * - Os `400` do back-end aparecem no alerta do diálogo, que continua aberto.
+ * Alterado em 30/11/2026 — lista de métodos vinda de `GET /api/ped/metodos-pontuacao` (Swagger de produção
+ * 2026-11-30d):
+ * - Ao abrir o formulário (cadastro e edição), a página consulta a rota junto com as demais listas; o select
+ *   "Método de pontuação" mostra os métodos disponíveis (`nome`/`codigo`), sem os de `disponivel: false`.
+ * - Se a chamada falhar (rede, `404` antes do deploy, `500` ou resposta inválida), usa a lista alternativa
+ *   (só "Padrão"), sem bloquear o formulário e sem mostrar erro das listas.
+ * - Alterado em 01/12/2026: resposta `200` sem nenhum método disponível (lista vazia ou todos `disponivel: false`)
+ *   também usa a lista alternativa, sem erro na tela (decisão do orquestrador: não bloquear o cadastro por uma
+ *   resposta vazia). Com ao menos um disponível, continua só a lista da API.
  *
- * Alterado em 30/11/2026: estes testes não simulam `GET /api/ped/metodos-pontuacao` (o `simularApi` responde 404,
- * como antes do deploy), então cobrem a lista alternativa; a lista da API está em
- * `DashboardsPage.metodosDaApi.integration.test.tsx`.
+ * Cobertos em outros arquivos: a prévia e o POST com `"metodo de pontuacao": "padrao"` (corpo exato do fluxo
+ * completo de `DashboardsPage.cadastro.integration.test.tsx`); o PUT com "padrao" a partir de um detalhe sem o
+ * campo (corpo exato de `DashboardsPage.edicao.integration.test.tsx`); "Padrão" já selecionado, o `null` do
+ * detalhe e o `400` do back-end mostrado como os demais erros da gravação (`FormularioDashboard.metodoPontuacao.test.tsx`).
  */
-describe('F7.16 — Método de pontuação do dashboard (integração: /dashboards)', () => {
+describe('F7.16 — Método de pontuação do dashboard e lista de métodos da API (integração: /dashboards)', () => {
   let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
 
   beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
     sessionStorage.clear()
     limparToken()
     sessionStorage.setItem('ped.token', 'token-salvo')
@@ -58,64 +65,28 @@ describe('F7.16 — Método de pontuação do dashboard (integração: /dashboar
   })
 
   afterEach(() => {
-    vi.useRealTimers()
     vi.unstubAllEnvs()
     vi.restoreAllMocks()
   })
 
-  interface Opcoes {
-    lista?: DashboardApiFalso[]
-    aoCriar?: () => Response
-    aoEditar?: () => Response
-    /** `"metodo de pontuacao"` do detalhe do PED Gerentes; `undefined` = chave ausente. */
-    metodoDoDetalhe?: string | null
-  }
-
-  function simularSessao({ lista: listaInicial, aoCriar, aoEditar, metodoDoDetalhe }: Opcoes = {}) {
-    const acesso = acessoApi({ perfil: 'admin', 'todas as filiais': true, filiais: FILIAIS_API })
-    let lista: DashboardApiFalso[] = listaInicial ?? dashboardsApi().filter((d) => d.id !== 3)
-    const detalhe = { ...detalheDashboardApi(DASHBOARD_GERENTES_API) }
-    if (metodoDoDetalhe !== undefined) detalhe['metodo de pontuacao'] = metodoDoDetalhe
-    return simularApi(fetchFalso, {
+  /**
+   * `rotaMetodos` ausente = rota não simulada (o `simularApi` responde 404, como antes do deploy, e a tela usa a
+   * lista alternativa); `lista` = listagem de dashboards (padrão: a dos falsos).
+   */
+  function simularSessao(rotaMetodos?: RotaFalsa, metodoDoDetalhe = 'padrao', lista: DashboardApiFalso[] = dashboardsApi()) {
+    const acesso = acessoApi({ perfil: 'validador', 'todas as filiais': true, filiais: FILIAIS_API })
+    const rotas: Record<string, RotaFalsa> = {
       'GET /api/ped/acesso': () => respostaJson(acesso),
       [`GET ${ROTA}`]: rotaListarDashboards(() => lista),
-      [`GET ${ROTA}/2`]: () => respostaJson(detalhe),
+      [`GET ${ROTA}/2`]: () => respostaJson({ ...detalheDashboardApi(DASHBOARD_GERENTES_API), 'metodo de pontuacao': metodoDoDetalhe }),
       [`GET ${ROTA}/2/tarefas`]: () => respostaJson([]),
       'GET /api/ped/indicadores-cadastro': () => respostaJson(respostaIndicadoresApi(indicadoresParaDashboardApi())),
       'GET /api/ped/dados-externos-cadastro': () => respostaJson(respostaDadosExternosApi(dadosExternosParaDashboardApi())),
       'GET /api/ped/vinculos': rotaVinculos(),
-      [`POST ${ROTA}/previa-tarefa`]: (init) => {
-        const { nome } = JSON.parse(String(init?.body)) as { nome: string }
-        return respostaJson(previaTarefaApi(nome))
-      },
-      [`POST ${ROTA}`]: () => {
-        if (aoCriar) return aoCriar()
-        const novo = { ...DASHBOARD_SUPERVISORES_API, periodicidade: 'mensal' as const, 'metodo de pontuacao': 'padrao' }
-        lista = [...lista, novo]
-        return respostaJson(respostaGravacaoApi(novo, tarefaBitrixGravacaoApi('[PED] Construir dashboard: PED Supervisores')), 201)
-      },
-      [`PUT ${ROTA}/2`]: () => (aoEditar ? aoEditar() : respostaJson(respostaGravacaoApi({ ...DASHBOARD_GERENTES_API, 'metodo de pontuacao': 'padrao' }, null))),
-    })
-  }
-
-  const posts = (chamadas: ChamadaRegistrada[], caminho: string) => chamadas.filter((c) => c.metodo === 'POST' && c.caminho === caminho)
-  const puts = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'PUT')
-  const metodo = (dialogo: HTMLElement) => within(dialogo).getByRole('combobox', { name: ROTULO_METODO })
-  const opcaoSelecionada = (dialogo: HTMLElement) =>
-    within(metodo(dialogo))
-      .getAllByRole<HTMLOptionElement>('option')
-      .find((opcao) => opcao.selected)?.textContent
-
-  async function avancar(ms = ATRASO_PREVIA_MS) {
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(ms)
-    })
-  }
-
-  async function abrirEEscolher(user: Usuario, escopo: HTMLElement, botao: string, lista: string, item: string) {
-    const gatilho = within(escopo).getByRole('button', { name: botao })
-    if (gatilho.getAttribute('aria-expanded') !== 'true') await user.click(gatilho)
-    await user.click(within(within(escopo).getByRole('listbox', { name: lista })).getByRole('option', { name: (n) => n.startsWith(item) }))
+      [`PUT ${ROTA}/2`]: () => respostaJson(respostaGravacaoApi(DASHBOARD_GERENTES_API, null)),
+    }
+    if (rotaMetodos) rotas[ROTA_METODOS] = rotaMetodos
+    return simularApi(fetchFalso, rotas)
   }
 
   async function abrirCadastro(user: Usuario) {
@@ -137,138 +108,124 @@ describe('F7.16 — Método de pontuação do dashboard (integração: /dashboar
     return dialogo
   }
 
-  /** Cadastro mensal por colaboradores (Fábio Nunes e Ana Souza), Cobertura de visitas (70) e Vendas por zona (50). */
-  async function preencher(user: Usuario, dialogo: HTMLElement) {
-    const d = within(dialogo)
-    await colar(user, d.getByRole('textbox', { name: 'Nome do dashboard' }), 'PED Supervisores')
-    await user.type(d.getByRole('textbox', { name: 'Pontuação base máxima' }), '120')
-    await user.click(d.getByRole('button', { name: /^Tipo de vínculo do dashboard/ }))
-    await user.click(
-      within(d.getByRole('listbox', { name: 'Tipo de vínculo do dashboard' })).getByRole('option', {
-        name: (n) => n.startsWith('Colaboradores específicos'),
-      }),
-    )
-    await abrirEEscolher(user, dialogo, 'Selecionar colaborador', 'Colaboradores vinculados', 'Fábio Nunes')
-    await abrirEEscolher(user, dialogo, 'Selecionar colaborador', 'Colaboradores vinculados', 'Ana Souza')
-    const indicadores = d.getByRole('group', { name: 'Indicadores vinculados' })
-    await abrirEEscolher(user, indicadores, 'Selecionar indicador', 'Indicadores', 'Cobertura de visitas')
-    await abrirEEscolher(user, indicadores, 'Selecionar indicador', 'Indicadores', 'Vendas por zona')
-    await user.type(d.getByRole('textbox', { name: 'Pontos base de Cobertura de visitas neste dashboard' }), '70')
-    await user.type(d.getByRole('textbox', { name: 'Pontos base de Vendas por zona neste dashboard' }), '50')
-    await user.selectOptions(d.getByRole('combobox', { name: 'Indicador base da faixa' }), 'Cobertura de visitas')
-    await colar(user, d.getByRole('textbox', { name: 'Fórmula de pontuação' }), 'Pontos base × atingimento, sem limite.')
-  }
+  const puts = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'PUT')
+  const metodo = (dialogo: HTMLElement) => within(dialogo).getByRole('combobox', { name: ROTULO_METODO })
+  const opcaoSelecionada = (dialogo: HTMLElement) =>
+    within(metodo(dialogo))
+      .getAllByRole<HTMLOptionElement>('option')
+      .find((opcao) => opcao.selected)?.textContent
 
-  describe('listagem', () => {
-    it('dashboard com método fora da lista (indisponível) não impede a aba de carregar', async () => {
-      const lista = dashboardsApi().map((d) => ({ ...d, 'metodo de pontuacao': d.id === 1 ? METODO_REMOVIDO : 'padrao' }))
-      simularSessao({ lista })
-      renderizarApp('/dashboards')
+  const rotulos = (dialogo: HTMLElement) =>
+    within(within(dialogo).getByRole('combobox', { name: ROTULO_METODO }))
+      .getAllByRole('option')
+      .map((opcao) => opcao.textContent)
 
-      const tabela = await screen.findByRole('table', { name: 'Dashboards' })
+  it('listagem: dashboard com método fora da lista (indisponível) não impede a aba de carregar', async () => {
+    simularSessao(undefined, 'padrao', dashboardsApi().map((d) => ({ ...d, 'metodo de pontuacao': d.id === 1 ? METODO_REMOVIDO : 'padrao' })))
+    renderizarApp('/dashboards')
 
-      expect(within(tabela).getByText('PED Comercial')).toBeInTheDocument()
-      expect(screen.queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
-    })
+    const tabela = await screen.findByRole('table', { name: 'Dashboards' })
+
+    expect(within(tabela).getByText('PED Comercial')).toBeInTheDocument()
+    expect(screen.queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
   })
 
-  describe('cadastro', () => {
-    it('"Método de pontuação" começa em "Padrão"; a prévia e o POST levam "metodo de pontuacao": "padrao"', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao()
-      const dialogo = await abrirCadastro(user)
+  it('edição (lista alternativa): método indisponível — "{código} (indisponível)" selecionado; salvar mostra o erro e não faz o PUT; com "Padrão", o PUT leva "padrao"', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao(undefined, METODO_REMOVIDO)
+    const dialogo = await abrirEdicaoGerentes(user)
 
-      expect(metodo(dialogo)).toHaveValue('padrao')
-      expect(opcaoSelecionada(dialogo)).toBe('Padrão')
+    expect(metodo(dialogo)).toHaveValue(METODO_REMOVIDO)
+    expect(opcaoSelecionada(dialogo)).toBe(`${METODO_REMOVIDO} (indisponível)`)
 
-      await preencher(user, dialogo)
-      await avancar()
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
 
-      await waitFor(() => expect(posts(chamadas, `${ROTA}/previa-tarefa`)).toHaveLength(1))
-      expect(corpoDaChamada(posts(chamadas, `${ROTA}/previa-tarefa`)[0])).toMatchObject({ 'metodo de pontuacao': 'padrao' })
+    expect(metodo(dialogo)).toHaveAccessibleDescription(expect.stringContaining(ERRO_METODO_INDISPONIVEL))
+    expect(puts(chamadas)).toHaveLength(0)
+    expect(screen.getByRole('dialog', { name: 'Editar dashboard' })).toBeInTheDocument()
 
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
+    await user.selectOptions(metodo(dialogo), 'Padrão')
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
 
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-      expect(posts(chamadas, ROTA)).toHaveLength(1)
-      expect(corpoDaChamada(posts(chamadas, ROTA)[0])).toMatchObject({ nome: 'PED Supervisores', 'metodo de pontuacao': 'padrao' })
-    })
-
-    it('400 "metodo de pontuacao invalido": a mensagem aparece no alerta do diálogo, que continua aberto', async () => {
-      const user = usuarioRapido()
-      simularSessao({ aoCriar: () => respostaErro(400, MENSAGEM_METODO_INVALIDO) })
-      const dialogo = await abrirCadastro(user)
-
-      await preencher(user, dialogo)
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
-
-      expect(await within(dialogo).findByRole('alert')).toHaveTextContent(MENSAGEM_METODO_INVALIDO)
-      expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
-      expect(within(dialogo).getByRole('textbox', { name: 'Nome do dashboard' })).toHaveValue('PED Supervisores')
-    })
+    expect(await screen.findByText('Dashboard atualizado.')).toBeInTheDocument()
+    expect(puts(chamadas)).toHaveLength(1)
+    expect(corpoDaChamada(puts(chamadas)[0])).toMatchObject({ 'metodo de pontuacao': 'padrao' })
   })
 
-  describe('edição', () => {
-    it('detalhe com "padrao": o campo vem em "Padrão" e o PUT leva "metodo de pontuacao": "padrao"', async () => {
+  it('cadastro: consulta a rota ao abrir e mostra os métodos disponíveis da API', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao(() => respostaJson(METODOS_API))
+
+    const dialogo = await abrirCadastro(user)
+
+    await waitFor(() => expect(rotulos(dialogo)).toEqual(['Padrão', 'Ponderado por peso']))
+    expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === '/api/ped/metodos-pontuacao').length).toBeGreaterThan(0)
+    expect(within(dialogo).getByRole('combobox', { name: ROTULO_METODO })).toHaveValue('padrao')
+  })
+
+  it('edição: escolher um método da API e salvar envia o código no PUT', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao(() => respostaJson(METODOS_API))
+    const dialogo = await abrirEdicaoGerentes(user)
+
+    await waitFor(() => expect(rotulos(dialogo)).toEqual(['Padrão', 'Ponderado por peso']))
+    await user.selectOptions(within(dialogo).getByRole('combobox', { name: ROTULO_METODO }), 'Ponderado por peso')
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => expect(chamadas.filter((c) => c.metodo === 'PUT')).toHaveLength(1))
+    expect(corpoDaChamada(chamadas.filter((c) => c.metodo === 'PUT')[0])).toMatchObject({ 'metodo de pontuacao': 'ponderado' })
+  })
+
+  it.each<[string, RotaFalsa | undefined]>([
+    // A tela trata toda falha do serviço do mesmo jeito; os tipos de falha (403, 500, rede) estão em
+    // dashboardsService.metodosPontuacao.test.ts.
+    ['404 (rota ainda não publicada)', undefined],
+    ['resposta inválida', () => respostaJson({ metodos: 'padrao' })],
+  ])('falha na consulta (%s): usa a lista alternativa, sem bloquear o formulário', async (_caso, rota) => {
+    const user = usuarioRapido()
+    simularSessao(rota)
+
+    const dialogo = await abrirCadastro(user)
+
+    expect(rotulos(dialogo)).toEqual(['Padrão'])
+    expect(within(dialogo).getByRole('textbox', { name: 'Nome do dashboard' })).toBeEnabled()
+    expect(within(dialogo).queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument()
+    expect(within(dialogo).queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
+    expect(within(dialogo).queryByText('Não foi possível conectar ao servidor.')).not.toBeInTheDocument()
+  })
+
+  describe('resposta 200 sem nenhum método disponível (alterado em 01/12/2026)', () => {
+    const TODOS_INDISPONIVEIS = [
+      { codigo: 'padrao', nome: 'Padrão', disponivel: false },
+      { codigo: 'antigo', nome: 'Antigo', disponivel: false },
+    ]
+
+    // As duas variações (lista vazia e todos indisponíveis) no cadastro e na edição estão em
+    // FormularioDashboard.metodoPontuacao.test.tsx; aqui fica uma de cada pela tela.
+    it('cadastro (todos com disponivel false): usa a lista alternativa, sem bloquear o formulário e sem erro', async () => {
       const user = usuarioRapido()
-      const chamadas = simularSessao({ metodoDoDetalhe: 'padrao' })
-      const dialogo = await abrirEdicaoGerentes(user)
+      simularSessao(() => respostaJson(TODOS_INDISPONIVEIS))
 
-      expect(metodo(dialogo)).toHaveValue('padrao')
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
+      const dialogo = await abrirCadastro(user)
 
-      expect(await screen.findByText('Dashboard atualizado.')).toBeInTheDocument()
-      expect(puts(chamadas)).toHaveLength(1)
-      expect(corpoDaChamada(puts(chamadas)[0])).toMatchObject({ 'metodo de pontuacao': 'padrao', 'enviar tarefa ti': false })
+      await waitFor(() => expect(rotulos(dialogo)).toEqual(['Padrão']))
+      expect(within(dialogo).getByRole('combobox', { name: ROTULO_METODO })).toHaveValue('padrao')
+      expect(within(dialogo).getByRole('textbox', { name: 'Nome do dashboard' })).toBeEnabled()
+      expect(within(dialogo).queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument()
+      expect(within(dialogo).queryByText('Escolha um método de pontuação disponível.')).not.toBeInTheDocument()
     })
 
-    it.each<[string, string | null | undefined]>([
-      ['null', null],
-      ['ausente', undefined],
-    ])('detalhe com o método %s: o campo vem em "Padrão" e o PUT leva "padrao"', async (_caso, metodoDoDetalhe) => {
+    it('edição (lista vazia): salvar o dashboard com "padrao" envia o PUT com "padrao"', async () => {
       const user = usuarioRapido()
-      const chamadas = simularSessao({ metodoDoDetalhe })
+      const chamadas = simularSessao(() => respostaJson([]))
       const dialogo = await abrirEdicaoGerentes(user)
 
-      expect(metodo(dialogo)).toHaveValue('padrao')
-      expect(opcaoSelecionada(dialogo)).toBe('Padrão')
+      await waitFor(() => expect(rotulos(dialogo)).toEqual(['Padrão']))
       await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
 
-      expect(await screen.findByText('Dashboard atualizado.')).toBeInTheDocument()
-      expect(corpoDaChamada(puts(chamadas)[0])).toMatchObject({ 'metodo de pontuacao': 'padrao' })
-    })
-
-    it('método indisponível: "{código} (indisponível)" selecionado; salvar mostra o erro e não faz o PUT; com "Padrão", o PUT leva "padrao"', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao({ metodoDoDetalhe: METODO_REMOVIDO })
-      const dialogo = await abrirEdicaoGerentes(user)
-
-      expect(metodo(dialogo)).toHaveValue(METODO_REMOVIDO)
-      expect(opcaoSelecionada(dialogo)).toBe(`${METODO_REMOVIDO} (indisponível)`)
-
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-      expect(metodo(dialogo)).toHaveAccessibleDescription(expect.stringContaining(ERRO_METODO_INDISPONIVEL))
-      expect(puts(chamadas)).toHaveLength(0)
-      expect(screen.getByRole('dialog', { name: 'Editar dashboard' })).toBeInTheDocument()
-
-      await user.selectOptions(metodo(dialogo), 'Padrão')
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-      expect(await screen.findByText('Dashboard atualizado.')).toBeInTheDocument()
-      expect(puts(chamadas)).toHaveLength(1)
-      expect(corpoDaChamada(puts(chamadas)[0])).toMatchObject({ 'metodo de pontuacao': 'padrao' })
-    })
-
-    it('400 "metodo de pontuacao invalido" no PUT: a mensagem aparece no alerta do diálogo, que continua aberto', async () => {
-      const user = usuarioRapido()
-      simularSessao({ metodoDoDetalhe: 'padrao', aoEditar: () => respostaErro(400, MENSAGEM_METODO_INVALIDO) })
-      const dialogo = await abrirEdicaoGerentes(user)
-
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-      expect(await within(dialogo).findByRole('alert')).toHaveTextContent(MENSAGEM_METODO_INVALIDO)
-      expect(screen.getByRole('dialog', { name: 'Editar dashboard' })).toBeInTheDocument()
+      await waitFor(() => expect(chamadas.filter((c) => c.metodo === 'PUT')).toHaveLength(1))
+      expect(corpoDaChamada(chamadas.filter((c) => c.metodo === 'PUT')[0])).toMatchObject({ 'metodo de pontuacao': 'padrao' })
+      expect(within(dialogo).queryByText('Escolha um método de pontuação disponível.')).not.toBeInTheDocument()
     })
   })
 })

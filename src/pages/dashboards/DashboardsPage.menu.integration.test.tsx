@@ -41,40 +41,22 @@ describe('F7.3 — Menu de ações por dashboard conforme perfil e situação (i
     return resultado
   }
 
-  it('Admin vê "Novo dashboard" e, por situação, os itens do RF-48 (Ativar/Desativar fora da TI; Concluir quando em TI; Excluir sempre)', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin')
-    await abrirTela()
-
-    expect(screen.getByRole('button', { name: 'Novo dashboard' })).toBeInTheDocument()
-    expect(await itensPorMenuAcoes(user, NOMES.map(rotuloAcoesDashboard))).toEqual([
-      ['Editar', ...COMUNS, 'Preencher apontamentos', 'Desativar', 'Excluir'],
-      ['Editar', ...COMUNS, 'Preencher apontamentos', 'Desativar', 'Excluir'],
-      ['Editar', ...COMUNS, 'Concluir construção (TI)', 'Excluir'],
-      ['Editar', ...COMUNS, 'Concluir modificação (TI)', 'Excluir'],
-      ['Editar', ...COMUNS, 'Ativar', 'Excluir'],
-    ])
-  })
-
-  it('Validador vê "Novo dashboard" e só Editar, Ver pesos, Histórico e Preencher apontamentos (no ativo)', async () => {
-    const user = usuarioRapido()
-    simularSessao('validador')
-    await abrirTela()
-
-    expect(screen.getByRole('button', { name: 'Novo dashboard' })).toBeInTheDocument()
-    expect(await itensPorMenuAcoes(user, NOMES.map(rotuloAcoesDashboard))).toEqual([
-      ['Editar', ...COMUNS, 'Preencher apontamentos'],
-      ['Editar', ...COMUNS, 'Preencher apontamentos'],
-      ['Editar', ...COMUNS],
-      ['Editar', ...COMUNS],
-      ['Editar', ...COMUNS],
-    ])
-  })
-
-  it('"Preencher apontamentos" abre a aba Preenchimento com o dashboard na URL (/preenchimento?dashboard={id})', async () => {
+  // Os menus do Admin por situação estão em TabelaDashboards.menu.test.tsx (unitário) e, pela tela, em
+  // DashboardsPage.acoes.integration.test.tsx (menus depois de desativar, ativar e concluir).
+  it('Validador vê "Novo dashboard" e só Editar, Ver pesos, Histórico e Preencher apontamentos (no ativo); "Preencher apontamentos" abre a aba Preenchimento com o dashboard na URL (/preenchimento?dashboard={id})', async () => {
     const user = usuarioRapido()
     simularSessao('validador')
     const { roteador } = await abrirTela()
+
+    expect(screen.getByRole('button', { name: 'Novo dashboard' })).toBeInTheDocument()
+    expect(await itensPorMenuAcoes(user, NOMES.map(rotuloAcoesDashboard))).toEqual([
+      ['Editar', ...COMUNS, 'Preencher apontamentos'],
+      ['Editar', ...COMUNS, 'Preencher apontamentos'],
+      ['Editar', ...COMUNS],
+      ['Editar', ...COMUNS],
+      ['Editar', ...COMUNS],
+    ])
+    await user.keyboard('{Escape}')
 
     await escolherAcao(user, rotuloAcoesDashboard('PED Gerentes'), 'Preencher apontamentos')
 

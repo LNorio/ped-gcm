@@ -145,42 +145,21 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
     await waitFor(() => expect(document.title).toBe('Resumo · PED'))
   })
 
-  it('não chama a API (nem ao trocar de aba)', async () => {
-    const fetchFalso = vi.spyOn(globalThis, 'fetch')
-    const user = usuarioRapido()
-    renderizarPagina()
-
-    await user.click(aba(ABA_DOCUMENTACAO))
-
-    expect(fetchFalso).not.toHaveBeenCalled()
-  })
-
   describe('abas', () => {
-    it('tem a lista "Documentos do projeto" com as abas "Diário de implementação" e "Documentação", nessa ordem', () => {
-      renderizarPagina()
+    it('sem ?aba, abre o diário: abas na ordem, só o painel do diário visível e apontado pela aba (aria-controls)', () => {
+      renderizarPagina('/resumo')
 
       const abas = within(listaDeAbas()).getAllByRole('tab')
       expect(abas.map((item) => item.textContent?.trim())).toEqual([ABA_DIARIO, ABA_DOCUMENTACAO])
-    })
-
-    it('sem ?aba, abre o diário: aba selecionada e painel nomeado por ela', () => {
-      renderizarPagina('/resumo')
-
       expect(aba(ABA_DIARIO)).toHaveAttribute('aria-selected', 'true')
       expect(aba(ABA_DOCUMENTACAO)).toHaveAttribute('aria-selected', 'false')
-      expect(screen.getByRole('tabpanel', { name: ABA_DIARIO })).toBeInTheDocument()
-      expect(within(painel()).getByText(/Texto de abertura do diário/)).toBeInTheDocument()
-      expectForaDoPainelVisivel('Texto do dia vinte e quatro na documentação.')
-    })
-
-    it('só um painel fica visível, e a aba selecionada aponta para ele (aria-controls)', () => {
-      renderizarPagina('/resumo')
-
       const paineis = screen.getAllByRole('tabpanel')
       expect(paineis).toHaveLength(1)
-      const idDoPainel = paineis[0].getAttribute('id')
-      expect(idDoPainel).toBeTruthy()
-      expect(aba(ABA_DIARIO)).toHaveAttribute('aria-controls', idDoPainel)
+      expect(screen.getByRole('tabpanel', { name: ABA_DIARIO })).toBe(paineis[0])
+      expect(paineis[0].getAttribute('id')).toBeTruthy()
+      expect(aba(ABA_DIARIO)).toHaveAttribute('aria-controls', paineis[0].getAttribute('id'))
+      expect(within(painel()).getByText(/Texto de abertura do diário/)).toBeInTheDocument()
+      expectForaDoPainelVisivel('Texto do dia vinte e quatro na documentação.')
     })
 
     it('?aba=documentacao abre a documentação', () => {
@@ -194,14 +173,7 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
       expect(aba(ABA_DOCUMENTACAO)).toHaveAttribute('aria-controls', painel().getAttribute('id'))
     })
 
-    it('?aba=diario abre o diário', () => {
-      renderizarPagina('/resumo?aba=diario')
-
-      expect(aba(ABA_DIARIO)).toHaveAttribute('aria-selected', 'true')
-      expect(screen.getByRole('tabpanel', { name: ABA_DIARIO })).toBeInTheDocument()
-    })
-
-    it.each(['invalida', 'DOCUMENTACAO', ''])('?aba=%j (inválido) abre o diário', (valor) => {
+    it.each(['diario', 'invalida', 'DOCUMENTACAO', ''])('?aba=%j abre o diário (valores inválidos também)', (valor) => {
       renderizarPagina(`/resumo?aba=${valor}`)
 
       expect(aba(ABA_DIARIO)).toHaveAttribute('aria-selected', 'true')
@@ -209,7 +181,8 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
       expect(within(screen.getByRole('tabpanel', { name: ABA_DIARIO })).getByText(/Texto de abertura do diário/)).toBeInTheDocument()
     })
 
-    it('clicar em "Documentação" troca o painel e leva a escolha para a URL (?aba=documentacao)', async () => {
+    it('clicar nas abas troca o painel e leva a escolha para a URL (?aba), sem chamar a API', async () => {
+      const fetchFalso = vi.spyOn(globalThis, 'fetch')
       const user = usuarioRapido()
       const { roteador } = renderizarPagina('/resumo')
 
@@ -219,11 +192,6 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
       expect(within(screen.getByRole('tabpanel', { name: ABA_DOCUMENTACAO })).getByText('Texto do dia vinte e quatro na documentação.')).toBeInTheDocument()
       expect(roteador.state.location.pathname).toBe('/resumo')
       expect(abaDaUrl(roteador)).toBe('documentacao')
-    })
-
-    it('clicar em "Diário de implementação" volta ao diário e leva ?aba=diario para a URL', async () => {
-      const user = usuarioRapido()
-      const { roteador } = renderizarPagina('/resumo?aba=documentacao')
 
       await user.click(aba(ABA_DIARIO))
 
@@ -231,6 +199,7 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
       expect(within(screen.getByRole('tabpanel', { name: ABA_DIARIO })).getByText(/Texto de abertura do diário/)).toBeInTheDocument()
       expect(roteador.state.location.pathname).toBe('/resumo')
       expect(abaDaUrl(roteador)).toBe('diario')
+      expect(fetchFalso).not.toHaveBeenCalled()
     })
   })
 
@@ -248,41 +217,21 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
       expect(aba(ABA_DIARIO)).toHaveAttribute('tabindex', '-1')
     })
 
-    it('seta para a direita seleciona a próxima aba, leva o foco a ela e atualiza a URL', async () => {
+    it.each([
+      ['direita', '{ArrowRight}'],
+      ['esquerda', '{ArrowLeft}'],
+    ])('seta para a %s troca de aba, leva o foco a ela e atualiza a URL, de forma circular', async (_lado, tecla) => {
       const user = usuarioRapido()
       const { roteador } = renderizarPagina()
       await user.click(aba(ABA_DIARIO))
 
-      await user.keyboard('{ArrowRight}')
-
+      await user.keyboard(tecla)
       expect(aba(ABA_DOCUMENTACAO)).toHaveFocus()
       expect(aba(ABA_DOCUMENTACAO)).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByRole('tabpanel', { name: ABA_DOCUMENTACAO })).toBeInTheDocument()
       expect(abaDaUrl(roteador)).toBe('documentacao')
-    })
 
-    it('seta para a direita na última aba volta à primeira', async () => {
-      const user = usuarioRapido()
-      renderizarPagina('/resumo?aba=documentacao')
-      await user.click(aba(ABA_DOCUMENTACAO))
-
-      await user.keyboard('{ArrowRight}')
-
-      expect(aba(ABA_DIARIO)).toHaveFocus()
-      expect(aba(ABA_DIARIO)).toHaveAttribute('aria-selected', 'true')
-    })
-
-    it('seta para a esquerda na primeira aba vai à última; de novo, volta à primeira', async () => {
-      const user = usuarioRapido()
-      const { roteador } = renderizarPagina()
-      await user.click(aba(ABA_DIARIO))
-
-      await user.keyboard('{ArrowLeft}')
-      expect(aba(ABA_DOCUMENTACAO)).toHaveFocus()
-      expect(aba(ABA_DOCUMENTACAO)).toHaveAttribute('aria-selected', 'true')
-      expect(abaDaUrl(roteador)).toBe('documentacao')
-
-      await user.keyboard('{ArrowLeft}')
+      await user.keyboard(tecla)
       expect(aba(ABA_DIARIO)).toHaveFocus()
       expect(aba(ABA_DIARIO)).toHaveAttribute('aria-selected', 'true')
       expect(abaDaUrl(roteador)).toBe('diario')
@@ -304,38 +253,26 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
   })
 
   describe('renderização do Markdown', () => {
-    it('cabeçalhos viram títulos', () => {
+    it('no diário, cabeçalhos viram títulos, a tabela GFM vira <table>, a lista vira <ul> e o código vira <code>', () => {
       renderizarPagina()
 
-      expect(within(painel()).getByRole('heading', { name: 'Diário de Implementação — PED' })).toBeInTheDocument()
-      expect(within(painel()).getByRole('heading', { name: '24/11/2026' })).toBeInTheDocument()
-      expect(within(painel()).getByRole('heading', { name: 'Implementações' })).toBeInTheDocument()
-    })
+      const area = painel()
+      expect(within(area).getByRole('heading', { name: 'Diário de Implementação — PED' })).toBeInTheDocument()
+      expect(within(area).getByRole('heading', { name: '24/11/2026' })).toBeInTheDocument()
+      expect(within(area).getByRole('heading', { name: 'Implementações' })).toBeInTheDocument()
 
-    it('tabela GFM vira <table> com cabeçalhos e células', () => {
-      renderizarPagina()
-
-      const tabela = within(painel()).getByRole('table')
+      const tabela = within(area).getByRole('table')
       expect(within(tabela).getByRole('columnheader', { name: 'Coluna' })).toBeInTheDocument()
       expect(within(tabela).getByRole('columnheader', { name: 'Valor' })).toBeInTheDocument()
       expect(within(tabela).getByRole('cell', { name: 'Requisitos implementados' })).toBeInTheDocument()
       expect(within(tabela).getByRole('cell', { name: '113' })).toBeInTheDocument()
-    })
 
-    it('lista vira <ul> com itens', () => {
-      renderizarPagina()
-
-      const lista = within(painel()).getByRole('list')
+      const lista = within(area).getByRole('list')
       expect(within(lista).getAllByRole('listitem').map((item) => item.textContent?.trim())).toEqual([
         'primeiro item do diário',
         'segundo item do diário',
       ])
-    })
 
-    it('código inline e bloco de código viram <code> (o bloco dentro de <pre>)', () => {
-      renderizarPagina()
-
-      const area = painel()
       const codigos = Array.from(area.querySelectorAll('code')).map((codigo) => codigo.textContent?.trim())
       expect(codigos).toContain('codigoDoDiario')
       const bloco = area.querySelector('pre code')
@@ -343,48 +280,39 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
       expect(bloco?.textContent).toContain('npx vitest run --maxWorkers=2')
     })
 
-    it('a tabela do índice da documentação também vira <table>', () => {
+    it('na documentação, a tabela do índice vira <table> e a sintaxe do Markdown e o HTML cru não aparecem como texto', () => {
       renderizarPagina('/resumo?aba=documentacao')
 
       const tabela = within(painel()).getByRole('table')
       expect(within(tabela).getByRole('columnheader', { name: 'Data' })).toBeInTheDocument()
       expect(within(tabela).getByRole('cell', { name: 'Resumo do dia vinte e quatro' })).toBeInTheDocument()
-    })
-
-    it('não mostra a sintaxe do Markdown como texto', () => {
-      renderizarPagina('/resumo?aba=documentacao')
 
       const texto = painel().textContent ?? ''
       expect(texto).not.toContain('## 24/11/2026')
       expect(texto).not.toContain('| --- |')
       expect(texto).not.toContain('](#2026-11-24)')
       expect(texto).not.toContain('<a id=')
+      expect(texto).not.toContain('<script>')
+      expect(texto).not.toContain('onerror')
+      expect(texto).not.toContain('window.__resumoExecutado')
     })
   })
 
   describe('âncoras internas do índice', () => {
-    it('o link do índice continua um link para "#<data>", sem target', () => {
-      renderizarPagina('/resumo?aba=documentacao')
-
-      const link = within(painel()).getByRole('link', { name: '24/11/2026' })
-      expect(link).toHaveAttribute('href', '#2026-11-24')
-      expect(link).not.toHaveAttribute('target')
-      expect(within(painel()).getByRole('link', { name: '19/11/2026' })).toHaveAttribute('href', '#2026-11-19')
-    })
-
-    it.each(['2026-11-24', '2026-11-19'])('existe no painel um único elemento com id "%s" (destino do link)', (id) => {
-      renderizarPagina('/resumo?aba=documentacao')
-
-      expect(painel().querySelectorAll(`[id="${id}"]`)).toHaveLength(1)
-      expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1)
-    })
-
-    it('o destino fica junto da seção do dia: antes do texto dela e depois do índice', () => {
+    it('o link "#<data>" (sem target) tem um único destino no painel, junto da seção do dia: depois do índice e antes do texto dela', () => {
       renderizarPagina('/resumo?aba=documentacao')
 
       const area = painel()
+      const link = within(area).getByRole('link', { name: '24/11/2026' })
+      expect(link).toHaveAttribute('href', '#2026-11-24')
+      expect(link).not.toHaveAttribute('target')
+      expect(within(area).getByRole('link', { name: '19/11/2026' })).toHaveAttribute('href', '#2026-11-19')
+      for (const id of ['2026-11-24', '2026-11-19']) {
+        expect(area.querySelectorAll(`[id="${id}"]`), `destino ${id}`).toHaveLength(1)
+        expect(document.querySelectorAll(`[id="${id}"]`), `id único ${id}`).toHaveLength(1)
+      }
+
       const destino = area.querySelector('[id="2026-11-24"]')
-      expect(destino).not.toBeNull()
       const indice = within(area).getByRole('table')
       const textoDoDia = within(area).getByText('Texto do dia vinte e quatro na documentação.')
       const textoDoOutroDia = within(area).getByText('Texto do dia dezenove na documentação.')
@@ -397,12 +325,13 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
       expect(outroDestino!.compareDocumentPosition(textoDoOutroDia) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
-    it('clicar num link do índice não sai da página nem troca de aba', async () => {
+    it('clicar num link do índice rola até o destino sem sair da página nem trocar de aba', async () => {
       const user = usuarioRapido()
       const { roteador } = renderizarPagina('/resumo?aba=documentacao')
 
       await user.click(within(painel()).getByRole('link', { name: '19/11/2026' }))
 
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
       expect(roteador.state.location.pathname).toBe('/resumo')
       expect(abaDaUrl(roteador)).toBe('documentacao')
       expect(aba(ABA_DOCUMENTACAO)).toHaveAttribute('aria-selected', 'true')
@@ -411,58 +340,35 @@ describe('F2.14 — Página de resumo do projeto (ResumoPage)', () => {
     })
   })
 
-  describe('outros links', () => {
-    it('link externo (https) abre em nova aba com rel="noopener noreferrer"', () => {
-      renderizarPagina('/resumo?aba=documentacao')
+  it('links: externo (https) abre em nova aba com rel="noopener noreferrer"; arquivo do projeto, .md e javascript: viram só texto', () => {
+    const { container } = renderizarPagina('/resumo?aba=documentacao')
 
-      const link = within(painel()).getByRole('link', { name: 'site do Vite' })
-      expect(link).toHaveAttribute('href', 'https://vite.dev/guide/')
-      expect(link).toHaveAttribute('target', '_blank')
-      expect(link.getAttribute('rel')?.split(/\s+/)).toEqual(expect.arrayContaining(['noopener', 'noreferrer']))
-    })
+    const link = within(painel()).getByRole('link', { name: 'site do Vite' })
+    expect(link).toHaveAttribute('href', 'https://vite.dev/guide/')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link.getAttribute('rel')?.split(/\s+/)).toEqual(expect.arrayContaining(['noopener', 'noreferrer']))
 
-    it.each(['plano de implementação', 'arquivo de rotas', 'link perigoso'])(
-      'link para arquivo do projeto ou destino não seguro ("%s") aparece só como texto, sem link',
-      (texto) => {
-        renderizarPagina('/resumo?aba=documentacao')
-
-        expect(within(painel()).queryByRole('link', { name: texto })).not.toBeInTheDocument()
-        expect(painel().textContent).toContain(texto)
-      },
-    )
-
-    it('nenhum link do painel leva a um arquivo relativo, a outro .md ou a javascript:', () => {
-      const { container } = renderizarPagina('/resumo?aba=documentacao')
-
-      for (const link of Array.from(container.querySelectorAll('a[href]'))) {
-        const href = link.getAttribute('href') ?? ''
-        expect(href.startsWith('#') || /^https?:\/\//i.test(href)).toBe(true)
-      }
-    })
+    for (const texto of ['plano de implementação', 'arquivo de rotas', 'link perigoso']) {
+      expect(within(painel()).queryByRole('link', { name: texto }), texto).not.toBeInTheDocument()
+      expect(painel().textContent).toContain(texto)
+    }
+    for (const outro of Array.from(container.querySelectorAll('a[href]'))) {
+      const href = outro.getAttribute('href') ?? ''
+      expect(href.startsWith('#') || /^https?:\/\//i.test(href), `link ${href}`).toBe(true)
+    }
   })
 
-  describe('HTML cru no Markdown', () => {
-    it('<script>, <img onerror> e <a> com eventos não viram elementos nem são executados', () => {
-      const { container } = renderizarPagina('/resumo?aba=documentacao')
+  it('HTML cru: <script>, <img onerror> e <a> com eventos não viram elementos nem são executados', () => {
+    const { container } = renderizarPagina('/resumo?aba=documentacao')
 
-      const area = painel()
-      expect(within(area).getByText('Texto do dia vinte e quatro na documentação.')).toBeInTheDocument()
-      expect(within(area).getByText('Parágrafo depois do HTML cru.')).toBeInTheDocument()
-      expect(container.querySelector('script')).toBeNull()
-      expect(area.querySelector('img')).toBeNull()
-      expect(container.querySelector('[onerror]')).toBeNull()
-      expect(container.querySelector('[onmouseover]')).toBeNull()
-      expect(container.querySelector('a[href^="javascript"]')).toBeNull()
-      expect(window.__resumoExecutado).toBeUndefined()
-    })
-
-    it('o HTML cru não aparece como texto', () => {
-      renderizarPagina('/resumo?aba=documentacao')
-
-      const texto = painel().textContent ?? ''
-      expect(texto).not.toContain('<script>')
-      expect(texto).not.toContain('onerror')
-      expect(texto).not.toContain('window.__resumoExecutado')
-    })
+    const area = painel()
+    expect(within(area).getByText('Texto do dia vinte e quatro na documentação.')).toBeInTheDocument()
+    expect(within(area).getByText('Parágrafo depois do HTML cru.')).toBeInTheDocument()
+    expect(container.querySelector('script')).toBeNull()
+    expect(area.querySelector('img')).toBeNull()
+    expect(container.querySelector('[onerror]')).toBeNull()
+    expect(container.querySelector('[onmouseover]')).toBeNull()
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull()
+    expect(window.__resumoExecutado).toBeUndefined()
   })
 })

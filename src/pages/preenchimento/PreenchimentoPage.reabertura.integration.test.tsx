@@ -71,8 +71,11 @@ describe('F9.12 — Reabrir mês passado já fechado (integração: /preenchimen
   }
 
   async function escolherMes(user: Usuario, ano: string, mes: string) {
-    await user.click(await screen.findByRole('button', { name: 'Abrir outro mês' }))
-    const dialogo = dialogoAbrir()
+    // O botão fica desabilitado até o mês aberto chegar de obterPeriodo(); sob carga, clicar antes não faz nada.
+    const botao = await screen.findByRole('button', { name: 'Abrir outro mês' })
+    await waitFor(() => expect(botao).toBeEnabled())
+    await user.click(botao)
+    const dialogo = await screen.findByRole('dialog', { name: 'Abrir outro mês' })
     await user.selectOptions(within(dialogo).getByRole('combobox', { name: 'Ano' }), ano)
     await user.selectOptions(within(dialogo).getByRole('combobox', { name: 'Mês' }), mes)
     return dialogo
@@ -86,7 +89,7 @@ describe('F9.12 — Reabrir mês passado já fechado (integração: /preenchimen
     expect(screen.queryByRole('button', { name: /reabrir/i })).not.toBeInTheDocument()
   })
 
-  it('reabre 08/2026: indica a reabertura, avisa que fechará 10/2026, envia o POST, notifica "Período reaberto" e passa para o mês reaberto', async () => {
+  it('reabre 08/2026: indica a reabertura, avisa que fechará 10/2026, envia o POST, notifica "Período reaberto", passa para o mês reaberto e o histórico mostra a etiqueta "Reaberto", quem reabriu e quando', async () => {
     const user = usuarioRapido()
     const { chamadas, api } = simularSessao()
     await abrirTela(chamadas)
@@ -119,28 +122,7 @@ describe('F9.12 — Reabrir mês passado já fechado (integração: /preenchimen
     await user.click(screen.getByRole('button', { name: 'Abrir outro mês' }))
     expect(await within(dialogoAbrir()).findByText('Período aberto: 08/2026.')).toBeInTheDocument()
     expect(within(within(dialogoAbrir()).getByRole('combobox', { name: 'Mês' })).getByRole('option', { name: 'Agosto' })).toBeDisabled()
-  })
-
-  it('reabre um mês de outro ano (03/2019)', async () => {
-    const user = usuarioRapido()
-    const { chamadas } = simularSessao()
-    await abrirTela(chamadas)
-
-    const dialogo = await escolherMes(user, '2019', 'Março')
-    await user.click(within(dialogo).getByRole('button', { name: 'Reabrir mês' }))
-
-    expect(await screen.findByText('Período reaberto: 03/2019.')).toBeInTheDocument()
-    expect(corpoDaChamada(postsAbrir(chamadas)[0])).toEqual({ 'mes de referencia': '2019-03-01' })
-  })
-
-  it('o histórico de aberturas mostra a reabertura com a etiqueta "Reaberto", quem reabriu e quando', async () => {
-    const user = usuarioRapido()
-    const { chamadas } = simularSessao()
-    await abrirTela(chamadas)
-
-    const dialogo = await escolherMes(user, '2026', 'Agosto')
-    await user.click(within(dialogo).getByRole('button', { name: 'Reabrir mês' }))
-    await screen.findByText('Período reaberto: 08/2026.')
+    await user.click(within(dialogoAbrir()).getByRole('button', { name: 'Cancelar' }))
 
     await user.click(screen.getByRole('button', { name: 'Histórico de aberturas' }))
 
@@ -196,10 +178,15 @@ describe('F9.12 — Reabrir mês passado já fechado (integração: /preenchimen
     expect(within(janelaMetas()).getByRole('button', { name: 'Salvar metas' })).toBeInTheDocument()
   })
 
-  it('400 na reabertura: a mensagem da API aparece no diálogo, que continua aberto', async () => {
+  it('400 na reabertura: a mensagem da API aparece no diálogo, que continua aberto; depois reabre um mês de outro ano (03/2019)', async () => {
     const user = usuarioRapido()
+    let tentativas = 0
+    const api = criarApiPeriodoFalsa()
     const { chamadas } = simularSessao('admin', {
-      [`POST ${ROTA_ABRIR}`]: () => respostaErro(400, MENSAGEM_MES_FUTURO),
+      [`POST ${ROTA_ABRIR}`]: (init, url) => {
+        tentativas += 1
+        return tentativas === 1 ? respostaErro(400, MENSAGEM_MES_FUTURO) : api.rotas[`POST ${ROTA_ABRIR}`](init, url)
+      },
     })
     await abrirTela(chamadas)
 
@@ -209,5 +196,12 @@ describe('F9.12 — Reabrir mês passado já fechado (integração: /preenchimen
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent(MENSAGEM_MES_FUTURO)
     expect(dialogoAbrir()).toBeInTheDocument()
     expect(screen.queryByText('Período reaberto: 08/2026.')).not.toBeInTheDocument()
+
+    await user.selectOptions(within(dialogo).getByRole('combobox', { name: 'Ano' }), '2019')
+    await user.selectOptions(within(dialogo).getByRole('combobox', { name: 'Mês' }), 'Março')
+    await user.click(within(dialogo).getByRole('button', { name: 'Reabrir mês' }))
+
+    expect(await screen.findByText('Período reaberto: 03/2019.')).toBeInTheDocument()
+    expect(corpoDaChamada(postsAbrir(chamadas)[1])).toEqual({ 'mes de referencia': '2019-03-01' })
   })
 })

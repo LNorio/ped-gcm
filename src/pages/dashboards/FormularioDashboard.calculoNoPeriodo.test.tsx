@@ -142,52 +142,38 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
     await user.selectOptions(calculo('Faturamento líquido mensal'), 'Usar só o último valor')
   }
 
-  describe('exibição conforme a periodicidade', () => {
-    it('Mensal (padrão do cadastro): os indicadores não têm "Cálculo no período" e o aviso não aparece', async () => {
-      const user = usuarioRapido()
-      renderizar()
+  it('exibição conforme a periodicidade: Mensal (padrão) sem o campo nem o aviso; Bimestral, Trimestral, Semestral e Anual com o select vazio em cada indicador e o aviso; voltar para Mensal esconde', async () => {
+    const user = usuarioRapido()
+    renderizar()
 
-      await escolherIndicador(user, 'Cobertura de visitas')
+    await escolherIndicador(user, 'Cobertura de visitas')
+    await escolherIndicador(user, 'Faturamento líquido mensal')
 
-      expect(periodicidade()).toHaveValue('mensal')
-      expect(consultarCalculo('Cobertura de visitas')).not.toBeInTheDocument()
-      expect(screen.queryByText(AVISO)).not.toBeInTheDocument()
-    })
+    expect(periodicidade()).toHaveValue('mensal')
+    expect(consultarCalculo('Cobertura de visitas')).not.toBeInTheDocument()
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument()
 
-    it.each(['Bimestral', 'Trimestral', 'Semestral', 'Anual'])('%s: cada indicador mostra o select vazio e a seção mostra o aviso', async (rotulo) => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await escolherIndicador(user, 'Cobertura de visitas')
-      await escolherIndicador(user, 'Faturamento líquido mensal')
+    for (const rotulo of ['Bimestral', 'Trimestral', 'Semestral', 'Anual']) {
       await user.selectOptions(periodicidade(), rotulo)
+      expect(calculo('Cobertura de visitas'), rotulo).toHaveValue('')
+      expect(calculo('Faturamento líquido mensal'), rotulo).toHaveValue('')
+      expect(within(grupo()).getByText(AVISO).closest('[role="note"]'), rotulo).not.toBeNull()
+    }
+    expect(within(calculo('Cobertura de visitas')).getAllByRole('option').map((opcao) => opcao.textContent)).toEqual([
+      'Selecione',
+      'Somar',
+      'Fazer a média',
+      'Usar só o último valor',
+    ])
 
-      expect(calculo('Cobertura de visitas')).toHaveValue('')
-      expect(calculo('Faturamento líquido mensal')).toHaveValue('')
-      expect(within(calculo('Cobertura de visitas')).getAllByRole('option').map((opcao) => opcao.textContent)).toEqual([
-        'Selecione',
-        'Somar',
-        'Fazer a média',
-        'Usar só o último valor',
-      ])
-      expect(within(grupo()).getByText(AVISO).closest('[role="note"]')).not.toBeNull()
-    })
+    await user.selectOptions(periodicidade(), 'Mensal')
 
-    it('voltar para Mensal esconde os selects e o aviso', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await escolherIndicador(user, 'Cobertura de visitas')
-      await user.selectOptions(periodicidade(), 'Semestral')
-      await user.selectOptions(periodicidade(), 'Mensal')
-
-      expect(consultarCalculo('Cobertura de visitas')).not.toBeInTheDocument()
-      expect(screen.queryByText(AVISO)).not.toBeInTheDocument()
-    })
+    expect(consultarCalculo('Cobertura de visitas')).not.toBeInTheDocument()
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument()
   })
 
   describe('validação e gravação do cadastro', () => {
-    it(`sem escolher o cálculo: "${ERRO_CALCULO}" no campo de cada indicador e onSalvar não é chamado`, async () => {
+    it(`validação: "${ERRO_CALCULO}" em cada indicador sem cálculo; escolher limpa só aquele; trocar para Mensal tira o erro e salvar passa sem calculoNoPeriodo`, async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
 
@@ -200,33 +186,31 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
       }
       expect(screen.getAllByText(ERRO_CALCULO)).toHaveLength(2)
       expect(onSalvar).not.toHaveBeenCalled()
-    })
 
-    it('só o indicador sem cálculo fica com o erro', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-
-      await preencher(user)
+      // Escolher o cálculo limpa o erro daquele indicador; salvar de novo mantém só o do outro.
       await user.selectOptions(calculo('Cobertura de visitas'), 'Fazer a média')
+      expect(calculo('Cobertura de visitas')).not.toHaveAttribute('aria-invalid')
+      expect(calculo('Faturamento líquido mensal')).toHaveAttribute('aria-invalid', 'true')
+      expect(screen.getAllByText(ERRO_CALCULO)).toHaveLength(1)
       await user.click(salvarCadastro())
-
       expect(calculo('Cobertura de visitas')).not.toHaveAttribute('aria-invalid')
       expect(calculo('Faturamento líquido mensal')).toHaveAccessibleDescription(expect.stringContaining(ERRO_CALCULO))
       expect(screen.getAllByText(ERRO_CALCULO)).toHaveLength(1)
       expect(onSalvar).not.toHaveBeenCalled()
-    })
 
-    it('escolher o cálculo limpa o erro daquele indicador, mantendo o do outro', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      await preencher(user)
+      // Mensal não exige o cálculo: o erro some com o campo e os indicadores vão sem calculoNoPeriodo.
+      await user.selectOptions(periodicidade(), 'Mensal')
+      expect(screen.queryByText(ERRO_CALCULO)).not.toBeInTheDocument()
       await user.click(salvarCadastro())
-      await user.selectOptions(calculo('Cobertura de visitas'), 'Somar')
 
-      expect(calculo('Cobertura de visitas')).not.toHaveAttribute('aria-invalid')
-      expect(calculo('Faturamento líquido mensal')).toHaveAttribute('aria-invalid', 'true')
-      expect(screen.getAllByText(ERRO_CALCULO)).toHaveLength(1)
+      expect(onSalvar).toHaveBeenCalledTimes(1)
+      const dados = onSalvar.mock.calls[0][0]
+      expect(dados.periodicidade).toBe('mensal')
+      expect(dados.indicadores).toEqual([
+        { idIndicador: 1, pontosBase: 40 },
+        { idIndicador: 3, pontosBase: 60 },
+      ])
+      for (const item of dados.indicadores) expect(item.calculoNoPeriodo).toBeUndefined()
     })
 
     it('o erro do cálculo aparece junto dos erros dos demais campos', async () => {
@@ -241,7 +225,7 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
       expect(calculo('Cobertura de visitas')).toHaveAccessibleDescription(expect.stringContaining(ERRO_CALCULO))
     })
 
-    it('com o cálculo de todos os indicadores: onSalvar recebe calculoNoPeriodo em cada indicador', async () => {
+    it('gravação: com o cálculo de todos os indicadores, onSalvar recebe calculoNoPeriodo em cada um; em Mensal não vão; os cálculos ficam guardados ao voltar para não mensal (decisão); remover um indicador leva junto o cálculo dele', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
 
@@ -250,97 +234,43 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
       await user.click(salvarCadastro())
 
       expect(onSalvar).toHaveBeenCalledTimes(1)
-      expect(onSalvar).toHaveBeenCalledWith(ESPERADO_TRIMESTRAL)
+      expect(onSalvar).toHaveBeenLastCalledWith(ESPERADO_TRIMESTRAL)
       expect(screen.queryByText(ERRO_CALCULO)).not.toBeInTheDocument()
-    })
 
-    it('Mensal: não exige o cálculo e os indicadores vão sem calculoNoPeriodo', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-
-      await preencher(user, 'Mensal')
-      await user.click(salvarCadastro())
-
-      expect(onSalvar).toHaveBeenCalledTimes(1)
-      const dados = onSalvar.mock.calls[0][0]
-      expect(dados.periodicidade).toBe('mensal')
-      expect(dados.indicadores).toEqual([
-        { idIndicador: 1, pontosBase: 40 },
-        { idIndicador: 3, pontosBase: 60 },
-      ])
-      for (const item of dados.indicadores) expect(item.calculoNoPeriodo).toBeUndefined()
-    })
-
-    it('trocar de Trimestral para Mensal depois de escolher: os cálculos deixam de ser enviados', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-
-      await preencher(user)
-      await escolherCalculos(user)
+      // Trimestral → Mensal depois de escolher: os cálculos deixam de ser enviados.
       await user.selectOptions(periodicidade(), 'Mensal')
       await user.click(salvarCadastro())
+      const mensal = onSalvar.mock.calls[1][0]
+      expect(mensal.periodicidade).toBe('mensal')
+      for (const item of mensal.indicadores) expect(item.calculoNoPeriodo).toBeUndefined()
 
-      const dados = onSalvar.mock.calls[0][0]
-      expect(dados.periodicidade).toBe('mensal')
-      for (const item of dados.indicadores) expect(item.calculoNoPeriodo).toBeUndefined()
-    })
-
-    it('trocar para Mensal com o erro do cálculo na tela: o erro some com o campo e salvar passa', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-
-      await preencher(user)
-      await user.click(salvarCadastro())
-      await user.selectOptions(periodicidade(), 'Mensal')
-
-      expect(screen.queryByText(ERRO_CALCULO)).not.toBeInTheDocument()
-      await user.click(salvarCadastro())
-      expect(onSalvar).toHaveBeenCalledTimes(1)
-    })
-
-    it('decisão: os cálculos ficam guardados ao voltar de Mensal para uma periodicidade não mensal (formulário aberto)', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-
-      await preencher(user)
-      await escolherCalculos(user)
-      await user.selectOptions(periodicidade(), 'Mensal')
+      // Decisão: voltar para uma periodicidade não mensal (formulário aberto) traz os cálculos de volta.
       await user.selectOptions(periodicidade(), 'Trimestral')
-
       expect(calculo('Cobertura de visitas')).toHaveValue('soma')
       expect(calculo('Faturamento líquido mensal')).toHaveValue('ultimo')
       await user.click(salvarCadastro())
-      expect(onSalvar).toHaveBeenCalledWith(ESPERADO_TRIMESTRAL)
-    })
+      expect(onSalvar).toHaveBeenLastCalledWith(ESPERADO_TRIMESTRAL)
 
-    it('remover um indicador leva junto o cálculo dele; o restante segue no envio', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-
-      await preencher(user)
-      await escolherCalculos(user)
+      // Remover um indicador leva junto o cálculo dele; o restante segue no envio.
       await user.click(within(grupo()).getByRole('button', { name: 'Remover Faturamento líquido mensal' }))
       const pontos = screen.getByRole('textbox', { name: 'Pontos base de Cobertura de visitas neste dashboard' })
       await user.clear(pontos)
       await user.type(pontos, '100')
       await user.click(salvarCadastro())
 
-      expect(onSalvar).toHaveBeenCalledWith({ ...ESPERADO_TRIMESTRAL, indicadores: [{ idIndicador: 1, pontosBase: 100, calculoNoPeriodo: 'soma' }] })
+      expect(onSalvar).toHaveBeenLastCalledWith({ ...ESPERADO_TRIMESTRAL, indicadores: [{ idIndicador: 1, pontosBase: 100, calculoNoPeriodo: 'soma' }] })
+      expect(onSalvar).toHaveBeenCalledTimes(4)
     })
   })
 
   describe('edição', () => {
-    it('dashboard trimestral: os selects vêm preenchidos com o cálculo gravado de cada indicador, e o aviso aparece', () => {
-      renderizar({ dashboard: COMERCIAL })
+    it('dashboard trimestral: selects preenchidos com o cálculo gravado e o aviso; "Salvar alterações" sem mexer envia os gravados; trocar o cálculo envia o novo valor', async () => {
+      const user = usuarioRapido()
+      const { onSalvar } = renderizar({ dashboard: COMERCIAL })
 
       expect(calculo('Cobertura de visitas')).toHaveValue('media')
       expect(calculo('Faturamento líquido mensal')).toHaveValue('soma')
       expect(screen.getByText(AVISO)).toBeInTheDocument()
-    })
-
-    it('"Salvar alterações" sem mexer envia os cálculos gravados', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar({ dashboard: COMERCIAL })
 
       await user.click(salvarEdicao())
 
@@ -354,16 +284,11 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
           enviarTarefaTi: false,
         }),
       )
-    })
-
-    it('trocar o cálculo na edição envia o novo valor', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar({ dashboard: COMERCIAL })
 
       await user.selectOptions(calculo('Cobertura de visitas'), 'Usar só o último valor')
       await user.click(salvarEdicao())
 
-      expect(onSalvar.mock.calls[0][0].indicadores).toEqual([
+      expect(onSalvar.mock.calls[1][0].indicadores).toEqual([
         { idIndicador: 1, pontosBase: 40, calculoNoPeriodo: 'ultimo' },
         { idIndicador: 3, pontosBase: 60, calculoNoPeriodo: 'soma' },
       ])
@@ -391,7 +316,7 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
       ])
     })
 
-    it('dashboard mensal: sem select nem aviso, e a edição envia os indicadores sem calculoNoPeriodo', async () => {
+    it('dashboard mensal: sem select nem aviso e a edição envia sem calculoNoPeriodo; mudar para Semestral passa a exigir o cálculo', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar({ dashboard: GERENTES })
 
@@ -402,6 +327,13 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
       const [item] = onSalvar.mock.calls[0][0].indicadores
       expect(item).toEqual({ idIndicador: 3, pontosBase: 50 })
       expect(item.calculoNoPeriodo).toBeUndefined()
+
+      await user.selectOptions(periodicidade(), 'Semestral')
+      expect(calculo('Faturamento líquido mensal')).toHaveValue('')
+      await user.click(salvarEdicao())
+
+      expect(calculo('Faturamento líquido mensal')).toHaveAccessibleDescription(expect.stringContaining(ERRO_CALCULO))
+      expect(onSalvar).toHaveBeenCalledTimes(1)
     })
 
     it('mudar um dashboard trimestral para Mensal na edição: os cálculos deixam de ser enviados', async () => {
@@ -414,18 +346,6 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
       const dados = onSalvar.mock.calls[0][0]
       expect(dados.periodicidade).toBe('mensal')
       for (const item of dados.indicadores) expect(item.calculoNoPeriodo).toBeUndefined()
-    })
-
-    it('mudar um dashboard mensal para Semestral na edição: passa a exigir o cálculo de cada indicador', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar({ dashboard: GERENTES })
-
-      await user.selectOptions(periodicidade(), 'Semestral')
-      expect(calculo('Faturamento líquido mensal')).toHaveValue('')
-      await user.click(salvarEdicao())
-
-      expect(calculo('Faturamento líquido mensal')).toHaveAccessibleDescription(expect.stringContaining(ERRO_CALCULO))
-      expect(onSalvar).not.toHaveBeenCalled()
     })
   })
 
@@ -444,7 +364,7 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
       })
     }
 
-    it('sem o cálculo de todos os indicadores, a prévia não é consultada e nenhum erro aparece (validação silenciosa)', async () => {
+    it('a prévia só é consultada com o cálculo de todos os indicadores (validação silenciosa antes) e leva calculoNoPeriodo; trocar o cálculo gera nova prévia', async () => {
       const user = usuarioRapido()
       const { onPrevia } = renderizar()
 
@@ -455,28 +375,12 @@ describe('F7.15 — FormularioDashboard: cálculo no período dos indicadores em
       expect(onPrevia).not.toHaveBeenCalled()
       expect(screen.queryByText(ERRO_CALCULO)).not.toBeInTheDocument()
       expect(screen.getByText('Preencha os dados do dashboard para ver o título e a descrição da tarefa.')).toBeInTheDocument()
-    })
 
-    it('com o cálculo de todos os indicadores, onPrevia recebe calculoNoPeriodo em cada indicador', async () => {
-      const user = usuarioRapido()
-      const { onPrevia } = renderizar()
-
-      await preencher(user)
-      await escolherCalculos(user)
+      await user.selectOptions(calculo('Faturamento líquido mensal'), 'Usar só o último valor')
       await avancar()
 
       await waitFor(() => expect(onPrevia).toHaveBeenCalledTimes(1))
       expect(onPrevia).toHaveBeenCalledWith(ESPERADO_TRIMESTRAL)
-    })
-
-    it('trocar o cálculo de um indicador gera nova prévia com o valor novo', async () => {
-      const user = usuarioRapido()
-      const { onPrevia } = renderizar()
-
-      await preencher(user)
-      await escolherCalculos(user)
-      await avancar()
-      await waitFor(() => expect(onPrevia).toHaveBeenCalledTimes(1))
 
       await user.selectOptions(calculo('Cobertura de visitas'), 'Fazer a média')
       await avancar()

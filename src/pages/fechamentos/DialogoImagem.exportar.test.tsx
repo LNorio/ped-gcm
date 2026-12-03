@@ -28,7 +28,6 @@ import { DialogoImagem } from './DialogoImagem'
 
 const TITULO_PDF_ANA = tituloPdf('100', 'Ana Souza')
 const NOME_PDF_ANA = 'IMG-000003_PED-Gerentes_10-2026_F100_Ana-Souza.pdf'
-const ERRO_GERAR_ZIP = 'erro ao gerar o zip'
 
 /**
  * F10.10 — Exportação na visualização da imagem congelada (`DialogoImagem`, F10.6 — RF-84), contrato
@@ -183,7 +182,6 @@ describe('F10.10 — DialogoImagem: exportar o PDF da imagem e o ZIP das imagens
 
   it.each([
     ['sem imagens para exportar (400)', 400, MENSAGEM_SEM_IMAGENS_PARA_EXPORTAR],
-    ['erro ao gerar o ZIP (500)', 500, ERRO_GERAR_ZIP],
     ['sem permissão (403)', 403, 'o validador so ve imagens da propria filial'],
   ])('erro na exportação do ZIP — %s: alerta com a mensagem, sem download; o PDF continua', async (_caso, status, mensagem) => {
     const user = usuarioRapido()
@@ -202,7 +200,8 @@ describe('F10.10 — DialogoImagem: exportar o PDF da imagem e o ZIP das imagens
    * Alteração de 17/11/2026 (docs/backend/FRONT-pdf-zip (1).md): o ZIP grande pode exceder o tempo limite do
    * servidor (~60 s). Em falha de rede (status 0), 502, 503 ou 504 no ZIP, o alerta mostra a mensagem, o texto
    * "A montagem do ZIP pode ter excedido o tempo limite do servidor." e a dica da consulta
-   * (`dicaFalhaZip` = "Use os filtros da consulta para reduzir a quantidade de imagens.").
+   * (`dicaFalhaZip` = "Use os filtros da consulta para reduzir a quantidade de imagens."). Os status que
+   * disparam o texto (e os que não disparam, como o 500) ficam em `ExportarImagens.test.tsx`; aqui, só a dica da consulta.
    */
   describe('falha do ZIP por tempo limite', () => {
     const TEMPO = 'A montagem do ZIP pode ter excedido o tempo limite do servidor.'
@@ -224,31 +223,6 @@ describe('F10.10 — DialogoImagem: exportar o PDF da imagem e o ZIP das imagens
       expect(texto.indexOf(TEMPO)).toBeLessThan(texto.indexOf(DICA_CONSULTA))
       expect(downloads).toHaveLength(0)
       expect(within(dialogo).getByTitle(TITULO_PDF_ANA)).toBeInTheDocument()
-    })
-
-    it('504 no ZIP: mensagem do servidor, tempo limite e dica de filtrar', async () => {
-      const user = usuarioRapido()
-      simular({ 'GET /api/ped/imagens/zip': () => respostaErro(504, 'Gateway Timeout') })
-      const dialogo = await abrir()
-
-      await exportar(user, dialogo, ITEM_ZIP_TODAS)
-
-      const alerta = await within(dialogo).findByRole('alert')
-      expect(alerta).toHaveTextContent(TEMPO)
-      expect(alerta).toHaveTextContent(DICA_CONSULTA)
-    })
-
-    it('500 no ZIP: só a mensagem, sem o tempo limite nem a dica', async () => {
-      const user = usuarioRapido()
-      simular({ 'GET /api/ped/imagens/zip': () => respostaErro(500, ERRO_GERAR_ZIP) })
-      const dialogo = await abrir()
-
-      await exportar(user, dialogo, ITEM_ZIP_TODAS)
-
-      const alerta = await within(dialogo).findByRole('alert')
-      expect(alerta).toHaveTextContent(ERRO_GERAR_ZIP)
-      expect(alerta).not.toHaveTextContent(TEMPO)
-      expect(alerta).not.toHaveTextContent(DICA_CONSULTA)
     })
   })
 

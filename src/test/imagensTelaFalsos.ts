@@ -1,7 +1,7 @@
 /**
  * Imagens congeladas já no formato do domínio (`ImagemCongelada`, F10.1), para os testes de tela da F10
  * (F10.3 a F10.7). Espelham, campo a campo, as imagens da API de `fechamentosFalsos.ts` (que não deve ser
- * alterado), como o `imagensService` as converte (ver `src/services/imagensService.conteudo.test.ts`):
+ * alterado), como o `imagensService` as converte (ver `src/services/imagensService.test.ts`):
  *
  * - `IMAGEM_COMERCIAL_100` — IMG-000001 · filial 100 MATRIZ (`tipo: filial`) · PED Comercial · 3º tri/2026;
  *   exemplo do negócio: Resultado Operacional 451.590,62; faixa atual 400.000,00–600.000,00 (1,95%),

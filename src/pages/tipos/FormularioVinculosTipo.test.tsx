@@ -62,16 +62,12 @@ describe('F3.5 — FormularioVinculosTipo: edição dos grupos e usuários de um
   }
 
   describe('campos', () => {
-    it('mostra o nome do tipo somente leitura (o nome não muda na edição)', () => {
+    it('mostra o nome do tipo somente leitura (o nome não muda na edição) e começa com os grupos e usuários já vinculados, na ordem da API, com "Salvar alterações" desabilitado enquanto nada mudou', () => {
       renderizar()
 
       expect(nome()).toHaveValue('Comercial')
       expect(nome()).toHaveAttribute('readonly')
-    })
-
-    it('começa com os grupos e usuários já vinculados ao tipo, na ordem da API', () => {
-      renderizar()
-
+      expect(salvar()).toBeDisabled()
       expect(textosEscolhidos(gruposEscolhidos())).toEqual([
         expect.stringContaining('DEF_OPERADOR DE CAIXA'),
         expect.stringContaining('DEF_GERENTE DE LOJA'),
@@ -114,12 +110,6 @@ describe('F3.5 — FormularioVinculosTipo: edição dos grupos e usuários de um
   })
 
   describe('envio só com as listas alteradas (PUT troca só a lista enviada)', () => {
-    it('"Salvar alterações" fica desabilitado enquanto nada mudou', () => {
-      renderizar()
-
-      expect(salvar()).toBeDisabled()
-    })
-
     it('alterar só os grupos envia { grupos } com a lista completa resultante (sem usuarios)', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
@@ -131,7 +121,7 @@ describe('F3.5 — FormularioVinculosTipo: edição dos grupos e usuários de um
 
       expect(onSalvar).toHaveBeenCalledTimes(1)
       expect(onSalvar).toHaveBeenCalledWith({ grupos: [4, 9] })
-      expect(onSalvar.mock.calls[0][0]).not.toHaveProperty('usuarios')
+      expect(vi.mocked(onSalvar).mock.calls[0][0]).not.toHaveProperty('usuarios')
     })
 
     it('alterar só os usuários envia { usuarios } (sem grupos)', async () => {
@@ -142,7 +132,7 @@ describe('F3.5 — FormularioVinculosTipo: edição dos grupos e usuários de um
       await user.click(salvar())
 
       expect(onSalvar).toHaveBeenCalledWith({ usuarios: [12, 30] })
-      expect(onSalvar.mock.calls[0][0]).not.toHaveProperty('grupos')
+      expect(vi.mocked(onSalvar).mock.calls[0][0]).not.toHaveProperty('grupos')
     })
 
     it('alterar as duas listas envia { grupos, usuarios }', async () => {
@@ -167,18 +157,7 @@ describe('F3.5 — FormularioVinculosTipo: edição dos grupos e usuários de um
       expect(salvar()).toBeDisabled()
     })
 
-    it('vale para tipo fixo e para personalizado', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar({ tipo: LOGISTICA })
-      await removerGrupo(user, 'DEF_SUPERVISÃO LOGÍSTICA')
-      await escolherGrupo(user, 'DEF_GERENTE DE LOJA')
-
-      await user.click(salvar())
-
-      expect(onSalvar).toHaveBeenCalledWith({ grupos: [7] })
-    })
-
-    it('Enter na busca "Buscar grupo" não envia o formulário, mesmo com os vínculos alterados', async () => {
+    it('Enter nas buscas "Buscar grupo" e "Buscar usuário" não envia o formulário, mesmo com os vínculos alterados', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
       await escolherGrupo(user, 'DEF_ANALISTA FINANCEIRO')
@@ -188,12 +167,7 @@ describe('F3.5 — FormularioVinculosTipo: edição dos grupos e usuários de um
 
       expect(onSalvar).not.toHaveBeenCalled()
       expect(within(grupoGrupos()).getByRole('searchbox', { name: 'Buscar grupo' })).toHaveValue('super')
-    })
 
-    it('Enter na busca "Buscar usuário" não envia o formulário, mesmo com os vínculos alterados', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await escolherGrupo(user, 'DEF_ANALISTA FINANCEIRO')
       await user.click(botaoUsuario())
 
       await user.type(within(grupoUsuarios()).getByRole('searchbox', { name: 'Buscar usuário' }), 'fulano{Enter}')

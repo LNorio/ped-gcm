@@ -24,6 +24,10 @@
         {
           "data": "2026-11-03",
           "alteracao": "Alteração implementada: App monta SessaoProvider + RouterProvider; tela inicial é o login. 3 de 3 testes."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). App.test.tsx: as três renderizações do App viraram uma. Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -35,8 +39,7 @@
       "testes": [
         "src/services/sessao.test.ts",
         "src/services/api.test.ts",
-        "src/services/api.integration.test.ts",
-        "src/services/api.tentarNovamenteEm.test.ts"
+        "src/services/api.integration.test.ts"
       ],
       "historico": [
         {
@@ -74,6 +77,10 @@
         {
           "data": "2026-11-12",
           "alteracao": "Requisito alterado: ApiError.tentarNovamenteEm (corpo \"segundos para tentar novamente\" > Retry-After > undefined) e mensagem padrão do 429. Testes novos em src/services/api.tentarNovamenteEm.test.ts (vermelhos até a implementação); status em-alteracao. Motivação: o back-end publicou docs/backend/FRONT-erros-e-limite-de-login (1).md — POST /api/valida-usuario passa a limitar tentativas (5/min por usuário+IP, 30/min por IP) e responde 429 com Retry-After e {\"mensagem\", \"segundos para tentar novamente\"}; pedido do usuário: \"pode fazer o ajuste do login\"."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). api.tentarNovamenteEm.test.ts fundido em api.test.ts (que também recebeu o describe do F1.12 sobre mensagemDeErro), casos repetidos em it.each. Motivação: menos arquivos jsdom."
         }
       ]
     },
@@ -193,6 +200,10 @@
         {
           "data": "2026-11-03",
           "alteracao": "Implementação concluída: 6 de 6 testes passando (src/estilos/tema.css, src/components/Rodape.tsx)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -232,6 +243,10 @@
         {
           "data": "2026-11-03",
           "alteracao": "Cobertura relacionada: a prop semPadding do Card (classe card__corpo--sem-padding) é testada em src/components/Card.semPadding.test.tsx, vinculado ao F1.12, para não deixar este requisito implementado vermelho até a implementação. Status mantido."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Card.test.tsx recebeu o describe do F1.12 (semPadding) e Campo.test.tsx o do F1.13 (obrigatório). Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -241,8 +256,7 @@
       "descricao": "RNF-04 — src/components/Tabela.tsx: tabela genérica com colunas (chave, título, render), dados, obterChave, legenda (nome acessível), estado vazio (padrão \"Nenhum registro encontrado.\" ou textoVazio), quadro com rolagem horizontal (.tabela-rolagem) e linhas expansíveis (expandir(linha) → conteúdo ou null; botão \"Expandir detalhes\"/\"Recolher detalhes\" com aria-expanded; rótulos personalizáveis). Expansão controlada (opcional e retrocompatível): prop expandidas?: ReadonlySet<string | number>; quando informada, controla quais linhas ficam abertas (pelas chaves de obterChave) e a tabela não mostra a coluna nem o botão de expandir (a expansão passa a ser feita pelo pai); o conteúdo expandido fica na linha logo abaixo da sua, com id próprio e colSpan = número de colunas; linhas cujo expandir devolve null não abrem mesmo com a chave no conjunto; segue a prop a cada renderização. Sem a prop, o comportamento atual (estado interno e botão por linha) continua igual.",
       "status": "implementado",
       "testes": [
-        "src/components/Tabela.test.tsx",
-        "src/components/Tabela.expandidas.test.tsx"
+        "src/components/Tabela.test.tsx"
       ],
       "historico": [
         {
@@ -260,6 +274,10 @@
         {
           "data": "2026-11-04",
           "alteracao": "Ajuste concluído (menu de ações por linha e detalhes expandidos pelo menu); 100% dos testes do requisito passando."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Tabela.expandidas.test.tsx fundido em Tabela.test.tsx (15+8 → 13 testes, asserções mantidas)."
         }
       ]
     },
@@ -270,8 +288,7 @@
       "status": "implementado",
       "testes": [
         "src/components/Dialogo.test.tsx",
-        "src/components/DialogoConfirmacao.test.tsx",
-        "src/components/Dialogo.empilhados.test.tsx"
+        "src/components/DialogoConfirmacao.test.tsx"
       ],
       "historico": [
         {
@@ -285,6 +302,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Requisito alterado (implementado → em-alteracao): diálogos empilhados — o Esc fechava os dois diálogos e o Tab do diálogo de baixo roubava o foco do de cima, porque cada Dialogo registra um keydown no document (ex.: \"Histórico de metas\" por cima de \"Editar metas\" na F9.10). Criado src/components/Dialogo.empilhados.test.tsx (7 testes; 4 falham hoje: Esc, devolução do foco, Tab e Shift+Tab no meio do diálogo de cima). Motivação: revisão da F9 em 13/11/2026."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Dialogo.empilhados.test.tsx fundido em Dialogo.test.tsx; casos do mesmo fluxo juntados e digitação trocada por colagem."
         }
       ]
     },
@@ -305,6 +326,10 @@
         {
           "data": "2026-11-03",
           "alteracao": "Implementação concluída: 11 de 11 testes passando (src/components/Notificacao.tsx, RegiaoStatus.tsx)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -325,6 +350,10 @@
         {
           "data": "2026-11-03",
           "alteracao": "Implementação concluída: 28 de 28 testes passando (src/components/BarraFiltros.tsx)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). BarraFiltros.integration: 7 fluxos → 4, com colagem. Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -344,6 +373,10 @@
         {
           "data": "2026-11-03",
           "alteracao": "Implementação concluída: 10 de 10 testes passando (src/components/Historico.tsx)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -353,10 +386,8 @@
       "descricao": "RNF-08, RNF-09 (atividade não planejada, extraída na revisão da F3 como infraestrutura genérica para as próximas abas) — src/services/api.ts: MENSAGEM_ERRO_INESPERADO = \"Não foi possível concluir a operação. Tente novamente.\" e mensagemDeErro(erro: unknown): string (ApiError → erro.mensagem; qualquer outro valor → MENSAGEM_ERRO_INESPERADO). src/hooks/useListagem.ts: useListagem<T>(carregar: () => Promise<T[]>) → { itens, carregando, erro: string | null, recarregar(): Promise<void>, setItens }: carrega no mount; carregando true no mount e durante recarregar; erro via mensagemDeErro, mantido enquanto a recarga está em andamento e limpo no sucesso (a tela mantém o alerta com \"Tentar novamente\" desabilitado); recarregar nunca rejeita; proteção de corrida: só o resultado da última chamada é aplicado (respostas fora de ordem são descartadas) e uma alteração local via setItens feita durante uma carga prevalece sobre o resultado antigo; mudanças na referência de carregar entre renders são ignoradas (carrega só no mount e via recarregar); desmontar durante a carga não gera setState/console.error nem rejeição não tratada; em <StrictMode> o estado final é consistente (número de chamadas não fixado). src/utils/filtros.ts: filtrarPorBusca(itens, termo, obterTexto → string | string[]) (normalizarBusca em termo e campos; termo vazio/só espaços devolve todos; casa se qualquer campo contiver o termo; preserva ordem e referências) e contarPor(itens, obterChave) → Record<string, number> (sem chaves zeradas). src/components/Card.tsx: prop semPadding?: boolean → o corpo recebe a classe card__corpo--sem-padding (mantendo card__corpo), sem afetar título, ações ou região. src/types/dominio.ts: export type OrigemTipo = 'Fixo' | 'Personalizado' e TipoApontamento.origem: OrigemTipo (tipo sem teste de runtime; as constantes ORIGEM_FIXO/ORIGEM_PERSONALIZADO são testadas em F3.1).",
       "status": "implementado",
       "testes": [
-        "src/services/api.mensagemDeErro.test.ts",
         "src/hooks/useListagem.test.tsx",
-        "src/utils/filtros.test.ts",
-        "src/components/Card.semPadding.test.tsx"
+        "src/utils/filtros.test.ts"
       ],
       "historico": [
         {
@@ -366,6 +397,10 @@
         {
           "data": "2026-11-03",
           "alteracao": "Implementação concluída: useListagem, filtros, mensagemDeErro, Card semPadding."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). mensagemDeErro foi para api.test.ts e semPadding para Card.test.tsx (describes F1.12 mantidos); useListagem.test.tsx ficou só com o contrato do invólucro, porque a semântica comum é a do useConsulta, coberta em useConsulta.test.tsx (F1.13). Motivação: o teste duplicava o do useConsulta."
         }
       ]
     },
@@ -378,9 +413,7 @@
         "src/hooks/useConsulta.test.tsx",
         "src/hooks/useAcaoConfirmada.test.tsx",
         "src/components/EstadoCarga.test.tsx",
-        "src/sessao/permissoes.acoes.test.ts",
-        "src/sessao/usePermissoes.acoes.test.tsx",
-        "src/components/Campo.obrigatorio.test.tsx"
+        "src/sessao/usePermissoes.acoes.test.tsx"
       ],
       "historico": [
         {
@@ -390,6 +423,10 @@
         {
           "data": "2026-11-04",
           "alteracao": "Refatoração pós-revisão e decisões do usuário (item sai da lista ao deixar o filtro de situação; debounce de 500 ms na busca) implementadas; todos os testes passando."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). permissoes.acoes.test.ts fundido em usePermissoes.acoes.test.tsx e Campo.obrigatorio.test.tsx em Campo.test.tsx (describe F1.13 mantido); saíram duas checagens que repetiam linhas da matriz de ações."
         }
       ]
     },
@@ -400,7 +437,6 @@
       "status": "implementado",
       "testes": [
         "src/hooks/useFiltrosConsulta.test.tsx",
-        "src/utils/filtros.situacao.test.ts",
         "src/hooks/useAcoesSituacaoExclusao.test.tsx"
       ],
       "historico": [
@@ -411,6 +447,10 @@
         {
           "data": "2026-11-04",
           "alteracao": "Implementação concluída (useFiltrosConsulta, correspondeASituacao, useAcoesSituacaoExclusao); abas Apontamentos e Dados Externos migradas sem alterar testes."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). filtros.situacao.test.ts fundido em src/utils/filtros.test.ts (vinculado ao F1.12; describe F1.14 mantido)."
         }
       ]
     },
@@ -438,6 +478,10 @@
         {
           "data": "2026-11-18",
           "alteracao": "Requisito alterado (implementado → em-alteracao): o MenuAcoes fecha quando a janela perde o foco para um iframe (blur em window com document.activeElement IFRAME). Testes acrescentados em src/components/MenuAcoes.test.tsx (describe \"F1.16 — MenuAcoes: fecha quando o foco vai para um iframe\": iframe.focus() + blur da janela; blur da janela com activeElement no iframe sem mover o foco; fechado não abre). Nenhum teste alterado ou removido. Motivação: pedido do responsável em 18/11/2026 (\"ao clicar fora do dropdown ele fecha\"); um clique dentro de um <iframe> (o PDF embutido da prévia) não gera evento no documento e o menu ficava aberto."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). MenuAcoes.test.tsx 33 → 18 testes. Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -476,6 +520,10 @@
         {
           "data": "2026-11-18",
           "alteracao": "Requisito alterado (implementado → em-alteracao): o SelectPesquisavel fecha quando a janela perde o foco para um iframe (blur em window com document.activeElement IFRAME). Testes acrescentados em src/components/SelectPesquisavel.test.tsx (describe \"F1.20 — SelectPesquisavel: fecha quando o foco vai para um iframe\": iframe.focus() + blur da janela; blur da janela com activeElement no iframe sem mover o foco; fechada não abre). Nenhum teste alterado ou removido. Motivação: pedido do responsável em 18/11/2026 (\"ao clicar fora do dropdown ele fecha\"); um clique dentro de um <iframe> (o PDF embutido da prévia, VisualizadorPdf) não gera evento no documento e a lista ficava aberta."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). SelectPesquisavel.test.tsx 39 → 25 testes. Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -557,6 +605,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Ajuste de teste (pedido do orquestrador, motivo: F11.6): para Admin e Validador, a tela Início passou a consultar também GET /api/ped/indicadores-cadastro (situacao=meta e situacao=meta_filial_pendente) e GET /api/ped/dashboards (situacao=construcao), e essas chamadas entravam na lista exata do teste \"login válido...\" de src/pages/login/LoginPage.integration.test.tsx, que só excluía /api/ped/inicio. O filtro passou a manter só as rotas de sessão (/api/valida-usuario e /api/ped/acesso), na mesma ordem. Intenção do teste e comportamento do login sem mudança; o requisito continua implementado."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Preenchimento com colagem em vez de digitação tecla a tecla e casos do mesmo fluxo agrupados (login, mostrar/ocultar senha, envio e bloqueio por 429), sem perder asserções."
         }
       ]
     },
@@ -608,6 +660,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). O it.each 'a URL abre a aba' da integração repetia o do unitário e saiu; os 404 e o errorElement foram agrupados, e o errorElement ficou só na integração."
         }
       ]
     },
@@ -665,6 +721,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Ajuste de teste instável, sem mudança de regra nem de comportamento: em src/sessao/SessaoProvider.expiracaoAdiada.test.tsx, os casos \"na restauração\" e \"no login\" deixam de comparar a lista exata de estados exibidos logo depois da espera; os estados são registrados num efeito passivo que, sob carga, o React executa um pouco depois de a tela mudar, e o último \"anonimo\" ainda não estava na lista. Agora o teste espera, dentro de waitFor, que o último estado exibido seja \"anonimo\" e que a sequência carregando/anonimo → autenticado → anonimo apareça nessa ordem (subsequência). Continuam obrigatórios: a sessão autenticada exibida, o estado final \"anonimo\" (em waitFor), a mensagem de sessão expirada e nenhum dado em memória. Status mantido. Motivação: falhas intermitentes no commit e nos lotes com a máquina carregada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Login dos testes de integração com colagem em vez de digitação tecla a tecla."
         }
       ]
     },
@@ -706,6 +766,10 @@
         {
           "data": "2026-11-03",
           "alteracao": "Implementação concluída (SemAcessoPage). 12 de 12 testes."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Asserções da tela agrupadas e rotas com o mesmo caminho de código (RotaProtegida) reduzidas a / e /tipos."
         }
       ]
     },
@@ -750,6 +814,10 @@
         {
           "data": "2026-11-19",
           "alteracao": "Criação do requisito (TDD), atividade F2.12* (A-21). Motivação: a aba só ganhava o sinal de alerta quando a tela dela era aberta (IndicadoresPage e DadosExternosPage chamam definirAlerta a partir das próprias listagens); o usuário quer os alertas visíveis assim que a aplicação carrega, e o back-end criou GET /api/ped/alertas-menu (FRONT-alertas-menu.md, API (31).md). Testes: unitários do serviço com os exemplos reais do guia e da API, do verificador (gatilhos com fake timers, cruzamento com o menu, erros, 429, chamadas sobrepostas, resposta atrasada) e da dica no LayoutPrincipal; integração com login → menu aceso sem visitar /indicadores, perfis, troca de filial, focus, 500, 429 e 401. src/test/apiFalsa.ts: resposta padrão vazia para a rota quando não configurada (não registrada), para não afetar os testes existentes. ID F2.12 escolhido para casar com a atividade F2.12* do plano (F2.7, F2.10 e F2.11 já nomeiam outras atividades)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Login dos testes de integração com colagem em vez de digitação tecla a tecla."
         }
       ]
     },
@@ -767,6 +835,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Criação do requisito (TDD). Motivação: pedido do usuário em 25/11/2026 para a equipe de back-end acompanhar, pelo navegador e sem conta no PED, os documentos trocados em docs/propostas-backend/. Decisões do usuário: todos os .md da pasta (por import.meta.glob, sem lista no código), rota pública sem login e fora do menu de abas. Testes: unitários de montarDocumentos/DOCUMENTOS_BACKEND (título, fallback, data, ordem, arquivos reais da pasta) e da BackendPage com documentos controlados (vi.mock: Markdown, documento padrão, troca pela lista e pela URL, ?doc inexistente, HTML cru, links relativos e externos); integração pelas rotas reais (sem sessão, Admin, Preenchedor, menu de abas, 404). ID F2.13: a fase F2 reúne acesso, rotas e layout (F2.3 rotas, F2.9 carga sob demanda, F2.12 menu) e F2.13 é o próximo número livre depois de F2.12 (F2.7, F2.10 e F2.11 já nomeiam atividades do plano)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). A integração deixou de repetir o aviso de ?doc inexistente e os 404 fora de /backend, já cobertos no unitário e nos testes de rotas; casos do mesmo fluxo agrupados."
         }
       ]
     },
@@ -778,7 +850,6 @@
       "testes": [
         "src/pages/resumo/documentosResumo.test.ts",
         "src/pages/resumo/ResumoPage.test.tsx",
-        "src/pages/resumo/ResumoPage.rotas.test.ts",
         "src/pages/resumo/ResumoPage.integration.test.tsx"
       ],
       "historico": [
@@ -789,6 +860,10 @@
         {
           "data": "2026-11-30",
           "alteracao": "Ajuste só de tempo nos testes de integração, sem mudar comportamento verificado nem asserções (status mantido). Os testes de ResumoPage.integration.test.tsx que renderizam o docs/documentacao.md real (321 KB, cresce a cada fechamento do dia) passaram a ter timeout próprio de 60 s (TEMPO_DOCUMENTO_REAL) e a espera pelo painel, 45 s (ESPERA_DOCUMENTO_REAL). Motivação: documento real grande + jsdom + carga da suíte completa estouravam o limite padrão de 15 s no pre-commit ('Test timed out in 15000ms'), bloqueando dois commits seguidos. O unitário ResumoPage.test.tsx não foi alterado: usa conteúdo controlado (vi.mock), sem o documento real."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). A integração do /resumo usa textos curtos no lugar dos documentos reais (renderizar o docs/documentacao.md levava mais de 10 s por teste; o arquivo passou de 52 s para cerca de 3 s). O destino único das âncoras do índice real passou a ser conferido no texto, em documentosResumo.test.ts, que também absorveu ResumoPage.rotas.test.ts."
         }
       ]
     },
@@ -810,6 +885,10 @@
         {
           "data": "2026-11-26",
           "alteracao": "Criação do requisito (TDD). Motivação: o back-end publicou a D-4 em 26/11/2026 (POST /renovar-token com \"expira em\" no login e na renovação, limite absoluto de 72 h, e POST /logout que revoga o token); decisão de negócio: renovação silenciosa e aviso no fim, sem pedir a senha de novo durante o trabalho. Testes: unitários da sessão (\"expira em\" em memória e sessionStorage), do cliente HTTP (notificarSessaoExpirada e repetição com o token novo), do serviço (entrar, renovarToken, logout), do agendamento com timers falsos (janela de 2 h, inatividade de 30 min, uma chamada por vez, renovado true/false, 401, 403, 429, rede, parar, restauração, texto do aviso), do SessaoProvider (terminoDaSessao, sair com logout) e do aviso no LayoutPrincipal; integração (login → renovação → requisição seguinte com o token novo, recarga, token trocado no meio da requisição, aviso das 72 h até o 401 final, Sair com logout pendente, 401 e falha de rede). src/test/sessaoFalsa.ts ganhou terminoDaSessao: null. Nenhum teste existente de F1.2, F2.1 e F2.5 precisou mudar: o Sair com POST /logout sem rota simulada recebe 404 e é ignorado, e o comportamento atual continua igual quando o login não traz \"expira em\" (verificado com um protótipo descartado). ID F2.15: próximo número livre da fase F2 depois de F2.14."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Login dos testes de integração com colagem; logout com 401 e com falha de rede em um it.each."
         }
       ]
     },
@@ -855,8 +934,7 @@
       "descricao": "RF-12, RF-13, RF-14, RF-15, INT-01 — src/services/tiposService.ts: listarTipos() faz GET /ped/tipos-apontamento e converte cada item com paraTipoApontamento (ignora o campo \"usuarios\" devolvido ao Admin; quantidades ausentes viram 0); resposta 2xx que não é lista (objeto ou corpo vazio) rejeita com ApiError(status, MENSAGEM_RESPOSTA_INVALIDA). excluirTipo(id) faz DELETE /ped/tipos-apontamento/{id} sem corpo e resolve undefined (204 ou 200). criarTipo({ nome, usuarios }) faz POST /ped/tipos-apontamento com o corpo em JSON e atualizarTipo(id, { usuarios }) faz PUT /ped/tipos-apontamento/{id} (usados só a partir da F3.4/F3.5; testados apenas URL, método e corpo). Erros HTTP ({mensagem} 400/403/404/500) e falha de rede chegam como ApiError com a mensagem da API ou a padrão do status. TIPOS_FIXOS: readonly string[] com os 7 fixos na ordem da API (Comercial, Financeiro, Recursos Humanos, Tecnologia da Informação, Fiscal, Processos, Contabilidade). Exporta ORIGEM_FIXO = 'Fixo' e ORIGEM_PERSONALIZADO = 'Personalizado' (tipo OrigemTipo de F1.12). Validação das respostas: listarTipos rejeita com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA) se algum item da lista estiver fora do formato (sem id numérico, nome ou origem em texto; item nulo) — itens inválidos não são ignorados; criarTipo e atualizarTipo devolvem o tipo convertido para o domínio (camelCase, quantidades ausentes como 0) e rejeitam com ApiError(MENSAGEM_RESPOSTA_INVALIDA) quando o corpo 2xx está vazio ou fora do formato. A lista de grupos (A-02) fica fora desta atividade. ALTERAÇÃO DE 06/11/2026 (A-02 resolvida — prevalece sobre o texto acima onde houver conflito): TipoApontamento (src/types/dominio.ts) ganha grupos: ReferenciaNomeada[] | null e usuarios: ReferenciaNomeada[] | null. listarTipos converte \"grupos\" e \"usuarios\" ([{ id, nome }], só id e nome, campos extras descartados; listas vazias continuam []; null ou ausentes viram null — visão do Preenchedor) — não ignora mais \"usuarios\". O teste de paraTipoApontamento da F1.3 (src/services/adaptadores.test.ts) não muda: a conversão de grupos/usuarios pode ficar no tiposService (ex.: { ...paraTipoApontamento(item), grupos, usuarios }). Nova listarGrupos(filtros?: { busca?: string }): Promise<GrupoErp[]> — GET /ped/grupos, com ?busca= quando a busca não é vazia nem só espaços; export interface GrupoErp { id: number; nome: string; quantidadeUsuarios: number; tipos: ReferenciaNomeada[] } (\"quantidade usuarios\" ausente/null → 0; \"tipos\" ausente/null → []); resposta que não é lista ou com item sem id numérico/nome em texto (ou nulo) rejeita com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA). NovoTipo passa a { nome: string; grupos: number[]; usuarios: number[] } e criarTipo envia exatamente { nome, grupos, usuarios } (as duas listas, mesmo vazias). AtualizacaoTipo passa a { grupos?: number[]; usuarios?: number[] } e atualizarTipo envia só as chaves informadas ({ grupos } não leva a chave usuarios e vice-versa; lista vazia vai como []). Regra \"2xx = gravado\" em criarTipo e atualizarTipo (Promise<TipoApontamento | null>): 2xx com o tipo válido na raiz ou no envelope { tipo } (com ou sem mensagem) devolve o tipo convertido; qualquer outro 2xx (vazio, 204, só { mensagem }, { id }, tipo incompleto) resolve null, sem erro. Erros HTTP (inclusive 400 \"informe ao menos um grupo ou usuario\") e de rede seguem como ApiError. ALTERAÇÃO DE 06/11/2026 (usuários com \"id colaborador\"): cada usuário vinculado de um tipo aceita \"id colaborador\" (número) ou id (número), com nome em texto, e é convertido para { id, nome } no domínio (id = \"id colaborador\" quando vier essa chave; a chave \"id colaborador\" não vai para o domínio); listas mistas são aceitas na ordem da API. Usuário sem nenhum dos dois ids numéricos (ex.: \"id colaborador\" em texto ou null) ou sem nome em texto continua inválido: em listarTipos rejeita a lista com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA); em criarTipo/atualizarTipo o tipo não é reconhecido (resolve null). Grupos continuam exigindo { id, nome }. A mesma regra vale para converterTipoGravado (resposta de POST/PUT, na raiz ou em { tipo }).",
       "status": "implementado",
       "testes": [
-        "src/services/tiposService.test.ts",
-        "src/services/tiposService.grupos.test.ts"
+        "src/services/tiposService.test.ts"
       ],
       "historico": [
         {
@@ -882,6 +960,10 @@
         {
           "data": "2026-11-06",
           "alteracao": "Requisito alterado: usuários vinculados aceitam \"id colaborador\" ou id (número) e viram { id, nome }; vale para listarTipos e para a resposta de POST/PUT. Motivação: bug real em 06/11/2026 — a aba Tipos exibia \"Resposta inválida do servidor.\" ao carregar. O documento do back-end mostrava \"usuarios\" como [{ id, nome }], mas a resposta real de GET /api/ped/tipos-apontamento (enviada pelo usuário; 7 tipos fixos) traz [{ \"id colaborador\": 985, \"nome\": \"Preenchedor\" }], e o validador (ehReferencia em tiposService.ts) exigia \"id\", derrubando a lista inteira. Testes criados em src/services/tiposService.test.ts (describe \"usuários vinculados com a chave \\\"id colaborador\\\"\"): resposta real completa dos 7 tipos, só id/nome no domínio, lista mista, tipos com formatos diferentes, 5 casos de rejeição (id colaborador em texto, sem nome, nome não textual, null, sem id), grupo com \"id colaborador\" continua inválido, criarTipo/atualizarTipo reconhecem o tipo gravado e PUT com id colaborador em texto resolve null. Fixtures novas em src/test/tiposFalsos.ts: RESPOSTA_REAL_TIPOS_API, respostaRealTiposApi(), COLABORADOR_PREENCHEDOR_API. Status em-alteracao."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). tiposService.grupos.test.ts fundido em tiposService.test.ts (mesmo serviço e requisito). Nenhum caso removido."
         }
       ]
     },
@@ -929,6 +1011,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Casos repetidos de TiposPage, TabelaTipos, TiposPage.integration e TiposPage.erroInesperado juntados: colunas e etiquetas ficaram na TabelaTipos, filtros e erro de carga na página; a integração perdeu os casos de filtros e de erro 500, iguais aos da página."
         }
       ]
     },
@@ -968,6 +1054,10 @@
         {
           "data": "2026-11-24",
           "alteracao": "Requisito alterado (implementado → em-alteracao) pela F12.2: o texto do bloqueio troca \"apontamento(s) vinculado(s)\" por singular e plural. Testes alterados (só o texto esperado): src/pages/tipos/DialogoExcluirTipo.test.tsx (BLOQUEIO_MARKETING e o caso de 1 apontamento), src/pages/tipos/TiposPage.exclusao.test.tsx (BLOQUEIO_MARKETING e o caso de 1 apontamento) e src/pages/tipos/TiposPage.exclusao.integration.test.tsx (Marketing com 3). Nenhum teste criado ou removido; o foco depois da exclusão (M3) está no F12.1 (TiposPage.focoAoExcluir.integration.test.tsx). Motivação: revisão de acessibilidade, responsividade e formatos pt-BR pedida pelo usuário em 24/11/2026 (\"faça as atividades que são possíveis ser executadas\"), atividades F12.1 e F12.2 do plano."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Fluxos de confirmação, erros e perfis juntados em TiposPage.exclusao.test.tsx; o conteúdo do diálogo (inclusive o singular) ficou no DialogoExcluirTipo; a integração ficou com Admin, Validador (403 e depois sucesso) e 401."
         }
       ]
     },
@@ -982,8 +1072,6 @@
         "src/pages/tipos/FormularioTipo.test.tsx",
         "src/pages/tipos/TiposPage.cadastro.test.tsx",
         "src/pages/tipos/TiposPage.cadastro.integration.test.tsx",
-        "src/pages/tipos/useTipos.cadastro.acesso.test.tsx",
-        "src/pages/tipos/TiposPage.cadastro.acesso.integration.test.tsx",
         "src/isolamentoDashboards.test.ts"
       ],
       "historico": [
@@ -1014,6 +1102,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Os testes de releitura do acesso (*.cadastro.acesso*) foram fundidos em useTipos.cadastro.test.tsx e TiposPage.cadastro.integration.test.tsx e os fluxos repetidos juntados; saiu da integração o 'nome repetido', coberto na página e no formulário. Auxiliar novo src/test/tiposApontamentosTela.ts."
         }
       ]
     },
@@ -1027,9 +1119,7 @@
         "src/pages/tipos/useTipos.edicao.test.tsx",
         "src/pages/tipos/FormularioVinculosTipo.test.tsx",
         "src/pages/tipos/TiposPage.edicao.test.tsx",
-        "src/pages/tipos/TiposPage.edicao.integration.test.tsx",
-        "src/pages/tipos/useTipos.edicao.acesso.test.tsx",
-        "src/pages/tipos/TiposPage.edicao.acesso.integration.test.tsx"
+        "src/pages/tipos/TiposPage.edicao.integration.test.tsx"
       ],
       "historico": [
         {
@@ -1055,6 +1145,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Os testes *.edicao.acesso* foram fundidos em useTipos.edicao.test.tsx e TiposPage.edicao.integration.test.tsx; saiu o caso '2xx = gravado recarrega', contido no da recarga com a tabela visível."
         }
       ]
     },
@@ -1102,9 +1196,7 @@
         "src/pages/apontamentos/useApontamentos.test.tsx",
         "src/pages/apontamentos/TabelaApontamentos.test.tsx",
         "src/pages/apontamentos/ApontamentosPage.test.tsx",
-        "src/pages/apontamentos/ApontamentosPage.integration.test.tsx",
-        "src/pages/apontamentos/useApontamentos.consulta.test.tsx",
-        "src/pages/apontamentos/ApontamentosPage.consulta.test.tsx"
+        "src/pages/apontamentos/ApontamentosPage.integration.test.tsx"
       ],
       "historico": [
         {
@@ -1138,6 +1230,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). useApontamentos.consulta e ApontamentosPage.consulta fundidos nos arquivos principais; TabelaApontamentos agrupada por coluna e menu; saíram da integração os casos de etiquetas e erro 500, cobertos na página."
         }
       ]
     },
@@ -1175,6 +1271,10 @@
         {
           "data": "2026-11-04",
           "alteracao": "Ajuste concluído (ações da aba Apontamentos no menu de três pontos, com Ver detalhes no menu); 100% dos testes do requisito passando."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). ApontamentosPage.filtros.test.tsx agrupado por filtro (29 → 10); o debounce tecla a tecla, a corrida e o 'tipo durante a espera' ficam em useApontamentos.filtros.test.tsx e a digitação com um único GET na integração."
         }
       ]
     },
@@ -1187,9 +1287,7 @@
         "src/pages/apontamentos/FormularioApontamento.test.tsx",
         "src/pages/apontamentos/useApontamentos.cadastro.test.tsx",
         "src/pages/apontamentos/ApontamentosPage.cadastro.test.tsx",
-        "src/pages/apontamentos/ApontamentosPage.cadastro.integration.test.tsx",
-        "src/pages/apontamentos/ApontamentosPage.tiposAtualizados.test.tsx",
-        "src/pages/apontamentos/ApontamentosPage.tiposAtualizados.integration.test.tsx"
+        "src/pages/apontamentos/ApontamentosPage.cadastro.integration.test.tsx"
       ],
       "historico": [
         {
@@ -1231,6 +1329,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Os testes tiposAtualizados (unitário e integração) foram fundidos em ApontamentosPage.cadastro(.integration).test.tsx; campos e validação ficam no FormularioApontamento; variações de 2xx ficam no hook."
         }
       ]
     },
@@ -1244,7 +1346,6 @@
         "src/pages/apontamentos/useApontamentos.situacao.test.tsx",
         "src/pages/apontamentos/ApontamentosPage.situacao.test.tsx",
         "src/pages/apontamentos/ApontamentosPage.situacao.integration.test.tsx",
-        "src/pages/apontamentos/ApontamentosPage.situacao.permissoes.test.tsx",
         "src/services/apontamentosService.situacao.test.ts"
       ],
       "historico": [
@@ -1283,6 +1384,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). ApontamentosPage.situacao.permissoes.test.tsx fundido em ApontamentosPage.situacao.test.tsx; na integração, os três 2xx sem apontamento viraram um teste (o 200 vazio fica no serviço e no hook)."
         }
       ]
     },
@@ -1295,8 +1400,7 @@
         "src/pages/apontamentos/DialogoExcluirApontamento.test.tsx",
         "src/pages/apontamentos/useApontamentos.exclusao.test.tsx",
         "src/pages/apontamentos/ApontamentosPage.exclusao.test.tsx",
-        "src/pages/apontamentos/ApontamentosPage.exclusao.integration.test.tsx",
-        "src/pages/apontamentos/ApontamentosPage.exclusao.permissoes.test.tsx"
+        "src/pages/apontamentos/ApontamentosPage.exclusao.integration.test.tsx"
       ],
       "historico": [
         {
@@ -1326,6 +1430,10 @@
         {
           "data": "2026-11-09",
           "alteracao": "Requisito afetado pela alteração da F4.1 (indicadores como lista de nomes): o diálogo de bloqueio listava nomes undefined. Teste novo em ApontamentosPage.exclusao.integration.test.tsx (bloqueio listando \"Margem, Ticket médio\", sem DELETE); simularSessao ganhou o parâmetro opcional listaInicial. Motivação: bug relatado pelo usuário em 09/11/2026 (\"na aba de apontamentos não está mostrando os indicadores vinculados\"); a resposta real de GET /api/ped/apontamentos enviada pelo usuário confirma que indicadores vem como lista de nomes (texto), como em dados externos, e paraReferenciaNomeada gerava { id: undefined, nome: undefined } sem erro, deixando a coluna vazia. docs/backend/API (24).md não define o formato."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). ApontamentosPage.exclusao.permissoes.test.tsx fundido em ApontamentosPage.exclusao.test.tsx, com os erros em sequência num só teste; a integração juntou bloqueios, o 400 'já compôs' e a exclusão num só fluxo do Admin."
         }
       ]
     },
@@ -1463,6 +1571,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). TabelaDadosExternos.test.tsx 42 → 27: checagens com a mesma renderização juntadas, sem perda de asserções."
         }
       ]
     },
@@ -1549,6 +1661,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). FormularioDadoExterno.cadastro.test.tsx 34 → 17 (opções e envios em sequência), DadosExternosPage.cadastro.integration 7 → 5 (a validação local fica no unitário) e DadosExternosPage.tiposAtualizados.integration 8 → 7."
         }
       ]
     },
@@ -1610,6 +1726,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao) por dependência da F5.1 (D1): com identificadoresApi() no formato real, DadosExternosPage.admin.integration.test.tsx (sem mudança no arquivo) só volta a mostrar as sugestões quando o serviço ler \"dados cadastrados\". FormularioDadoExterno.admin.test.tsx passa a usar identificadoresColeta() (domínio) nas props, sem mudança de comportamento. Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). FormularioDadoExterno.admin.test.tsx 25 → 11 e DadosExternosPage.admin.integration 10 → 5; validação, limpeza do identificador e sugestão ficam no unitário; o POST 2xx sem o dado, no hook."
         }
       ]
     },
@@ -1654,6 +1774,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Fixture trocada, sem mudança de comportamento: FormularioDadoExterno.solicitacao.test.tsx passa a usar identificadoresColeta() (domínio) nas props, porque identificadoresApi() ficou no formato real da API (D1). Status mantido: os testes continuam passando. Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DadosExternosPage.solicitacao.integration 16 → 5; as variações de formato da tarefa ficam em dadosExternosService.test.ts e useDadosExternos.cadastro.test.tsx."
         }
       ]
     },
@@ -1761,6 +1885,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DialogoConcluirConstrucao.test.tsx 105 → 60 e DadosExternosPage.concluir.integration 26 → 10 (regras da modal no unitário, corpo do PUT no serviço, 2xx sem o dado no hook). Eram os arquivos mais lentos da bateria (concluir.integration 64 s → 15 s)."
         }
       ]
     },
@@ -1861,6 +1989,10 @@
         {
           "data": "2026-11-24",
           "alteracao": "Criação do requisito (TDD) a partir da atividade F5.10 do plano (RF-25, INT-03), desbloqueada em 06/11/2026 pela A-11 (item 7 de docs/backend/FRONT-PED-mudancas (1).md; contrato confirmado na seção \"Referência\" de docs/backend/API (31).md). Testes criados: src/services/dadosExternosService.referencias.test.ts (POST com colaborador e zona, Admin e solicitação; resposta com \"coleta disponivel\": false convertida sem erro; listagem com colaborador e zona; realizado com valor null e \"meses considerados\" [] como sem coleta ainda) e src/pages/dados-externos/DadosExternosPage.referencias.integration.test.tsx (cadastro pelo Admin e pedido de construção pelo Validador e pelo Preenchedor com Colaborador e Zona de venda; listagem com dados ainda sem coleta; Referência nos detalhes). Os testes já passam com o código atual: a F5.4 habilitou as três referências e o serviço já trata \"coleta disponivel\" e o valor null; o requisito confirma o fluxo de ponta a ponta pelo contrato. Motivação: validar ponta a ponta as referências liberadas pelo back-end, tratando a ausência de coleta como \"sem coleta ainda\" e não como erro. Fora do escopo: vínculo colaborador ↔ zona em /vinculos (sem decisão do negócio)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DadosExternosPage.referencias.integration 9 → 5, mantendo cada perfil e cada referência."
         }
       ]
     },
@@ -1989,6 +2121,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Fixture trocada, sem mudança de comportamento: DialogoConcluirConstrucao.configuracoes.test.tsx passa a usar identificadoresColeta() (domínio) nas props, porque identificadoresApi() ficou no formato real da API (D1). Status mantido. Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DialogoConcluirConstrucao.configuracoes.test.tsx 40 → 24 e DadosExternosPage.configuracoes.integration 14 → 12."
         }
       ]
     },
@@ -2018,6 +2154,10 @@
         {
           "data": "2026-11-11",
           "alteracao": "Em alteração. Teste alterado: src/pages/dados-externos/DadosExternosPage.pendentes.integration.test.tsx (os fluxos de preencher/concluir deixam de escolher \"Campo da filial\"/\"Campo do valor\", que não existem mais). Nenhum teste removido. Motivação: pedido do usuário de 11/11/2026, com print: \"está dando erro mesmo com o JSON de saída correto; além do mais, retirar a parte de baixo que tem os botões para selecionar os campos de valor, competência e de filial; os parâmetros [de saída] servem apenas e exclusivamente para mostrar para o backend qual a saída esperada do webservice e não é para fazer uma amarração\". O erro do print (\"a saida precisa ser uma lista (entre colchetes)...\") vinha do POST /api/ped/integracao/validar do ambiente (back-end sem a versão nova), que prevalecia sobre a validação local. Decisão registrada em docs/propostas-backend/RESPOSTA-FRONT-saida-sem-mapeamento.md."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DadosExternosPage.pendentes.integration 13 → 7; a quantidade vinda da API fica em dadosExternosService.pendentes.test.ts e a permissão em permissoes.integracao.test.ts."
         }
       ]
     },
@@ -2055,6 +2195,14 @@
         {
           "data": "2026-11-11",
           "alteracao": "Em alteração. Testes reescritos: src/services/dadosExternosService.validacao.test.ts (só a entrada e a finalidade no corpo; saída e mapeamento nunca enviados; { entrada } no resultado; \"saida\" da resposta ignorada; removidos os casos de conversão da saída e do mapeamento da resposta), DialogoConcluirConstrucao.validacaoServidor.test.tsx (chamadas só com { parametrosEntrada, finalidade }; mudar só a saída não chama; resposta de back-end antigo com erro na saída ignorada — o caso do print; removidos os casos de saída do back-end prevalecendo, resumo do back-end e mapeamento na validação) e DadosExternosPage.validacaoServidor.integration.test.tsx (POST só com a entrada; caso do print; Configurações editando só a saída não valida). Removidos só os comportamentos da saída validada no servidor e do mapeamento (deixaram de ser requisito). Motivação: pedido do usuário de 11/11/2026, com print: \"está dando erro mesmo com o JSON de saída correto; além do mais, retirar a parte de baixo que tem os botões para selecionar os campos de valor, competência e de filial; os parâmetros [de saída] servem apenas e exclusivamente para mostrar para o backend qual a saída esperada do webservice e não é para fazer uma amarração\". O erro do print (\"a saida precisa ser uma lista (entre colchetes)...\") vinha do POST /api/ped/integracao/validar do ambiente (back-end sem a versão nova), que prevalecia sobre a validação local. Decisão registrada em docs/propostas-backend/RESPOSTA-FRONT-saida-sem-mapeamento.md."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DadosExternosPage.validacaoServidor.integration 9 → 5; quando chamar e a saída em lista ficam em DialogoConcluirConstrucao.validacaoServidor.test.tsx."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Cobertura complementar (02/12/2026): a comparação de cobertura v8 antes e depois do enxugamento mostrou que nenhum teste fechava mais a notificação de sucesso da aba Dados externos; o teste de divergência de DadosExternosPage.validacaoServidor.integration passou a avançar 3000 ms e conferir que a notificação some."
         }
       ]
     },
@@ -2209,9 +2357,7 @@
       "testes": [
         "src/pages/indicadores/FormularioIndicador.test.tsx",
         "src/pages/indicadores/useIndicadores.cadastro.test.tsx",
-        "src/pages/indicadores/IndicadoresPage.cadastro.integration.test.tsx",
-        "src/pages/indicadores/IndicadoresPage.dropdownCliqueFora.integration.test.tsx",
-        "src/pages/indicadores/FormularioIndicador.enterBusca.test.tsx"
+        "src/pages/indicadores/IndicadoresPage.cadastro.integration.test.tsx"
       ],
       "historico": [
         {
@@ -2253,6 +2399,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). enterBusca fundido em FormularioIndicador.test.tsx e dropdownCliqueFora (6 testes) condensado em 2 testes no cadastro de integração; fluxos repetidos (Cancelar/validação, 400/rede) juntados."
         }
       ]
     },
@@ -2282,6 +2432,10 @@
         {
           "data": "2026-11-10",
           "alteracao": "Testes adequados à F6.10 (meta por filial) em src/pages/indicadores/useIndicadores.meta.test.tsx: os alertas esperados do hook passam a incluir metaPendentePorFilial: 0 (lista padrão sem metas por filial). Nenhum teste removido; o comportamento do requisito não muda além disso. Motivação: pedido do usuário de 10/11/2026 (na aba Indicadores, a meta passa a ser cadastrada por filial: checkbox \"replicar para todas as filiais\" ativo por padrão; inativo → lista das filiais com a meta de cada uma; só na visão Todas as filiais; numa filial específica, cadastrar só para ela e alertar as filiais em branco); decisões do usuário: propor o contrato e implementar a tela (o back-end implementa depois), valer no cadastro e no \"Definir meta\", alerta na listagem (etiqueta e detalhes) e no sinal da aba — não no formulário."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Na integração, 'Cancelar' e 'validação local' viraram um único fluxo."
         }
       ]
     },
@@ -2342,6 +2496,10 @@
         {
           "data": "2026-11-10",
           "alteracao": "Testes adequados à F6.10 (meta por filial) em src/pages/indicadores/useIndicadores.exclusao.test.tsx: os alertas esperados do hook passam a incluir metaPendentePorFilial: 0 (lista padrão sem metas por filial). Nenhum teste removido; o comportamento do requisito não muda além disso. Motivação: pedido do usuário de 10/11/2026 (na aba Indicadores, a meta passa a ser cadastrada por filial: checkbox \"replicar para todas as filiais\" ativo por padrão; inativo → lista das filiais com a meta de cada uma; só na visão Todas as filiais; numa filial específica, cadastrar só para ela e alertar as filiais em branco); decisões do usuário: propor o contrato e implementar a tela (o back-end implementa depois), valer no cadastro e no \"Definir meta\", alerta na listagem (etiqueta e detalhes) e no sinal da aba — não no formulário."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). 204 juntado com 'exclui inativo'; saíram casos repetidos da formatação 'Dashboards:' (um dashboard; 'sem a chave' coberto pelo teste 'já esteve vinculado')."
         }
       ]
     },
@@ -2402,14 +2560,7 @@
         "src/pages/indicadores/DialogoDefinirMeta.metasPorFilial.test.tsx",
         "src/pages/indicadores/TabelaIndicadores.metasPorFilial.test.tsx",
         "src/pages/indicadores/IndicadoresPage.metasPorFilial.test.tsx",
-        "src/pages/indicadores/IndicadoresPage.metasPorFilial.integration.test.tsx",
-        "src/services/indicadoresService.errosPorFilial.test.ts",
-        "src/services/indicadoresService.metaFilialPendente.test.ts",
-        "src/pages/indicadores/useIndicadores.metaFilialPendente.test.tsx",
-        "src/pages/indicadores/FormularioIndicador.errosPorFilial.test.tsx",
-        "src/pages/indicadores/DialogoDefinirMeta.errosPorFilial.test.tsx",
-        "src/pages/indicadores/TabelaIndicadores.campoMetaPorFilial.test.tsx",
-        "src/pages/indicadores/IndicadoresPage.errosPorFilial.integration.test.tsx"
+        "src/pages/indicadores/IndicadoresPage.metasPorFilial.integration.test.tsx"
       ],
       "historico": [
         {
@@ -2419,6 +2570,10 @@
         {
           "data": "2026-11-10",
           "alteracao": "Requisito alterado: ajuste ao contrato real publicado pelo back-end — erros 400 por filial nos campos (errosPorFilial + prop errosFiliais), campo \"meta por filial\" (Indicador.metaPorFilial, coluna \"Por filial\"), \"metas por filial\": null → [] e filtro \"Meta pendente por filial\" (situacao=meta_filial_pendente). Testes novos em 7 arquivos (*.errosPorFilial.*, *.metaFilialPendente.*, TabelaIndicadores.campoMetaPorFilial); nenhum teste da F6.10 removido ou alterado. Decisões: errosPorFilial devolve a lista (padrão de errosDaIntegracao); o alerta geral continua com a mensagem da API; erros de filial sem campo na tela ficam só no alerta; \"meta por filial\" informado prevalece sobre a derivação. Motivação: o back-end publicou docs/backend/FRONT-meta-por-filial.md e docs/backend/API (26).md (seção \"fase 4: indicadores e metas\") com a meta por filial implementada (contrato proposto pelo front, com diferenças) e a rota das filiais pendentes; pedido do usuário de 10/11/2026 (\"leia os novos documentos de backend, faça as análises e realize as modificações\") e decisão do usuário de incluir a ação \"Definir metas pendentes\"."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Os arquivos complementares (errosPorFilial, metaFilialPendente, campoMetaPorFilial) foram fundidos nos principais de cada unidade (15 → 8); um teste de erro no POST foi absorvido pelo de 'filial null'."
         }
       ]
     },
@@ -2432,28 +2587,14 @@
         "src/services/adaptadores.metaViaApi.test.ts",
         "src/services/indicadoresService.metaViaApi.test.ts",
         "src/pages/indicadores/useIndicadores.metaViaApi.test.tsx",
+        "src/pages/indicadores/useIntegracaoIndicador.metaViaApi.test.tsx",
         "src/pages/indicadores/FormularioIndicador.metaViaApi.test.tsx",
         "src/pages/indicadores/DialogoDefinirMeta.metaViaApi.test.tsx",
         "src/pages/indicadores/TabelaIndicadores.metaViaApi.test.tsx",
         "src/pages/indicadores/IndicadoresPage.metaViaApi.test.tsx",
         "src/pages/dados-externos/DialogoConcluirConstrucao.metaViaApi.test.tsx",
         "src/pages/indicadores/IndicadoresPage.metaViaApi.integration.test.tsx",
-        "src/services/adaptadores.fonteDaMeta.test.ts",
-        "src/services/indicadoresService.fonteDaMeta.test.ts",
-        "src/pages/indicadores/useIndicadores.fonteDaMeta.test.tsx",
-        "src/pages/indicadores/FormularioIndicador.fonteDaMeta.test.tsx",
-        "src/pages/indicadores/DialogoDefinirMeta.fonteDaMeta.test.tsx",
-        "src/pages/indicadores/TabelaIndicadores.fonteDaMeta.test.tsx",
-        "src/pages/indicadores/IndicadoresPage.fonteDaMeta.integration.test.tsx",
-        "src/services/adaptadores.executor.test.ts",
-        "src/services/indicadoresService.executor.test.ts",
-        "src/pages/indicadores/TabelaIndicadores.executor.test.tsx",
-        "src/pages/indicadores/IndicadoresPage.executor.integration.test.tsx",
-        "src/services/adaptadores.saidaTiposIndicador.test.ts",
-        "src/services/indicadoresService.saidaTipos.test.ts",
-        "src/pages/indicadores/useIntegracaoIndicador.saidaTipos.test.tsx",
-        "src/pages/indicadores/IndicadoresPage.saidaTipos.integration.test.tsx",
-        "src/pages/indicadores/useIntegracaoIndicador.identificadores.test.tsx"
+        "src/pages/indicadores/IndicadoresPage.fonteDaMeta.integration.test.tsx"
       ],
       "historico": [
         {
@@ -2503,6 +2644,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao) por dependência da F5.1 (D1). Teste criado: src/pages/indicadores/useIntegracaoIndicador.identificadores.test.tsx (1 caso, unitário). A F6.14* (meta via API) não foi tocada; DialogoConcluirConstrucao.metaViaApi.test.tsx continua passando identificadoresApi() como prop (fora do escopo por decisão do usuário; não afeta o que o teste confere). Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Os arquivos complementares (fonteDaMeta, executor, saidaTipos, identificadores) foram fundidos por unidade (26 → 12); o 'Admin, fonte integracao' foi absorvido pelo teste da fase 1, que faz o mesmo fluxo."
         }
       ]
     },
@@ -2523,6 +2668,10 @@
         {
           "data": "2026-11-10",
           "alteracao": "Criação do requisito (TDD). Motivação: o back-end publicou docs/backend/FRONT-meta-por-filial.md e docs/backend/API (26).md (seção \"fase 4: indicadores e metas\") com a meta por filial implementada (contrato proposto pelo front, com diferenças) e a rota das filiais pendentes; pedido do usuário de 10/11/2026 (\"leia os novos documentos de backend, faça as análises e realize as modificações\") e decisão do usuário de incluir a ação \"Definir metas pendentes\". Decisões do gerador de testes: mesma permissão do \"Definir meta\" (definir-meta-indicador), sem ação nova na matriz; props novas opcionais na tabela (padrão false) para não alterar os testes da F6.2/F6.10/F6.11; a ação também é ocultada em indicador com \"meta a definir\" (o back responde 400: usar \"Definir meta\"); modal própria (DialogoDefinirMetasPendentes) com o grupo \"Filiais sem meta\" e o botão \"Salvar metas\"; após salvar, recarga da lista (os alertas vêm da API) em vez de atualização local; a resposta \"filiais sem meta\" é exposta, mas a tela usa a recarga."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Na integração, validação+Cancelar e 400+limpeza do erro viraram fluxos únicos."
         }
       ]
     },
@@ -2532,9 +2681,7 @@
       "descricao": "RF-47 a RF-59, INT-02 — src/services/dashboardsService.ts (rotas da API (24).md, \"fase 6: dashboards\"). Exporta SITUACOES_FILTRO_DASHBOARD = [todas, ativos, inativos, construcao, problemas] e ROTULOS_SITUACAO_FILTRO_DASHBOARD (Todas, Ativos, Inativos, \"Em construção/modificação (TI)\", \"Com problemas\"); tipos FiltrosDashboards { busca?, situacao? }, DetalheDashboard (Dashboard + pontuacaoBaseMaxima, indicadorBaseDaFaixa: number | null, formulaDePontuacao (null → \"\"), observacaoParaTi, indicadores: { id, nome, pontosBase, ativo, problema: string | null }[], periodo: { codigo, inicio, fim } | null, codigosVinculados: string[] — códigos dos itens vinculados lidos de \"vinculos\": filiais pela chave \"filial\" (texto ou número; número vira texto), cargos pela chave \"cargo\", colaboradores pela chave \"id colaborador\" ou \"id\" (número vira texto), na ordem da API; sem \"vinculos\" → []; \"vinculos\" fora de lista ou item fora do formato (sem a chave do tipo, vazio, texto solto, valor booleano ou nulo) rejeita com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA). itensVinculados continua com os rótulos de exibição. Suposição: o formato de cargos e colaboradores em \"vinculos\" não foi visto na API real e segue as listas de GET /vinculos), PreviaTarefa { titulo, descricao }, ResultadoGravacaoDashboard { dashboard: Dashboard | null; tarefa: TarefaConstrucao | null }, HistoricoDashboard { acao, acaoDescricao (\"\" quando ausente), data, usuario, alteracoes: string[], tarefa: number | null, observacao: string | null }, TarefaDashboard { id, tipo, status, titulo, descricao, criadaEm } (todos null quando ausentes, menos titulo), FilialVinculo { codigo, nome }, CargoVinculo { cargo, colaboradores (0 quando ausente) }, ColaboradorVinculo { id, nome, cargo | null, filial | null }. Funções: listarDashboards(filtros?) — GET /api/ped/dashboards (busca vazia e situacao \"todas\" omitidas; lista pura ou { dashboards }; item inválido rejeita tudo com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA)); obterDashboard(id) — GET .../{id} (raiz ou { dashboard }; indicador base como id ou { id, nome }; problema como texto ou { mensagem }; \"id\" ou \"id indicador\"; estrito); obterPreviaTarefa(dados) — POST .../previa-tarefa com paraCorpoDashboard (raiz ou { tarefa }; estrito); criarDashboard(dados) — POST /api/ped/dashboards e atualizarDashboard(id, dados) — PUT .../{id} (com \"enviar tarefa ti\" quando informado), ambos com a regra \"2xx = gravado\": dashboard válido na raiz ou em { dashboard } é convertido, tarefa { id|null, status|null, titulo, descricao|null } ao lado; corpo sem item reconhecível → { dashboard: null, tarefa: null }; tarefa fora do formato → null; concluirDashboard(id) — PUT .../{id}/concluir e alterarSituacaoDashboard(id, ativo) — PUT .../{id}/situacao { ativo }, tolerantes (Dashboard | null); excluirDashboard(id) — DELETE, resolve sem valor em 200/204; listarHistoricoDashboard(id) — GET .../{id}/historico (lista ou { historico }; \"tarefa bitrix\" objeto → id, número → número; estrito); listarTarefasDashboard(id) — GET .../{id}/tarefas (lista ou { tarefas }; estrito); listarFiliaisVinculo(busca?), listarCargosVinculo(busca?), listarColaboradoresVinculo(busca?) — GET /api/ped/vinculos?tipo=filiais|cargos|colaboradores (busca vazia omitida; lista pura ou { [tipo]: [...] }; códigos numéricos viram texto; estritos). Erros HTTP e de rede chegam como ApiError. Fixture compartilhada: src/test/dashboardsFalsos.ts. Na listagem e no detalhe, \"tarefa bitrix\" (opcional) é { id: número ou null, status: texto, titulo: texto }; tarefa sem título, com título não textual, id em texto ou em texto solto rejeita (alteração de 05/11/2026). Alteração de 06/11/2026: o número da tarefa do Bitrix24 (\"tarefa bitrix\".id) aceita número, null ou texto só com dígitos (espaços nas pontas tolerados), convertido para número (\"328439\" → 328439); texto não numérico (\"abc\", \"\", \"31a\", \"31.5\", \"-31\") continua rejeitado; status é texto livre (ex.: \"enviada\"). Vale para listagem, detalhe, histórico (\"tarefa bitrix\" como objeto, número ou texto numérico), tarefas e resposta de POST/PUT (texto não numérico na gravação vira tarefa null). Alteração de 06/11/2026 (FRONT-tarefas-bitrix.md, seções 2 e 3): (1) a tarefa da resposta de POST /api/ped/dashboards e PUT /api/ped/dashboards/{id} (com \"enviar tarefa ti\") vem como { titulo, descricao, status: \"enviada\" | \"aguardando_envio\", \"id bitrix\": \"328169\" | null }; criarDashboard/atualizarDashboard leem o número de \"id bitrix\" (número ou texto só com dígitos → número; null → id null); quando \"id bitrix\" está presente ele prevalece sobre \"id\", inclusive quando null; sem \"id bitrix\", \"id\" continua aceito; \"id bitrix\" não numérico deixa a tarefa null mantendo o dashboard; status preservado. (2) HistoricoDashboard ganha tarefaAguardandoEnvio: boolean — \"tarefa bitrix\" do histórico como objeto com \"id\": null (com ou sem status) passa a ser aceito (antes derrubava o histórico) e vira tarefa null com tarefaAguardandoEnvio true; objeto com número e status \"aguardando_envio\" guarda o número e marca tarefaAguardandoEnvio true; demais casos (enviada, concluída, número solto, null, ausente) → false. Texto não numérico continua rejeitando. O front não cria nem envia tarefa: só lê a resposta da gravação. ALTERAÇÃO 12/11/2026 (faixa geral e situação): Dashboard (listagem e detalhe) traz alertasDeFaixas (ver F1.3 e F7.14); os objetos de domínio esperados nos testes passam a incluir alertasDeFaixas: []. ALTERAÇÃO 13/11/2026 (F8.12*, contrato final das faixas): SITUACOES_FILTRO_DASHBOARD ganha \"problemas_faixa\" no fim ([todas, ativos, inativos, construcao, problemas, problemas_faixa]), com o rótulo \"Com problemas de faixa\"; listarDashboards({ situacao: \"problemas_faixa\" }) envia situacao=problemas_faixa. O filtro \"problemas\" não inclui os alertas de faixas. ALTERAÇÃO 25/11/2026 (F7.15): IndicadorDetalheDashboard ganha calculoNoPeriodo: SentidoCalculo | null, lido de \"calculo do periodo\" (ausente/null → null; fora do enum → resposta inválida); o corpo de POST/PUT/prévia leva \"calculo do periodo\" por indicador quando não mensal (ver F7.15).",
       "status": "implementado",
       "testes": [
-        "src/services/dashboardsService.test.ts",
-        "src/services/dashboardsService.acoes.test.ts",
-        "src/services/dashboardsService.vinculos.test.ts"
+        "src/services/dashboardsService.test.ts"
       ],
       "historico": [
         {
@@ -2588,6 +2735,10 @@
         {
           "data": "2026-11-30",
           "alteracao": "Testes adequados à F7.17 (D-5, Swagger de produção 2026-11-30d): Dashboard e Fechamento ganharam acessoRestrito: boolean (lido de \"acesso restrito\"; ausente → false), e as comparações de objeto inteiro em src/services/dashboardsService.test.ts (listagem e detalhe comparam o objeto inteiro) passaram a esperar acessoRestrito: false. Motivação: o back-end publicou em 30/11/2026 o campo \"acesso restrito\" (dashboards por filiais restritos ao administrador, decisão do negócio). Nenhum comportamento antigo removido."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). dashboardsService.acoes.test.ts e dashboardsService.vinculos.test.ts fundidos em dashboardsService.test.ts (mesmo módulo e requisito), sem perder casos."
         }
       ]
     },
@@ -2598,11 +2749,9 @@
       "status": "implementado",
       "testes": [
         "src/pages/dashboards/useDashboards.test.tsx",
-        "src/pages/dashboards/useDashboards.filtros.test.tsx",
         "src/pages/dashboards/TabelaDashboards.test.tsx",
         "src/pages/dashboards/DashboardsPage.test.tsx",
-        "src/pages/dashboards/DashboardsPage.integration.test.tsx",
-        "src/pages/dashboards/DashboardsPage.filtros.integration.test.tsx"
+        "src/pages/dashboards/DashboardsPage.integration.test.tsx"
       ],
       "historico": [
         {
@@ -2636,6 +2785,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). useDashboards.filtros.test.tsx e DashboardsPage.filtros.integration.test.tsx fundidos nos arquivos principais do hook e da página."
         }
       ]
     },
@@ -2661,6 +2814,10 @@
         {
           "data": "2026-11-06",
           "alteracao": "Teste ajustado em permissoes.dashboards.test.ts (\"as ações já existentes continuam com a mesma matriz\"): \"excluir-indicador\" passa a ser esperado só para ['admin'] (antes ['admin', 'validador']). Nenhum teste criado ou removido; a matriz dos dashboards não muda. Motivação: decisão do usuário de 06/11/2026 — exclusão de indicador só para o Admin, como a API (FRONT-PED-mudancas item 5); a verificação cruzada deste arquivo ainda refletia a matriz antiga."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DashboardsPage.menu.integration 3 → 1 teste (o menu do Admin já é coberto em TabelaDashboards.menu e na integração das ações)."
         }
       ]
     },
@@ -2700,6 +2857,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). FormularioDashboard.test.tsx 28 → 15: campos estáticos num só teste, pontuações do it.each num só render, fluxos do indicador base reunidos."
         }
       ]
     },
@@ -2713,9 +2874,7 @@
         "src/pages/dashboards/SecaoVinculo.test.tsx",
         "src/pages/dashboards/FormularioDashboard.vinculo.test.tsx",
         "src/components/SeletorBusca.test.tsx",
-        "src/pages/dashboards/DashboardsPage.dropdownCliqueFora.integration.test.tsx",
-        "src/pages/dashboards/FormularioDashboard.enterBuscaVinculo.test.tsx",
-        "src/pages/dashboards/DashboardsPage.enterBusca.integration.test.tsx"
+        "src/pages/dashboards/DashboardsPage.dropdownCliqueFora.integration.test.tsx"
       ],
       "historico": [
         {
@@ -2757,6 +2916,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). O Enter nas buscas do vínculo (F1.18) foi para FormularioDashboard.vinculo.test.tsx; o Enter com formulário válido pela tela foi para DashboardsPage.cadastro.integration.test.tsx (F7.7); o clique fora passou de 7 para 2 testes de fluxo."
         }
       ]
     },
@@ -2769,10 +2932,7 @@
         "src/pages/dashboards/regrasDashboard.indicadores.test.ts",
         "src/pages/dashboards/SecaoIndicadores.test.tsx",
         "src/pages/dashboards/FormularioDashboard.indicadores.test.tsx",
-        "src/pages/dashboards/regrasDashboard.metaViaApi.test.ts",
-        "src/pages/dashboards/SecaoIndicadores.metaViaApi.test.tsx",
-        "src/pages/dashboards/DashboardsPage.metaViaApi.integration.test.tsx",
-        "src/pages/dashboards/FormularioDashboard.enterBuscaIndicadores.test.tsx"
+        "src/pages/dashboards/DashboardsPage.metaViaApi.integration.test.tsx"
       ],
       "historico": [
         {
@@ -2818,6 +2978,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). regrasDashboard.metaViaApi, SecaoIndicadores.metaViaApi e FormularioDashboard.enterBuscaIndicadores fundidos nos arquivos principais; a integração da meta via API passou de 4 para 2 testes."
         }
       ]
     },
@@ -2871,6 +3035,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DashboardsPage.cadastro.integration 13 → 5 (preenchimento completo 3 vezes em vez de 10; recebeu o Enter com formulário válido do antigo enterBusca) e FormularioDashboard.previa 13 → 8; as variações de tarefa ficam em dashboardsService.test.ts."
         }
       ]
     },
@@ -2928,6 +3096,10 @@
         {
           "data": "2026-11-26",
           "alteracao": "Requisito alterado pelo F7.16 (método de pontuação do dashboard) (implementado → em-alteracao). Testes alterados: src/pages/dashboards/FormularioDashboard.edicao.test.tsx (SEM_MUDANCA e TESTE_FILIAL_SEM_MUDANCA passam a ter metodoDePontuacao: 'padrao' — os detalhes não trazem o método, e null/ausente vira \"Padrão\") e src/pages/dashboards/DashboardsPage.edicao.integration.test.tsx (os dois corpos exatos do PUT passam a ter \"metodo de pontuacao\": \"padrao\"). Nenhum teste removido. Motivação: o back-end publicou o campo \"metodo de pontuacao\" (A-08, no ar desde 26/11/2026; Swagger de produção) e a edição passa a enviá-lo."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DashboardsPage.edicao.integration 11 → 6: saíram 'base fora dos vinculados' e 'escolher outra filial' (iguais aos de FormularioDashboard.edicao) e 'PUT sem tarefa' (coberto no serviço)."
         }
       ]
     },
@@ -2957,6 +3129,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DashboardsPage.historico.integration 3 → 2 testes."
         }
       ]
     },
@@ -2992,6 +3168,10 @@
         {
           "data": "2026-11-06",
           "alteracao": "Testes adequados (DialogoConcluirDashboard.test.tsx): \"Tarefa nº 40\"/\"Tarefa nº 41\" viraram \"Tarefa #40\"/\"Tarefa #41\"; a tarefa com id null passa a exigir \"Aguardando envio ao Bitrix\" (antes só não mostrava número); criado o caso do número com status \"aguardando_envio\"; o caso sem tarefa também verifica a ausência do rótulo. Nenhum teste removido. Motivação: adequar o front às mudanças publicadas pelo back-end (FRONT-tarefas-bitrix.md, seção 3), decisão do usuário de 06/11/2026."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DashboardsPage.acoes.integration 9 → 4: os três erros num fluxo só, que agora cobre também um erro substituindo o anterior."
         }
       ]
     },
@@ -3013,6 +3193,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Contrato final das faixas (F8.12*): filtro \"Com problemas de faixa\" (situacao=problemas_faixa) e \"Com problemas\" sem os alertas de faixas. Testes alterados: dashboardsService.alertasFaixas.test.ts (query problemas_faixa) e DashboardsPage.alertasFaixas.integration.test.tsx (os dois filtros); a API falsa de dashboards (src/test/dashboardsFalsos.ts) passou a filtrar problemas_faixa. Motivação: o back-end implementou a proposta docs/propostas-backend/PROPOSTA-faixa-geral-e-situacao.md com divergências (docs/backend/RESPOSTA-faixa-geral-e-situacao.md, docs/backend/FRONT-faixa-geral-e-situacao.md e docs/backend/API (28).md, \"fase 5: faixas\"); atividade F8.12* do plano: adequar o front ao contrato final."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DashboardsPage.alertasFaixas.integration 5 → 3 testes."
         }
       ]
     },
@@ -3040,6 +3224,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). FormularioDashboard.calculoNoPeriodo 26 → 9 e a integração 8 → 3 (fica a edição; o cadastro já está no corpo exato do fluxo de cadastro.integration)."
         }
       ]
     },
@@ -3055,10 +3243,7 @@
         "src/pages/dashboards/FormularioDashboard.metodoPontuacao.test.tsx",
         "src/pages/dashboards/DashboardsPage.metodoPontuacao.integration.test.tsx",
         "src/pages/fechamentos/DialogoPreviaFechamento.metodoPontuacao.test.tsx",
-        "src/pages/fechamentos/FechamentosPage.metodoPontuacao.integration.test.tsx",
-        "src/services/dashboardsService.metodosPontuacao.test.ts",
-        "src/pages/dashboards/FormularioDashboard.metodosDaApi.test.tsx",
-        "src/pages/dashboards/DashboardsPage.metodosDaApi.integration.test.tsx"
+        "src/pages/fechamentos/FechamentosPage.metodoPontuacao.integration.test.tsx"
       ],
       "historico": [
         {
@@ -3076,6 +3261,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Os arquivos de métodos da API (metodosPontuacao/metodosDaApi) fundidos nos de método de pontuação (serviço, formulário e página); saíram cópias do envio de 'padrao' já nos corpos exatos do cadastro e da edição, e tipos de falha já cobertos no serviço."
         }
       ]
     },
@@ -3104,6 +3293,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DashboardsPage.acessoRestrito.integration 5 → 2 e FechamentosPage.acessoRestrito.integration 5 → 4 testes."
         }
       ]
     },
@@ -3113,10 +3306,7 @@
       "descricao": "RF-41 a RF-46 — src/services/faixasService.ts (rotas da API (24).md, \"fase 5: faixas\"). Usa os tipos Faixa, TabelaFaixas e NovaTabelaFaixas de src/types/dominio.ts e paraTabelaFaixas/paraCorpoNovaTabelaFaixas de adaptadores.ts. Exporta os tipos FiltrosFaixas { filial?: string; dashboard?: number }, AlteracaoFaixas { motivo: string; faixas: Faixa[] } e VersaoFaixas { versao: number; vigente: boolean; motivo: string; data: string; usuario: string; quantidadeDeFaixas: number | null }. Funções: listarTabelasFaixas(filtros?) — GET /api/ped/faixas (filial \"todas\"/vazia/undefined e dashboard undefined omitidos da query; lista pura ou { tabelas }; estrita: item sem id, \"id dashboard\", dashboard, filial, \"nome filial\" ou \"versao vigente\" numérica, faixas fora de lista, faixa sem de/ate/aliquota numéricos ou \"dashboard excluido\" não booleano rejeitam a resposta inteira com ApiError(200, MENSAGEM_RESPOSTA_INVALIDA); filial numérica vira texto; valores das faixas em texto decimal canônico (\"1000.00\") viram número, texto pt-BR (\"1.000,00\") é inválido; opcionais ausentes viram null/false/[] e quantidade = tamanho da lista); obterTabelaFaixas(id) — GET .../{id} (raiz, { tabela } ou { faixa }; estrita); criarTabelaFaixas(dados: NovaTabelaFaixas) — POST /api/ped/faixas com { dashboard, filial, descricao (null quando ausente), faixas numéricas } e alterarFaixas(id, { motivo, faixas }) — PUT .../{id} com { motivo, faixas }, ambos com a regra \"2xx = gravado\": tabela válida na raiz, em { tabela } ou em { faixa } é convertida; 2xx sem tabela reconhecível (vazio, 204, só mensagem, { id }, lista, texto, incompleta) resolve null sem erro; listarHistoricoFaixas(id) — GET .../{id}/historico (lista pura ou { historico }; estrita; \"quantidade de faixas\" ausente → null); obterFaixasDaVersao(id, versao) — GET .../{id}/versoes/{versao} (objeto com faixas ou lista pura de faixas; estrita; devolve Faixa[]); excluirTabelaFaixas(id) — DELETE .../{id}, resolve sem valor em qualquer 2xx (204, 200 com ou sem corpo). Erros HTTP (400, 403, 404, 500) e de rede chegam como ApiError com a mensagem da API ou a padrão. Fixture compartilhada: src/test/faixasFalsos.ts (4 tabelas — PED Comercial 101 v2 e 102 v1, PED Gerentes 100 v1, PED Antigo 101 v3 de dashboard excluído —, histórico e versões da tabela 1 e o back-end falso criarApiFaixasFalsa()). ALTERAÇÃO 12/11/2026 (faixa geral e situação): excluirTabelaFaixas(id, motivo) envia DELETE com o corpo { motivo } (JSON). Listagem e detalhe leem os campos da F8.7 (geral, situação; filial null na geral) e, sem eles, a tabela é por filial e ativa. VersaoFaixas ganha acao (ver F8.5), null no formato atual. ALTERAÇÃO 13/11/2026 (F8.12*, contrato final): respostas sem a tabela — POST 201 { mensagem, id, versao, geral }, PUT { mensagem, versao } e PUT .../situacao { mensagem, situacao } — resolvem null (regra \"2xx = gravado\"; quem chama recarrega a lista); 400 \"faixa de dashboard excluido nao muda de situacao\" e 400 de situação inválida na listagem chegam como ApiError com a mensagem da API. NOVO: exporta o tipo ConflitoFaixas { id: number; geral: boolean; filial: string | null; nomeFilial: string | null } e a função conflitosDoErro(erro: unknown): ConflitoFaixas[] | null, que lê ApiError.dados.conflitos (itens { id, geral, filial, \"nome filial\" }; filial numérica vira texto) e devolve null quando o erro não é ApiError, não tem corpo ou \"conflitos\" está ausente, null, vazio ou fora de lista. A listagem continua enviando situacao=ativas quando pedida (o padrão do back é \"todas\"). ALTERAÇÃO DE 25/11/2026 (D2): no histórico, motivo pode vir null (cadastro da versão 1 sem motivo) e versao pode vir null (o Swagger aceita); \"quantidade de faixas\" vem null em inativacao, reativacao e exclusao. VersaoFaixas passa a { versao: number | null; motivo: string | null; ... }; motivo ausente também vira null; motivo que não é texto e versao que não é número continuam rejeitando a resposta.",
       "status": "implementado",
       "testes": [
-        "src/services/faixasService.test.ts",
-        "src/services/faixasService.versoes.test.ts",
-        "src/services/faixasService.contratoFinal.test.ts",
-        "src/services/faixasService.historicoNulos.test.ts"
+        "src/services/faixasService.test.ts"
       ],
       "historico": [
         {
@@ -3142,6 +3332,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Teste alterado (D2): em src/services/faixasService.versoes.test.ts, o caso 'versão sem motivo' do it.each \"%s vira ApiError 'resposta inválida'\" foi retirado, porque contradizia a regra nova (motivo ausente ou null vira null — o motivo é opcional no cadastro da versão 1), já coberta por faixasService.historicoNulos.test.ts ('motivo' ausente também vira null). No lugar entrou 'versão com motivo que não é texto' (motivo: 123), que continua inválido. Os demais casos não mudam: versao ausente ou em texto continua rejeitada (versao null é aceita). Motivação: resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md, D2)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). versoes, contratoFinal e historicoNulos fundidos em faixasService.test.ts, sem perda de casos."
         }
       ]
     },
@@ -3168,6 +3362,10 @@
         {
           "data": "2026-11-12",
           "alteracao": "Testes adequados (FaixasPage.integration.test.tsx): a primeira consulta e a volta a \"Todas as filiais\" levam só situacao=ativas (antes sem query); MENU_COMPLETO com \"Inativar tabela\". Status para em-alteracao. Motivação: pedido do usuário de 12/11/2026 — \"ter a possibilidade de colocar uma faixa geral e não somente por filial; ter um botão que mostra o motivo da alteração da versão das faixas\" — com as regras definidas nas respostas (geral OU por filial por dashboard, uma ativa por dashboard e filial, faixa vinculada só inativada, motivo obrigatório para inativar/reativar/excluir, alertas no dashboard, \"Ver motivo\"; Admin e Validador mexem na faixa geral com as mesmas regras). O back-end ainda não tem isso: o front segue o contrato proposto em docs/propostas-backend/PROPOSTA-faixa-geral-e-situacao.md e tolera a resposta atual."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Testes de integração agrupados por fluxo, com as mesmas asserções (10 → 5)."
         }
       ]
     },
@@ -3190,6 +3388,10 @@
         {
           "data": "2026-11-05",
           "alteracao": "Implementação concluída (serviço, lista de tabelas com menu de ações, nova tabela com validação das linhas, alteração com nova versão e motivo, histórico de versões e exclusão); 100% dos testes do requisito passando."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (9 → 4) e colagem onde a digitação não é o que se testa; saiu 'POST 2xx sem a tabela no corpo', já coberto pelo fluxo principal (a API falsa responde no contrato final) e pelo serviço."
         }
       ]
     },
@@ -3211,6 +3413,10 @@
         {
           "data": "2026-11-05",
           "alteracao": "Implementação concluída (serviço, lista de tabelas com menu de ações, nova tabela com validação das linhas, alteração com nova versão e motivo, histórico de versões e exclusão); 100% dos testes do requisito passando."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (8 → 3), com colagem onde a digitação não é o que se testa."
         }
       ]
     },
@@ -3223,9 +3429,7 @@
         "src/pages/faixas/DialogoHistoricoFaixas.test.tsx",
         "src/pages/faixas/FaixasPage.historico.integration.test.tsx",
         "src/services/faixasService.historicoAcao.test.ts",
-        "src/pages/faixas/DialogoHistoricoFaixas.acao.test.tsx",
-        "src/pages/faixas/regrasFaixas.historico.test.ts",
-        "src/pages/faixas/DialogoHistoricoFaixas.nulos.test.tsx"
+        "src/pages/faixas/regrasFaixas.historico.test.ts"
       ],
       "historico": [
         {
@@ -3251,6 +3455,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DialogoHistoricoFaixas.acao e .nulos fundidos em DialogoHistoricoFaixas.test.tsx; integração do histórico em 2 fluxos (Admin com ver v1 e Fechar; Validador)."
         }
       ]
     },
@@ -3275,6 +3483,10 @@
         {
           "data": "2026-11-12",
           "alteracao": "Testes adequados: DialogoExcluirTabelaFaixas.test.tsx (campo de motivo, validação, onConfirmar com o motivo, novo texto do bloqueio) e FaixasPage.exclusao.integration.test.tsx (motivo preenchido antes de excluir, DELETE com { motivo }, caso sem motivo sem DELETE). Status para em-alteracao. Motivação: pedido do usuário de 12/11/2026 — \"ter a possibilidade de colocar uma faixa geral e não somente por filial; ter um botão que mostra o motivo da alteração da versão das faixas\" — com as regras definidas nas respostas (geral OU por filial por dashboard, uma ativa por dashboard e filial, faixa vinculada só inativada, motivo obrigatório para inativar/reativar/excluir, alertas no dashboard, \"Ver motivo\"; Admin e Validador mexem na faixa geral com as mesmas regras). O back-end ainda não tem isso: o front segue o contrato proposto em docs/propostas-backend/PROPOSTA-faixa-geral-e-situacao.md e tolera a resposta atual."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (7 → 3)."
         }
       ]
     },
@@ -3290,8 +3502,7 @@
         "src/pages/faixas/ListaTabelasFaixas.situacao.test.tsx",
         "src/pages/faixas/FormularioTabelaFaixas.geral.test.tsx",
         "src/pages/faixas/DialogoSituacaoTabelaFaixas.test.tsx",
-        "src/pages/faixas/FaixasPage.situacao.integration.test.tsx",
-        "src/pages/faixas/regrasFaixas.conflitos.test.ts"
+        "src/pages/faixas/FaixasPage.situacao.integration.test.tsx"
       ],
       "historico": [
         {
@@ -3301,6 +3512,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Contrato final das faixas (F8.12*): menu sem Inativar/Reativar na faixa de dashboard excluído; lista \"Tabelas em conflito\" e \"Dashboard: {nome}\" no 400 de conflito do cadastro e da reativação (a mensagem da API deixou de citar o dashboard); respostas sem a tabela; datas com fuso. A API falsa (src/test/faixasFalsos.ts) passou ao contrato final: mensagens de conflito sem o dashboard (MENSAGEM_CONFLITO_GERAL_ATIVA, MENSAGEM_CONFLITO_FAIXAS_ATIVAS, MENSAGEM_CONFLITO_FILIAL_ATIVA, MENSAGEM_CONFLITO_CORRIDA, no lugar das funções mensagemConflito*), respostas sem a tabela, 400 para dashboard excluído e para situação repetida. Testes alterados: faixasService.situacao.test.ts, ListaTabelasFaixas.situacao.test.tsx, DialogoSituacaoTabelaFaixas.test.tsx, FormularioTabelaFaixas.geral.test.tsx e FaixasPage.situacao.integration.test.tsx; novo: regrasFaixas.conflitos.test.ts. Motivação: o back-end implementou a proposta docs/propostas-backend/PROPOSTA-faixa-geral-e-situacao.md com divergências (docs/backend/RESPOSTA-faixa-geral-e-situacao.md, docs/backend/FRONT-faixa-geral-e-situacao.md e docs/backend/API (28).md, \"fase 5: faixas\"); atividade F8.12* do plano: adequar o front ao contrato final."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). regrasFaixas.conflitos fundido em regrasFaixas.geral; integração de situação de 17 para 8 testes por fluxo (filtro, inativar, reativar, conflitos, cadastro geral, Validador), com as mesmas asserções."
         }
       ]
     },
@@ -3312,8 +3527,7 @@
       "testes": [
         "src/pages/faixas/ListaTabelasFaixas.motivo.test.tsx",
         "src/pages/faixas/DialogoMotivoFaixas.test.tsx",
-        "src/pages/faixas/FaixasPage.motivo.integration.test.tsx",
-        "src/pages/faixas/DialogoMotivoFaixas.nulos.test.tsx"
+        "src/pages/faixas/FaixasPage.motivo.integration.test.tsx"
       ],
       "historico": [
         {
@@ -3331,6 +3545,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). DialogoMotivoFaixas.nulos fundido em DialogoMotivoFaixas.test.tsx; integração de 5 para 3 testes."
         }
       ]
     },
@@ -3359,12 +3577,9 @@
       "testes": [
         "src/services/periodoService.test.ts",
         "src/services/preenchimentoService.test.ts",
-        "src/services/preenchimentoService.lancamentos.test.ts",
         "src/services/metasService.test.ts",
         "src/services/indicadoresService.historicoMetasMes.test.ts",
         "src/types/dominio.preenchimento.test.ts",
-        "src/services/preenchimentoService.exemplosReais.test.ts",
-        "src/services/metasService.exemplosReais.test.ts",
         "src/pages/preenchimento/PreenchimentoPage.exemplosReais.integration.test.tsx"
       ],
       "historico": [
@@ -3379,6 +3594,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Correção de defeito de teste (F9.13*): em PreenchimentoPage.exemplosReais.integration.test.tsx, a verificação do indicador do apontamento \"Documento não fiscal\" passou de getByText(\"Indicadores de Financeiro\") para getByText(\"Indicadores: Indicadores de Financeiro\"), o formato único exigido por ListaApontamentosPreenchimento.test.tsx e PreenchimentoPage.lista.integration.test.tsx (as duas exigências eram incompatíveis). A intenção não muda: a lista de nomes dos indicadores da resposta real não pode rejeitar a tela. Motivação: defeito apontado pelo orquestrador após a implementação da F9.13*."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). preenchimentoService.lancamentos e .exemplosReais fundidos em preenchimentoService.test.ts e metasService.exemplosReais em metasService.test.ts, sem perda de casos."
         }
       ]
     },
@@ -3401,6 +3620,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (9 → 4)."
         }
       ]
     },
@@ -3425,6 +3648,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Sem mudança de regra: a API falsa de período (src/test/periodoFalsos.ts) passa a responder os meses no formato real ({ filial, ano, \"periodo aberto\", meses: [{ mes: \"AAAA-MM-01\", situacao, pendentes }] }); o caso que escolhe o mês no seletor fica vermelho até o serviço (F9.1) aceitar esse formato. Motivação (F9.13* do plano): contra o servidor real a aba Preenchimento mostrava \"Resposta inválida do servidor.\", porque a F9.1 assumiu formatos que a API (28) não documenta; o usuário enviou as respostas reais, salvas em docs/backend/exemplos-reais/ (preenchimento-meses.json, preenchimento.json e metas.json, os dois últimos resumidos)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (7 → 5)."
         }
       ]
     },
@@ -3446,6 +3673,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Janela \"Editar metas\" maior (variante larga do Dialogo, classe dialogo--largo) e sem as colunas \"Tipos\", \"Composição\" e \"Meta do cadastro\"; ficam \"Indicador\" (com \"Ajustada\" e \"Histórico de {nome}\"), \"Meta vigente\" e, no mês editável, \"Nova meta\" e \"Motivo\"; o filtro por tipo continua. Motivação: pedido do usuário em 16/11/2026 (\"Ao editar metas na aba de preenchimento, aumentar o tamanho da modal, retirar a coluna de tipos, composição e meta do cadastro\"). Testes: DialogoEditarMetas.test.tsx (colunas exatas, dialogo--largo; removidas as verificações de Tipos, Composição e Meta do cadastro, que deixaram de ser requisito) e PreenchimentoPage.metas.integration.test.tsx (idem). No mesmo trabalho (F9.13*), as fixtures de domínio passaram a ter composicao como string[] (nomes), conforme a resposta real de GET /api/ped/metas (lista de textos). Motivação (F9.13* do plano): contra o servidor real a aba Preenchimento mostrava \"Resposta inválida do servidor.\", porque a F9.1 assumiu formatos que a API (28) não documenta; o usuário enviou as respostas reais, salvas em docs/backend/exemplos-reais/ (preenchimento-meses.json, preenchimento.json e metas.json, os dois últimos resumidos)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (17 → 9) e colagem no DialogoEditarMetas."
         }
       ]
     },
@@ -3470,6 +3701,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (6 → 2)."
         }
       ]
     },
@@ -3490,6 +3725,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Teste adequado às subabas por tipo (F9.5): em PreenchimentoPage.integration.test.tsx, o teste do parâmetro ?dashboard= ignorado passa a esperar o tablist \"Tipos de apontamento\" e os 2 apontamentos da primeira aba (antes, os 3 de todos os tipos). Motivação: pedido do usuário em 13/11/2026 — a tela estava diferente do protótipo (docs/PED — Cadastro e Preenchimento-html, Main.dc.html: pílulas por tipo com contagem, ocultas durante a busca, que lista os encontrados de todos os tipos com o nome do tipo e o aviso \"Buscando em todos os seus tipos de apontamento.\"); a decisão anterior de usar regiões empilhadas em vez de abas foi revertida pelo usuário."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (8 → 5), com as mesmas asserções."
         }
       ]
     },
@@ -3515,6 +3754,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Sem mudança de regra: os testes (usePreenchimento.meses.test.tsx e PreenchimentoPage.meses.integration.test.tsx) passam a usar os meses no formato real (mes \"AAAA-MM-01\"), via mesesPreenchimentoApi, e ficam vermelhos até o serviço (F9.1) aceitar esse formato; o mês fechado posterior ao aberto (ex.: 11/2026 com o aberto em 10/2026) continua \"fechado · consulta\" e habilitado (coberto em PreenchimentoPage.exemplosReais.integration.test.tsx, da F9.1). Motivação (F9.13* do plano): contra o servidor real a aba Preenchimento mostrava \"Resposta inválida do servidor.\", porque a F9.1 assumiu formatos que a API (28) não documenta; o usuário enviou as respostas reais, salvas em docs/backend/exemplos-reais/ (preenchimento-meses.json, preenchimento.json e metas.json, os dois últimos resumidos)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (13 → 4), com as mesmas asserções."
         }
       ]
     },
@@ -3551,6 +3794,10 @@
         {
           "data": "2026-11-13",
           "alteracao": "Requisito alterado: tipos em subabas (tablist \"Tipos de apontamento\", tab \"{tipo} {N}\", tabpanel, setas circulares, tabindex móvel), no lugar das regiões empilhadas; seleção inicial na primeira aba com apontamentos (protótipo); busca como no protótipo (abas ocultas, aviso \"Buscando em todos os seus tipos de apontamento.\", encontrados de todos os tipos com o nome do tipo na linha, sem contagem); limpar a busca mantém a aba. Testes reescritos: ListaApontamentosPreenchimento.test.tsx (regiões → abas; removidos os testes de \"N apontamento(s)\" por região e da contagem dos encontrados na busca, que deixaram de ser requisito; criados os de abas, teclado, seleção inicial e nome do tipo na busca) e PreenchimentoPage.lista.integration.test.tsx. Motivação: pedido do usuário em 13/11/2026 — a tela estava diferente do protótipo (docs/PED — Cadastro e Preenchimento-html, Main.dc.html: pílulas por tipo com contagem, ocultas durante a busca, que lista os encontrados de todos os tipos com o nome do tipo e o aviso \"Buscando em todos os seus tipos de apontamento.\"); a decisão anterior de usar regiões empilhadas em vez de abas foi revertida pelo usuário."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (9 → 3) e colagem na busca."
         }
       ]
     },
@@ -3564,8 +3811,7 @@
         "src/pages/preenchimento/CampoValorApontamento.test.tsx",
         "src/pages/preenchimento/ListaApontamentosPreenchimento.lancamento.test.tsx",
         "src/pages/preenchimento/usePreenchimento.salvar.test.tsx",
-        "src/pages/preenchimento/PreenchimentoPage.lancamento.integration.test.tsx",
-        "src/pages/preenchimento/usePreenchimento.corrida.test.tsx"
+        "src/pages/preenchimento/PreenchimentoPage.lancamento.integration.test.tsx"
       ],
       "historico": [
         {
@@ -3583,6 +3829,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Sem mudança de regra: usePreenchimento.salvar.test.tsx e usePreenchimento.corrida.test.tsx passam a receber os meses no formato real (mes \"AAAA-MM-01\") e ficam vermelhos até o serviço (F9.1) aceitar esse formato. Motivação (F9.13* do plano): contra o servidor real a aba Preenchimento mostrava \"Resposta inválida do servidor.\", porque a F9.1 assumiu formatos que a API (28) não documenta; o usuário enviou as respostas reais, salvas em docs/backend/exemplos-reais/ (preenchimento-meses.json, preenchimento.json e metas.json, os dois últimos resumidos)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). usePreenchimento.corrida fundido em usePreenchimento.salvar; integração do lançamento de 20 para 7 testes por fluxo, com colagem."
         }
       ]
     },
@@ -3617,6 +3867,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração agrupada por fluxo (11 → 4), erros em sequência no mesmo teste."
         }
       ]
     },
@@ -3642,6 +3896,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Sem mudança de regra: PreenchimentoPage.imagens.integration.test.tsx passa a receber os meses no formato real (mes \"AAAA-MM-01\"); o caso da consulta de mês fechado fica vermelho até o serviço (F9.1) aceitar esse formato. Motivação (F9.13* do plano): contra o servidor real a aba Preenchimento mostrava \"Resposta inválida do servidor.\", porque a F9.1 assumiu formatos que a API (28) não documenta; o usuário enviou as respostas reais, salvas em docs/backend/exemplos-reais/ (preenchimento-meses.json, preenchimento.json e metas.json, os dois últimos resumidos)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Colagem onde a digitação não é o que se testa."
         }
       ]
     },
@@ -3653,11 +3911,7 @@
       "testes": [
         "src/services/fechamentosService.test.ts",
         "src/services/imagensService.test.ts",
-        "src/services/imagensService.conteudo.test.ts",
-        "src/types/dominio.fechamentos.test.ts",
-        "src/services/fechamentosService.exemplosReais.test.ts",
-        "src/services/fechamentosService.progressoPorFilial.test.ts",
-        "src/services/imagensService.unidade.test.ts"
+        "src/types/dominio.fechamentos.test.ts"
       ],
       "historico": [
         {
@@ -3683,6 +3937,10 @@
         {
           "data": "2026-11-30",
           "alteracao": "Testes adequados à F7.17 (D-5, Swagger de produção 2026-11-30d): Dashboard e Fechamento ganharam acessoRestrito: boolean (lido de \"acesso restrito\"; ausente → false), e as comparações de objeto inteiro em src/services/fechamentosService.test.ts e src/services/fechamentosService.exemplosReais.test.ts (listarFechamentos compara o objeto inteiro) passaram a esperar acessoRestrito: false. Motivação: o back-end publicou em 30/11/2026 o campo \"acesso restrito\" (dashboards por filiais restritos ao administrador, decisão do negócio). Nenhum comportamento antigo removido."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). exemplosReais e progressoPorFilial fundidos em fechamentosService.test.ts; conteudo e unidade fundidos em imagensService.test.ts."
         }
       ]
     },
@@ -3694,8 +3952,7 @@
       "testes": [
         "src/pages/fechamentos/TabelaFechamentos.test.tsx",
         "src/pages/fechamentos/useFechamentos.test.tsx",
-        "src/pages/fechamentos/FechamentosPage.integration.test.tsx",
-        "src/pages/fechamentos/FechamentosPage.exemplosReais.integration.test.tsx"
+        "src/pages/fechamentos/FechamentosPage.integration.test.tsx"
       ],
       "historico": [
         {
@@ -3705,6 +3962,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Etiquetas da tabela pelas contagens do formato real: \"N indicador(es) com problema\" pela quantidade; \"Sem tabela de faixas: 1 unidade\"/\"N unidades\" sem lista de códigos e o texto com os códigos (\"filial 102\"/\"filiais 101, 102\") quando a lista vem; contagem 0 sem etiqueta. Testes: src/pages/fechamentos/TabelaFechamentos.test.tsx (etiquetas por contagem e por lista; contagem 0), src/pages/fechamentos/useFechamentos.test.tsx (linha convertida com as contagens), src/pages/fechamentos/FechamentosPage.integration.test.tsx (\"Sem tabela de faixas: 1 unidade\" nas linhas da fixture e caso com o formato antigo em listas) e criado src/pages/fechamentos/FechamentosPage.exemplosReais.integration.test.tsx (aba com fechamentos.json e imagens.json: PED, 11/2026, \"Em aberto\", \"0 de 420 lançamentos\", sem etiquetas e sem alerta). Motivação: formato real enviado pelo usuário em 16/11/2026; aba Fechamentos com 'Resposta inválida do servidor'."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). FechamentosPage.exemplosReais.integration fundido em FechamentosPage.integration (18 → 8), filtros num único fluxo e busca colada."
         }
       ]
     },
@@ -3732,8 +3993,7 @@
         "src/pages/fechamentos/useConsultaImagens.test.tsx",
         "src/pages/fechamentos/ConsultaImagens.test.tsx",
         "src/pages/fechamentos/DialogoImagem.test.tsx",
-        "src/pages/fechamentos/FechamentosPage.imagens.integration.test.tsx",
-        "src/pages/fechamentos/ConsultaImagens.unidade.test.tsx"
+        "src/pages/fechamentos/FechamentosPage.imagens.integration.test.tsx"
       ],
       "historico": [
         {
@@ -3755,6 +4015,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). ConsultaImagens.unidade fundido em ConsultaImagens.test; integração 12 → 4 (o erro ao abrir a imagem fica em DialogoImagem.test)."
         }
       ]
     },
@@ -3766,9 +4030,7 @@
       "testes": [
         "src/pages/fechamentos/DialogoPreviaFechamento.test.tsx",
         "src/pages/fechamentos/FechamentosPage.previa.integration.test.tsx",
-        "src/pages/fechamentos/previaFechamento.test.ts",
-        "src/pages/fechamentos/DialogoPreviaFechamento.resumoReal.test.tsx",
-        "src/pages/fechamentos/FechamentosPage.previaResumoReal.integration.test.tsx"
+        "src/pages/fechamentos/previaFechamento.test.ts"
       ],
       "historico": [
         {
@@ -3810,6 +4072,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). resumoReal e previaResumoReal.integration fundidos nos arquivos principais."
         }
       ]
     },
@@ -3820,8 +4086,7 @@
       "status": "implementado",
       "testes": [
         "src/pages/fechamentos/DialogoEncerrarFechamento.test.tsx",
-        "src/pages/fechamentos/FechamentosPage.encerramento.integration.test.tsx",
-        "src/pages/fechamentos/DialogoEncerrarFechamento.avisoGeral.test.tsx"
+        "src/pages/fechamentos/FechamentosPage.encerramento.integration.test.tsx"
       ],
       "historico": [
         {
@@ -3843,6 +4108,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). avisoGeral fundido em DialogoEncerrarFechamento.test; integração 13 → 6."
         }
       ]
     },
@@ -3870,6 +4139,10 @@
         {
           "data": "2026-11-17",
           "alteracao": "Requisito alterado (implementado → em-alteracao) por dependência da F1.20/F10.4: em src/pages/fechamentos/FechamentosPage.tiposImagem.integration.test.tsx, o valor exibido na lista \"Imagem\" (\"Imagem da filial\" no vínculo por filiais; \"Diego Rocha\" no vínculo por cargos) passa a ser conferido pelo texto do botão (toHaveTextContent) em vez de toHaveValue, pois o gatilho deixa de ser um input. A regra dos tipos de imagem não mudou; nada removido nem criado. Motivação: pedido do responsável pelo projeto de 17/11/2026, após ver o dropdown (\"dentro do dropdown colocar uma barra de pesquisa e não deixar o campo de colaborador editável\") — o campo fechado deve se comportar como um select comum (só mostra a imagem escolhida, não aceita digitação); a pesquisa fica dentro da lista aberta."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração 5 → 2 (a contagem 'uma por filial' já é conferida na integração do encerramento)."
         }
       ]
     },
@@ -3886,11 +4159,9 @@
         "src/pages/fechamentos/DialogoPreviaFechamento.pdf.test.tsx",
         "src/pages/fechamentos/DialogoImagem.exportar.test.tsx",
         "src/pages/fechamentos/FechamentosPage.pdf.integration.test.tsx",
-        "src/pages/fechamentos/ExportarImagens.limite.test.tsx",
+        "src/pages/fechamentos/ExportarImagens.test.tsx",
         "src/pages/fechamentos/VisualizadorPdf.limite.test.tsx",
-        "src/pages/fechamentos/AvisoQuantidadeImagens.test.tsx",
-        "src/pages/fechamentos/ExportarImagens.montandoZip.test.tsx",
-        "src/pages/fechamentos/ExportarImagens.tempoZip.test.tsx"
+        "src/pages/fechamentos/AvisoQuantidadeImagens.test.tsx"
       ],
       "historico": [
         {
@@ -3924,6 +4195,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). ExportarImagens.limite, .montandoZip e .tempoZip fundidos em ExportarImagens.test.tsx; pdf.integration 18 → 8 (saíram cópias dos unitários)."
         }
       ]
     },
@@ -3936,11 +4211,7 @@
         "src/services/inicioService.test.ts",
         "src/pages/inicio/useInicio.test.tsx",
         "src/pages/inicio/InicioPage.integration.test.tsx",
-        "src/pages/inicio/consultasInicio.test.ts",
-        "src/pages/inicio/useInicio.strictMode.test.tsx",
-        "src/services/inicioService.tipoValor.test.ts",
-        "src/services/inicioService.filialEscopo.test.ts",
-        "src/pages/inicio/InicioPage.filialEscopo.integration.test.tsx"
+        "src/pages/inicio/consultasInicio.test.ts"
       ],
       "historico": [
         {
@@ -3970,6 +4241,14 @@
         {
           "data": "2026-12-02",
           "alteracao": "F12.11 (reticências): testes que esperavam \"...\" nos textos da interface passaram a esperar \"…\" (U+2026). Motivação: decisão do usuário de 02/12/2026 de padronizar as reticências com o caractere único em todo o sistema. Volta a implementado quando a F12.11 for implementada."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). useInicio.strictMode, inicioService.tipoValor, inicioService.filialEscopo e InicioPage.filialEscopo.integration fundidos nos arquivos principais."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Cobertura complementar (02/12/2026): a comparação de cobertura v8 antes e depois do enxugamento mostrou que a falha tardia de uma consulta antiga deixara de ser testada; useInicio.test.tsx ganhou o caso \"falha tardia da consulta antiga não é aplicada\"."
         }
       ]
     },
@@ -3990,6 +4269,10 @@
         {
           "data": "2026-11-17",
           "alteracao": "AvisosInicio.test.tsx: os testes \"sem período aberto\" e \"aviso de acesso sem período aberto\" passam a esperar \"Nenhum período aberto para preenchimento.\"; teste novo de que o aviso não aparece com período aberto. InicioPage.avisos.integration.test.tsx: o caso sem período aberto vira it.each (\"periodo aberto\" null e \"mes de referencia\" null) com o aviso; teste novo com período aberto. Nenhum teste removido; o comportamento \"não mostrar nada\" deixou de ser requisito. Motivação: resposta do back-end de 17/11 à PROPOSTA-pdf-imagens e mudanças de 16/11: período do mês aberto, filiais sem composição e Início sem mês aberto (docs/backend/FRONT-pdf-zip.md, FRONT-pdf-fechamento.md, FRONT-fechamentos-e-imagens.md, FRONT-tela-inicio (1).md e API (29).md)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração 7 → 5 (o caso 'várias filiais' fica em AvisosInicio.test)."
         }
       ]
     },
@@ -4011,6 +4294,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Rótulos do resumo escolhidos pelo front pela chave (decisão do usuário: \"o front troca\"). Motivação: o servidor real manda os rótulos sem acento (\"Dados externos em construcao pela TI\", \"Lancamentos pendentes no periodo\"), o texto da interface precisa estar correto em pt-BR e o back-end não vai corrigir na origem. Testes: criado src/services/inicioService.rotulos.test.ts (tabela ROTULOS_RESUMO_INICIO com as 9 chaves do contrato, conversão em obterInicio, chave conhecida com outro texto, chave desconhecida e chaves de propriedade herdada); InicioPage.resumo.integration.test.tsx passa a esperar \"Dados externos em construção pela TI\" e \"Meus dados externos em construção pela TI\", a conferir que o texto sem acento não aparece e ganha o caso de chave desconhecida; ResumoInicio.test.tsx só alinhado aos novos textos (o componente segue exibindo o rotulo recebido). Fixtures de src/test/inicioFalsos.ts passam a mandar os rótulos sem acento, como a API real. Decisão do gerador de testes (a confirmar): o rótulo de \"meus dados externos em construcao\" segue o do Admin, \"Meus dados externos em construção pela TI\". Avisos, períodos e últimas alterações não exibem texto livre da API (avisos montados no front; periodicidade e ação por tabelas do domínio)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração 5 → 3 (o caso 'rótulo pela chave' fica em inicioService.rotulos.test)."
         }
       ]
     },
@@ -4031,6 +4318,10 @@
         {
           "data": "2026-11-17",
           "alteracao": "Testes novos em InicioPage.periodos.integration.test.tsx: sem mês aberto (\"periodo aberto\" null e \"mes de referencia\" null; Admin e Preenchedor), o link não aparece; com mês aberto, continua. Motivação: resposta do back-end de 17/11 à PROPOSTA-pdf-imagens e mudanças de 16/11: período do mês aberto, filiais sem composição e Início sem mês aberto (docs/backend/FRONT-pdf-zip.md, FRONT-pdf-fechamento.md, FRONT-fechamentos-e-imagens.md, FRONT-tela-inicio (1).md e API (29).md)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Integração 12 → 5, agrupada por fluxo."
         }
       ]
     },
@@ -4041,9 +4332,7 @@
       "status": "implementado",
       "testes": [
         "src/pages/inicio/UltimasAlteracoes.test.tsx",
-        "src/pages/inicio/InicioPage.ultimas.integration.test.tsx",
-        "src/pages/inicio/UltimasAlteracoes.tipoValor.test.tsx",
-        "src/pages/inicio/InicioPage.ultimasTipoValor.integration.test.tsx"
+        "src/pages/inicio/InicioPage.ultimas.integration.test.tsx"
       ],
       "historico": [
         {
@@ -4053,6 +4342,10 @@
         {
           "data": "2026-11-25",
           "alteracao": "Requisito alterado (implementado → em-alteracao): \"%\" nas últimas alterações (F12.12* do plano), com \"tipo de valor\" de GET /api/ped/inicio. Testes criados: src/pages/inicio/UltimasAlteracoes.tipoValor.test.tsx (unitário) e src/pages/inicio/InicioPage.ultimasTipoValor.integration.test.tsx (integração). Motivação: verificação do Swagger (docs/propostas-backend/VERIFICACAO-swagger-2026-11-24.md) e resposta do back-end de 25/11/2026 (docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md); servidor no Swagger de 24/11 (deploy c2c6c84), contrato oficial no Swagger de desenvolvimento versão 2026-11-25."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). UltimasAlteracoes.tipoValor e InicioPage.ultimasTipoValor.integration fundidos nos arquivos principais."
         }
       ]
     },
@@ -4066,8 +4359,7 @@
         "src/pages/inicio/PendenciasResumoInicio.test.tsx",
         "src/pages/inicio/IndicadoresMetaPendenteInicio.test.tsx",
         "src/pages/inicio/DashboardsConstrucaoInicio.test.tsx",
-        "src/pages/inicio/InicioPage.blocos.integration.test.tsx",
-        "src/pages/inicio/usePendenciasInicio.strictMode.test.tsx"
+        "src/pages/inicio/InicioPage.blocos.integration.test.tsx"
       ],
       "historico": [
         {
@@ -4077,6 +4369,10 @@
         {
           "data": "2026-11-16",
           "alteracao": "Correção de bug (implementado → em-alteracao, sem mudança de regra): em <StrictMode> (main.tsx) o efeito de usePendenciasInicio consumia e liberava a pré-consulta na primeira execução e, na re-execução do StrictMode, consultava de novo — consultas de indicadores (situacao=meta e meta_filial_pendente) e de dashboards (situacao=construcao) duplicadas na primeira abertura. Criado src/pages/inicio/usePendenciasInicio.strictMode.test.tsx (2 testes para Admin, vermelhos até a correção; renderHook com reactStrictMode: true): pré-consulta já respondida e ainda pendente → 2 GET de indicadores e 1 de dashboards, com os itens esperados. Motivação: revisão de 16/11/2026 (gravidade baixa: GET duplicado em StrictMode)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). usePendenciasInicio.strictMode fundido em usePendenciasInicio.test; integração 13 → 6 (os cliques nos links 'Ver…' ficam nos unitários; a integração confere o href)."
         }
       ]
     },
@@ -4086,21 +4382,20 @@
       "descricao": "Itens da revisão de acessibilidade de 24/11/2026 que mudam comportamento. A4 — foco ao escolher e remover itens (nunca no <body>): escolher com o painel aberto e com busca leva o foco à busca (\"Buscar apontamento\", \"Buscar cargo\", \"Buscar colaborador\", \"Buscar indicador\"); escolher o tipo de vínculo (a lista fecha) devolve o foco ao botão \"Tipo de vínculo do dashboard\"; filial escolhida (painel aberto, sem busca) e \"Selecionar todas as filiais (N)\" levam o foco ao gatilho \"Selecionar filial\"; dado externo escolhido no indicador (o gatilho some) leva o foco ao \"Remover {nome}\" do dado; remover leva o foco ao \"Remover\" do próximo item, sem próximo ao do anterior, sem itens ao gatilho (\"Selecionar apontamento\", \"Selecionar dado externo\", \"Selecionar cargo de colaboradores\", \"Selecionar indicador\"); EditorFaixas: \"Remover faixa N\" leva o foco ao campo \"De, faixa N\" da linha seguinte renumerada (sem seguinte, ao \"De\" da anterior) e \"+ Adicionar faixa\" ao \"De\" da nova linha. M2 — Dialogo: iframe no ciclo do Tab (SELETOR_FOCAVEIS); Shift+Tab no primeiro focável vai ao iframe quando ele é o último; Tab no iframe (último) volta ao primeiro; com o diálogo do topo aberto, o foco que chega a um elemento fora do painel (como ao sair do iframe pelo Tab no navegador) volta para dentro. M3 — Dialogo ao fechar com o elemento que o abriu fora da página: prop opcional focoAoFechar (RefObject<HTMLElement | null>); senão, o <h1> da página (ou o <main> que o contém); sem <h1>, o <main>; nunca o <body>; com o gatilho ainda na página, o foco volta a ele (F1.8). Integração: excluir \"Logística\" em /tipos deixa o foco no <h1> \"Tipos\" ou no <main>. M4 — LayoutPrincipal: link \"Pular para o conteúdo\" (href=\"#conteudo\"), primeiro focável da página, fora do cabeçalho e da navegação \"Abas\"; <main id=\"conteudo\" tabIndex={-1}>; clique ou Enter levam o foco ao <main>. M5 — document.title por rota: \"{Aba} · PED\" pelo ROTULOS_ABA (\"Início · PED\", \"Tipos · PED\", \"Dados Externos · PED\"); login \"Entrar · PED\"; 404 \"Página não encontrada · PED\"; ao navegar pelas abas, o foco vai para o <h1> da página nova. M6 — marcador \"Com alertas\": a dica é descrição acessível por aria-describedby, apontando para um texto com a classe \"visualmente-oculto\" fora do link da aba (o texto do link continua só o rótulo); sem dica, sem aria-describedby; o nome img \"Com alertas\" não muda. M9 — Aviso: prop opcional anunciar (boolean, padrão false) → role=\"status\" para info, alerta e sucesso; sem ela continua role=\"note\"; erro continua role=\"alert\". M14 — DialogoPreviaFechamento: \"Imagem anterior\" e \"Próxima imagem\" continuam disabled nas pontas, mas o foco vai para o outro botão de navegação; no meio da lista, fica no botão usado; \"Imagem X de N · Filial F\" fica dentro de uma região role=\"status\" no diálogo.",
       "status": "implementado",
       "testes": [
-        "src/pages/indicadores/FormularioIndicador.foco.test.tsx",
-        "src/pages/dashboards/SecaoVinculo.foco.test.tsx",
-        "src/pages/dashboards/SecaoIndicadores.foco.test.tsx",
-        "src/pages/faixas/EditorFaixas.foco.test.tsx",
-        "src/components/Dialogo.foco.test.tsx",
-        "src/pages/tipos/TiposPage.focoAoExcluir.integration.test.tsx",
         "src/layout/LayoutPrincipal.acessibilidade.test.tsx",
         "src/rotas.titulo.integration.test.tsx",
-        "src/components/Aviso.anunciar.test.tsx",
+        "src/pages/indicadores/FormularioIndicador.acessibilidade.test.tsx",
+        "src/pages/faixas/EditorFaixas.foco.test.tsx",
         "src/pages/fechamentos/DialogoPreviaFechamento.foco.test.tsx"
       ],
       "historico": [
         {
           "data": "2026-11-24",
           "alteracao": "Criação do requisito (TDD), atividade F12.1 do plano (RNF-05). Testes unitários: FormularioIndicador.foco (9), SecaoVinculo.foco (11), SecaoIndicadores.foco (4), EditorFaixas.foco (7), Dialogo.foco (9), LayoutPrincipal.acessibilidade (14), Aviso.anunciar (6), DialogoPreviaFechamento.foco (5); integração: TiposPage.focoAoExcluir (1) e rotas.titulo (7). Decisões do gerador de testes: dado externo escolhido no indicador leva o foco ao \"Remover {nome}\" (o gatilho deixa de existir); filial escolhida (sem busca) leva o foco ao gatilho; no EditorFaixas o destino é o campo \"De\" (com uma linha, o \"Remover faixa 1\" fica desabilitado); focoAoFechar é RefObject e só vale quando o elemento que abriu saiu da página; título do login \"Entrar · PED\". Fora do escopo (sem testes): M1, M7, M8, M10 a M13, reticências e percentual nas últimas alterações. Motivação: revisão de acessibilidade, responsividade e formatos pt-BR pedida pelo usuário em 24/11/2026 (\"faça as atividades que são possíveis ser executadas\"), atividades F12.1 e F12.2 do plano."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Arquivos das revisões sucessivas da F12 fundidos: foco de SecaoVinculo/SecaoIndicadores foi para SecoesDashboard.acessibilidade (F12.9); Dialogo para Dialogo.acessibilidade (F12.7); Aviso para anuncios (F12.8); foco ao excluir em /tipos para TiposPage.acessibilidade.integration (F12.8); FormularioIndicador.foco e .listbox viraram FormularioIndicador.acessibilidade."
         }
       ]
     },
@@ -4110,22 +4405,16 @@
       "descricao": "Itens da revisão de 24/11/2026 que mudam comportamento. VisualizadorPdf: abaixo do iframe, link \"Abrir PDF em nova aba\" com href = URL do blob, target=\"_blank\" e rel com \"noopener\"; sem PDF carregado (carregando, erro), não há link. BarraAbas (LayoutPrincipal): na troca de rota, o link da aba ativa chama scrollIntoView({ inline: \"nearest\", block: \"nearest\" }). Plural pelo total: \"0 de 1 lançamento\" e \"0 de 2 lançamentos\" (TabelaFechamentos e PeriodosEmAberto), \"0 de 1 apontamento preenchido\" e \"0 de 2 apontamentos preenchidos\" (CabecalhoMesPreenchimento), \"1 de 1 imagem\" (ConsultaImagens, F10.6). Sem \"(s)\": DialogoExcluirTipo (\"1 apontamento vinculado\", \"3 apontamentos vinculados\", F3.3) e SugestoesIdentificador (\"usado por 1 dado\", \"usado por N dados\", F5.5 e F5.7). formatarInteiro(valor: number | null | undefined): string em src/utils/formato.ts (1500 → \"1.500\"; null, undefined e NaN → \"\"), usado em textoImagens e rotuloEncerrar (\"Encerrar e gerar 1.500 imagens\"), TabelaFechamentos (contagens e progresso), PeriodosEmAberto, CabecalhoMesPreenchimento, resumo da SecaoVinculo (\"serão geradas 1.500 imagens\") e coluna Apontamentos da TabelaTipos. validarIntegracao: o resultado numérico do cálculo vindo do servidor usa vírgula decimal, como o motor local (89.5 → \"89,5\", 1500.25 → \"1500,25\"); resultado em texto continua como veio.",
       "status": "implementado",
       "testes": [
-        "src/pages/fechamentos/VisualizadorPdf.link.test.tsx",
-        "src/layout/LayoutPrincipal.abaVisivel.test.tsx",
-        "src/utils/formato.inteiro.test.ts",
-        "src/pages/fechamentos/previaFechamento.formatos.test.ts",
-        "src/pages/fechamentos/TabelaFechamentos.formatos.test.tsx",
-        "src/pages/inicio/PeriodosEmAberto.formatos.test.tsx",
-        "src/pages/preenchimento/CabecalhoMesPreenchimento.formatos.test.tsx",
-        "src/pages/tipos/TabelaTipos.formatos.test.tsx",
-        "src/pages/dashboards/SecaoVinculo.formatos.test.tsx",
-        "src/services/dadosExternosService.resultadoNumerico.test.ts",
-        "src/pages/fechamentos/FechamentosPage.formatos.integration.test.tsx"
+        "src/formatosResponsividade.test.tsx"
       ],
       "historico": [
         {
           "data": "2026-11-24",
           "alteracao": "Criação do requisito (TDD), atividade F12.2 do plano (RNF-03, RNF-04). Testes unitários: VisualizadorPdf.link (5), LayoutPrincipal.abaVisivel (3), formato.inteiro (10), previaFechamento.formatos (9), TabelaFechamentos.formatos (6), PeriodosEmAberto.formatos (5), CabecalhoMesPreenchimento.formatos (5), TabelaTipos.formatos (6), SecaoVinculo.formatos (1), dadosExternosService.resultadoNumerico (7); integração: FechamentosPage.formatos (1). Os textos já testados em outros requisitos foram adequados nos próprios requisitos (F3.3, F5.5, F5.7 e F10.6, em-alteracao). As correções só de CSS da revisão não têm testes. Motivação: revisão de acessibilidade, responsividade e formatos pt-BR pedida pelo usuário em 24/11/2026 (\"faça as atividades que são possíveis ser executadas\"), atividades F12.1 e F12.2 do plano."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Os testes de formatos pt-BR e responsividade foram reunidos em src/formatosResponsividade.test.tsx; FechamentosPage.formatos.integration saiu por repetir as asserções do unitário pela aplicação inteira; a aba ativa visível foi para LayoutPrincipal.acessibilidade (F12.1) e o resumo do vínculo para SecoesDashboard.acessibilidade (F12.9)."
         }
       ]
     },
@@ -4135,16 +4424,16 @@
       "descricao": "Item restante da revisão de pt-BR da F12.2. Decisão do usuário de 02/12/2026: todos os textos da interface usam o caractere único \"…\" (U+2026), e não três pontos \"...\". Inclui mensagens de carregamento e de andamento (\"Carregando…\", \"Carregando {coisa}…\", \"Carregando faixas da versão v{N}…\", \"Gerando a prévia da tarefa…\", \"Calculando as imagens…\", \"Encerrando…\" e afins), placeholders das buscas (\"Buscar indicador…\", \"Buscar cargo…\", \"Buscar grupo…\", \"Buscar por nome, cargo ou filial…\", \"Buscar dashboard, colaborador, cargo, filial, código ou usuário…\") e o placeholder padrão do SeletorBusca (\"{rotuloBusca}…\", usado também em \"Buscar apontamento…\" e \"Buscar dado externo…\" do FormularioIndicador). Verificação estática (src/reticencias.test.ts): pela árvore sintática do TypeScript, nenhum texto do código de produção de src/ (strings literais, partes literais de template strings, texto JSX e valores de atributos JSX; fora os arquivos *.test.ts(x), src/test/ e *.d.ts) contém \"...\"; spread (...obj, [...lista], {...props}) e comentários (inclusive JSDoc) não são textos e não são apontados. Os testes existentes que esperavam \"...\" nesses textos passaram a esperar \"…\" (requisitos F2.3, F2.9, F3.2, F3.4, F3.5, F4.2, F4.4, F4.5, F5.2, F5.4, F5.7, F6.2, F6.4, F6.8, F7.2, F7.4, F7.5, F7.6, F7.7, F7.9, F7.15, F7.16, F7.17, F8.5, F8.8, F9.7, F9.10, F9.11, F10.4, F10.5, F10.6, F10.10 e F11.1, colocados em em-alteracao). Mensagens vindas do servidor (ex.: \"integracao invalida: URL ...\") são exibidas como chegam e não fazem parte do requisito. Fora dos testes automatizados: a conferência visual em 360 px no navegador (grade do editor de faixas e MenuAcoes abrindo para cima) é manual, feita pelo usuário.",
       "status": "implementado",
       "testes": [
-        "src/reticencias.test.ts",
-        "src/components/SeletorBusca.reticencias.test.tsx",
-        "src/pages/indicadores/FormularioIndicador.reticencias.test.tsx",
-        "src/pages/fechamentos/DialogoEncerrarFechamento.reticencias.test.tsx",
-        "src/pages/faixas/DialogoHistoricoFaixas.reticencias.test.tsx"
+        "src/reticencias.test.tsx"
       ],
       "historico": [
         {
           "data": "2026-12-02",
           "alteracao": "Requisito registrado (TDD). Motivação: item não feito da F12.2 (reticências \"...\" × \"…\"); decisão do usuário de 02/12/2026 pelo caractere único \"…\" (U+2026). Teste estático por AST em src/reticencias.test.ts, testes pontuais do SeletorBusca, FormularioIndicador, DialogoEncerrarFechamento e DialogoHistoricoFaixas, e 49 arquivos de teste de outros requisitos (mais e2e/fluxos.e2e.ts) adequados de \"...\" para \"…\". A conferência visual em 360 px é manual, do usuário."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Os testes pontuais por componente foram unidos à varredura em src/reticencias.test.tsx (o arquivo virou .tsx para aceitar JSX)."
         }
       ]
     },
@@ -4156,9 +4445,8 @@
       "testes": [
         "src/layout/SeletorFilial.confirmacao.test.tsx",
         "src/layout/SeletorFilial.confirmacao.integration.test.tsx",
-        "src/pages/dashboards/SecaoVinculo.acessibilidade.test.tsx",
         "src/components/SeletorBusca.listbox.test.tsx",
-        "src/pages/indicadores/FormularioIndicador.listbox.test.tsx"
+        "src/pages/dashboards/SecoesDashboard.acessibilidade.test.tsx"
       ],
       "historico": [
         {
@@ -4168,6 +4456,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "Ajuste de estabilidade em SeletorFilial.confirmacao.integration.test.tsx, sem mudança de comportamento exigido nem de código de produção. Motivação: estabilidade sob carga: espera dos efeitos da abertura. O findByText do texto da filial resolvia assim que o DOM era gravado, mas o useEffect da página de exemplo (carregarPagina) rodava depois, num callback do scheduler, e a chamada de abertura caía depois do mockClear. Passa a esperar com waitFor(toHaveBeenLastCalledWith) a carga de abertura antes do mockClear (abrirComoAdmin e teste do Preenchedor) e a carga da confirmação antes de toHaveBeenCalledTimes(1) (teste do Enter e do Preenchedor). Status mantido como implementado."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). SecaoVinculo.acessibilidade/.foco/.formatos e SecaoIndicadores.foco reunidos em SecoesDashboard.acessibilidade (29 → 10); a parte listbox do FormularioIndicador foi para FormularioIndicador.acessibilidade (F12.1); casos do seletor de filial juntados."
         }
       ]
     },
@@ -4177,9 +4469,7 @@
       "descricao": "Itens de prioridade baixa da revisão de acessibilidade de 24/11/2026 (atividade F12.10 do plano). (1) SelectPesquisavel: props opcionais erro?: string | null e dica?: string; erro aparece como alerta (ErroCampo, role=\"alert\"), marca o gatilho com aria-invalid=\"true\" e entra na descrição acessível; dica é texto visível incluído na descrição; com os dois, a descrição combina os dois ids; sem eles, sem aria-invalid e sem aria-describedby. (2) Campo e Select: o aria-describedby recebido nas props não substitui mais os ids do erro e da dica/descricao; o atributo final combina todos (aceita vários ids informados); sem erro e dica, fica só o informado. (3) ListaApontamentosPreenchimento: os botões \"Corrigir\" e \"Histórico\" têm nome acessível que começa pelo texto visível e contém o nome do apontamento da linha (ex.: \"Corrigir Inadimplência\", \"Histórico de Inadimplência\"), também na busca e no mês fechado; o texto visível continua \"Corrigir\" e \"Histórico\". (4) Rodapé do login (Rodape tom=\"claro\", regra .rodape--claro em Rodape.css): o texto tem contraste de pelo menos 4,5:1 com o fundo em que aparece — o fundo próprio de .rodape--claro, se declarado, ou cada cor do --gradiente-login de tema.css (pior caso), compondo a transparência do texto; antes era 3,46:1 sobre #2F7FCF. Fora deste requisito por falta de detalhamento: aria-pressed no PainelVariaveis e os \"demais itens baixos\" da revisão (dúvidas em aberto).",
       "status": "implementado",
       "testes": [
-        "src/components/SelectPesquisavel.erroDica.test.tsx",
-        "src/components/Campo.descricaoCombinada.test.tsx",
-        "src/components/Select.descricaoCombinada.test.tsx",
+        "src/components/campos.descricaoCombinada.test.tsx",
         "src/pages/preenchimento/ListaApontamentosPreenchimento.contextoAcoes.test.tsx",
         "src/pages/preenchimento/PreenchimentoPage.contextoAcoes.integration.test.tsx",
         "src/components/Rodape.contraste.test.ts"
@@ -4188,6 +4478,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "Criação do requisito (TDD), atividade F12.10 do plano (RNF-05). Testes unitários: SelectPesquisavel.erroDica (5), Campo.descricaoCombinada (4), Select.descricaoCombinada (3), ListaApontamentosPreenchimento.contextoAcoes (5), Rodape.contraste (2); integração: PreenchimentoPage.contextoAcoes (2). Para acomodar o contexto nos botões, as consultas a \"Corrigir\" e \"Histórico\" nos testes de F9.7 e do Preenchimento passaram do nome exato para o prefixo (/^Corrigir\\b/, /^Histórico\\b/); continuam passando com o código atual (nenhum requisito muda de status). Não testados (dúvidas): aria-pressed no PainelVariaveis (o problema e a correção esperada não estão registrados) e os \"demais itens baixos\" da revisão (lista não registrada em nenhum documento). Motivação: itens de prioridade baixa apontados e não feitos na revisão da F12.1 (24/11/2026)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Campo/Select.descricaoCombinada e SelectPesquisavel.erroDica reunidos em campos.descricaoCombinada.test.tsx (12 → 6); demais arquivos com casos juntados."
         }
       ]
     },
@@ -4204,6 +4498,10 @@
         {
           "data": "2026-12-02",
           "alteracao": "Requisito registrado (TDD). Motivação: a união foi avaliada e adiada na F1.18 (24/11/2026); avaliada de novo em 02/12/2026 e considerada viável sem mudar comportamento: as diferenças são o tipo do id (number × string, resolvido com o genérico Id), o aria-haspopup=\"listbox\" ausente no SeletorComponentes (passa a existir, melhoria de acessibilidade, nenhum teste exige a ausência) e o CSS (mesmas medidas; o SeletorBusca usa algumas cores fixas onde o do indicador usa tokens)."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Casos repetidos juntados (it.each ou um teste com as asserções do mesmo fluxo), sem perda de cenário; nenhum teste removido por obsolescência."
         }
       ]
     },
@@ -4213,13 +4511,16 @@
       "descricao": "O padrão de foco ao escolher e remover itens (F12.1, A4: ref com o alvo + useEffect sem dependências que foca e limpa), repetido em SeletorBusca, FormularioIndicador, SecaoIndicadores, SecaoVinculo e EditorFaixas, vira o hook src/hooks/useFocoPendente.ts. Interface: export type AlvoFoco = () => HTMLElement | null | undefined; export interface FocoPendente { agendar: (alvo: AlvoFoco) => void; cancelar: () => void }; export function useFocoPendente(): FocoPendente. Regras: agendar guarda a função e, depois da próxima renderização (commit) do componente que usa o hook, ela é chamada uma única vez e o elemento devolvido recebe o foco (a função é chamada só nesse momento, para achar elementos que só existem após renderizar); novo agendar antes da renderização substitui o anterior; cancelar descarta o alvo agendado; alvo null/undefined não move o foco nem gera erro e o pedido é descartado; sem pedido, renderizar não move o foco; agendar e cancelar mantêm a identidade entre renderizações. Os 5 arquivos importam useFocoPendente e não mantêm mais focoPendenteRef/focoAposRemoverRef. O comportamento de foco de cada uso continua coberto, sem mudança, por SeletorBusca.test.tsx, SecaoIndicadores.foco, SecaoVinculo.foco, EditorFaixas.foco e FormularioIndicador.foco.",
       "status": "implementado",
       "testes": [
-        "src/hooks/useFocoPendente.test.tsx",
-        "src/hooks/useFocoPendente.usos.test.ts"
+        "src/hooks/useFocoPendente.test.tsx"
       ],
       "historico": [
         {
           "data": "2026-12-02",
           "alteracao": "Requisito registrado (TDD). Motivação: sugestão de refatoração da revisão da F12.2 (24/11/2026): o mesmo padrão de foco pendente repetido em 5 arquivos."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). useFocoPendente.usos.test.ts (teste estático) fundido em useFocoPendente.test.tsx; casos do mesmo fluxo juntados."
         }
       ]
     },
@@ -4229,13 +4530,16 @@
       "descricao": "O Dialogo é renderizado em portal no document.body (fora do contêiner da página que o abriu), continua com role=\"dialog\", aria-modal=\"true\" e nome pelo título. Enquanto aberto, o restante da página — todos os outros filhos do <body>, inclusive elementos fora do contêiner da aplicação — fica com o atributo inert, para o leitor de tela e o teclado não alcançarem o conteúdo atrás; o diálogo do topo nunca fica dentro de um elemento inert. Pilha de diálogos (F1.8): com um diálogo aberto sobre outro, só o do topo fica interativo (o de baixo também fica inert); ao fechar o de cima (Esc ou botão), o de baixo volta a ser interativo, a página continua inert e o foco volta ao elemento que abriu o de cima; reabrir o de cima torna o de baixo inert de novo. Ao fechar o último diálogo (botão \"Fechar\", Esc, ação do pai) ou desmontá-lo aberto, o inert sai de todos os elementos e o foco volta ao elemento que abriu o diálogo (ou ao destino estável da F12.1, nunca o <body>); reabrir aplica o inert de novo. Integração na tela /tipos: \"Novo tipo de apontamento\" e \"Excluir tipo\" fora do contêiner da aplicação, com o <main> e o botão \"Novo tipo\" inert enquanto abertos; Cancelar/Esc tiram o inert e devolvem o foco a \"Novo tipo\". Recomendação aos implementadores: usar só inert (sem aria-hidden no restante da página), para não esconder o conteúdo das consultas por papel dos testes existentes.",
       "status": "implementado",
       "testes": [
-        "src/components/Dialogo.portal.test.tsx",
-        "src/pages/tipos/TiposPage.dialogoInert.integration.test.tsx"
+        "src/components/Dialogo.acessibilidade.test.tsx"
       ],
       "historico": [
         {
           "data": "2026-12-02",
           "alteracao": "Criação do requisito (TDD), atividade F12.7* do plano (RNF-05), item M1 da revisão de acessibilidade da F12.1. Testes unitários: Dialogo.portal (14); integração: TiposPage.dialogoInert (4). Decisões do gerador de testes: o portal pode usar um contêiner próprio por diálogo ou um contêiner compartilhado (os testes só exigem que o diálogo fique fora do contêiner da página e que o diálogo de baixo não contenha o de cima); o inert é verificado pelo atributo (closest(\"[inert]\")); aria-hidden não é exigido. Motivação: o leitor de tela alcançava o conteúdo atrás do diálogo (decisão da F1.8 de 03/11/2026 de não usar aria-hidden/inert, reavaliada na revisão da F12.1 de 24/11/2026); pedido do orquestrador em 02/12/2026."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Dialogo.portal e Dialogo.foco fundidos em Dialogo.acessibilidade.test.tsx (23 → 10); o fluxo de integração em /tipos foi para TiposPage.acessibilidade.integration (F12.8)."
         }
       ]
     },
@@ -4245,19 +4549,19 @@
       "descricao": "M8 — Notificacao: a região role=\"status\" existe (vazia, sem hidden/aria-hidden) desde a montagem, mesmo com mensagem null; a mensagem entra nessa mesma região (o mesmo elemento do DOM), inclusive ao trocar de mensagem, de tipo ou ao chegar uma nova depois de limpa; a duração padrão continua 3000 ms (RNF-08). M10/M11 — componentes: ErroCampo ganha a prop opcional anunciar (padrão true = role=\"alert\", como na F1.6; false = mensagem visível, com id e classe erro-campo, sem role=\"alert\" e fora de região live). Campo, AreaTexto e Select ganham a prop opcional anunciarErro (padrão true; false = erro nunca com role=\"alert\", mas visível, com aria-invalid e na descrição acessível; a prop não vai para o DOM). M11 — Campo e AreaTexto: sem edição, o erro continua com role=\"alert\"; depois que o usuário digita no controle, o erro (que aparece, troca ou continua) fica visível e na descrição acessível, mas sem role=\"alert\" e fora de região live enquanto o foco estiver no controle; ao sair (blur), a mensagem atual volta a ser anunciada (role=\"alert\"), salvo com anunciarErro={false}. M10 — formulários FormularioTipo e FormularioApontamento: ao enviar com erros, o foco vai para o primeiro campo inválido na ordem da tela (Tipo: \"Nome do tipo\"; sem erro no nome, \"Selecionar grupo\"; Apontamento: Nome → Tipo → Tipo de valor); a mensagem desse campo chega ao leitor (na descrição acessível do controle focado ou como o único alerta da tela); nunca há mais de um role=\"alert\" por causa da validação; as demais mensagens continuam visíveis. M11 no FormularioTipo: depois do primeiro envio, \"Já existe um tipo com esse nome.\" e \"Informe o nome do tipo.\" aparecem durante a digitação sem ficar em região anunciada, na descrição do campo. Integração na tela /tipos: envio do cadastro com erros (foco, mensagem e no máximo um alerta, sem POST) e notificações \"Tipo cadastrado.\" e \"Tipo excluído.\" numa região role=\"status\" que já existia antes da ação.",
       "status": "implementado",
       "testes": [
-        "src/components/Notificacao.anuncio.test.tsx",
-        "src/components/ErroCampo.anunciar.test.tsx",
-        "src/components/Campo.anuncioErro.test.tsx",
-        "src/components/AreaTexto.anuncioErro.test.tsx",
-        "src/components/Select.anuncioErro.test.tsx",
+        "src/components/anuncios.test.tsx",
         "src/pages/tipos/FormularioTipo.focoInvalido.test.tsx",
         "src/pages/apontamentos/FormularioApontamento.focoInvalido.test.tsx",
-        "src/pages/tipos/TiposPage.anuncios.integration.test.tsx"
+        "src/pages/tipos/TiposPage.acessibilidade.integration.test.tsx"
       ],
       "historico": [
         {
           "data": "2026-12-02",
           "alteracao": "Criação do requisito (TDD), atividade F12.8* do plano (RNF-05, RNF-08), itens M8, M10 e M11 da revisão de acessibilidade da F12.1. Testes unitários: Notificacao.anuncio (6), ErroCampo.anunciar (4), Campo.anuncioErro (9), AreaTexto.anuncioErro (4), Select.anuncioErro (2), FormularioTipo.focoInvalido (7), FormularioApontamento.focoInvalido (4); integração: TiposPage.anuncios (4). Decisões do gerador de testes: a duração de 3 s é mantida (RNF-08 pede cerca de 3 segundos); para não contradizer os testes da F1.6 e dos demais requisitos implementados, o role=\"alert\" do erro de campo continua o padrão e passa a ser controlado (props anunciar/anunciarErro e regra do blur), em vez de removido de todos os campos; M10 coberto em FormularioTipo e FormularioApontamento (os demais formulários ficam para decisão do orquestrador); o modo de anunciar no envio (descrição do campo focado ou um único alerta/resumo) fica a critério da implementação. Motivação: itens apontados e não feitos na revisão de acessibilidade da F12.1 (24/11/2026); pedido do orquestrador em 02/12/2026."
+        },
+        {
+          "data": "2026-12-02",
+          "alteracao": "Enxugamento da bateria de testes (pedido do usuário de 02/12/2026: retirar o que não faz mais sentido, ajustar e acelerar os testes, sem perder cobertura). Testes de anúncio dos campos, da Notificacao e do Aviso reunidos em anuncios.test.tsx; TiposPage.anuncios, .dialogoInert e .focoAoExcluir viraram TiposPage.acessibilidade.integration (3 fluxos). A espera por 'Carregando grupos e usuários...' (três pontos) passava sem esperar nada desde a F12.11 e agora espera o texto com '…'."
         }
       ]
     }

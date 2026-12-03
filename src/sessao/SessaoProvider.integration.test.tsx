@@ -1,5 +1,5 @@
 import { act, screen, within } from '@testing-library/react'
-import { usuarioRapido } from '../test/usuario'
+import { colar, usuarioRapido } from '../test/usuario'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EVENTO_SESSAO_EXPIRADA, apiFetch } from '../services/api'
 import { limparToken, obterToken } from '../services/sessao'
@@ -79,8 +79,8 @@ describe('F2.5 — Sair e sessão expirada (integração)', () => {
       await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sair' }))
       await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })
 
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'segredo')
+      await colar(user, screen.getByLabelText('Usuário'), 'fulano')
+      await colar(user, screen.getByLabelText('Senha'), 'segredo')
       await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
@@ -133,8 +133,8 @@ describe('F2.5 — Sair e sessão expirada (integração)', () => {
       })
       await screen.findByRole('alert')
 
-      await user.type(screen.getByLabelText('Usuário'), 'fulano')
-      await user.type(screen.getByLabelText('Senha'), 'segredo')
+      await colar(user, screen.getByLabelText('Usuário'), 'fulano')
+      await colar(user, screen.getByLabelText('Senha'), 'segredo')
       await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()

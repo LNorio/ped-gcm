@@ -1,11 +1,8 @@
 import { screen, within } from '@testing-library/react'
-import { usuarioRapido } from '../../test/usuario'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { escolherAcao, rotuloAcoesApontamento } from '../../test/menuAcoes'
 import { limparToken, obterToken } from '../../services/sessao'
 import { FILIAIS_API, acessoApi, cabecalhoDaChamada, respostaErro, respostaJson, simularApi } from '../../test/apiFalsa'
 import {
-  APONTAMENTO_CHAMADOS_API,
   APONTAMENTO_RELATORIO_API,
   APONTAMENTO_ROTEIRO_API,
   NOMES_APONTAMENTOS,
@@ -19,6 +16,7 @@ import { renderizarApp } from '../../test/renderizarApp'
 
 const MENSAGEM_SESSAO_EXPIRADA = 'Sua sessão expirou. Entre novamente.'
 
+/* Etiquetas, "Ver detalhes", erro de carga e "Tentar novamente" são testados na ApontamentosPage (ApontamentosPage.test.tsx). */
 describe('F4.2 — Listagem de apontamentos (integração: /apontamentos com Admin, Validador e Preenchedor)', () => {
   let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
 
@@ -73,22 +71,6 @@ describe('F4.2 — Listagem de apontamentos (integração: /apontamentos com Adm
     expect(gets[0].url.searchParams.has('tipo')).toBe(false)
   })
 
-  it('Admin vê as etiquetas de vínculo e de problema e abre, pelo menu de ações, os detalhes com a alteração de situação', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin')
-
-    renderizarApp('/apontamentos')
-    await screen.findByRole('table', { name: 'Apontamentos' })
-
-    expect(screen.getByText('Vinculado a dashboard')).toHaveClass('etiqueta--dourado')
-    expect(screen.getByText('Desativado, mas usado em indicador ativo')).toHaveClass('etiqueta--alerta')
-
-    expect(screen.queryByRole('button', { name: /^(Expandir|Recolher) detalhes$/ })).not.toBeInTheDocument()
-    const linha = screen.getByText('Conciliação bancária concluída').closest('tr')!
-    await escolherAcao(user, rotuloAcoesApontamento('Conciliação bancária concluída'), 'Ver detalhes', linha)
-    expect(screen.getByText('Situação alterada em 20/10/2026 11:05 por Ana Costa')).toBeInTheDocument()
-  })
-
   it('resposta real da API (09/11/2026) com indicadores como nomes: a coluna "Indicadores" mostra os nomes separados por ", "', async () => {
     simularApi(fetchFalso, {
       'GET /api/ped/acesso': () =>
@@ -134,30 +116,6 @@ describe('F4.2 — Listagem de apontamentos (integração: /apontamentos com Adm
     expect(screen.getByText('Roteiro de visitas elaborado')).toBeInTheDocument()
     expect(screen.getByText('Relatório mensal entregue')).toBeInTheDocument()
     expect(screen.queryByText('Chamados resolvidos no prazo')).not.toBeInTheDocument()
-  })
-
-  it('erro 500 ao listar mostra a mensagem da API e "Tentar novamente" recupera a lista', async () => {
-    const user = usuarioRapido()
-    let tentativa = 0
-    simularApi(fetchFalso, {
-      'GET /api/ped/acesso': () =>
-        respostaJson(acessoApi({ perfil: 'admin', tipos: TIPOS_DO_USUARIO_API, 'todas as filiais': true, filiais: FILIAIS_API })),
-      'GET /api/ped/apontamentos': () => {
-        tentativa += 1
-        return tentativa === 1
-          ? respostaErro(500, 'Falha ao consultar os apontamentos.')
-          : respostaJson(respostaApontamentosApi([APONTAMENTO_CHAMADOS_API]))
-      },
-    })
-
-    renderizarApp('/apontamentos')
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Falha ao consultar os apontamentos.')
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-
-    const tabela = await screen.findByRole('table', { name: 'Apontamentos' })
-    expect(linhasDeDados(tabela)).toHaveLength(1)
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('401 ao listar (token recusado) encerra a sessão e volta ao login com "Sua sessão expirou. Entre novamente."', async () => {

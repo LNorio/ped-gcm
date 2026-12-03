@@ -53,8 +53,9 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
     return sessao
   }
 
-  it('mostra os 12 meses de 2026: outubro aberto com 1 pendente e selecionado, setembro fechado, novembro e dezembro desabilitados', async () => {
-    await abrirTela()
+  it('mostra os 12 meses de 2026 (outubro aberto com 1 pendente e selecionado, setembro fechado, novembro e dezembro desabilitados, "Próximo ano" desabilitado); setembro consulta mes_de_referencia=2026-09 somente para consulta; "Ir para o período aberto" volta', async () => {
+    const user = usuarioRapido()
+    const { chamadas } = await abrirTela()
 
     expect(within(botaoMes('Outubro')).getByText('aberto')).toBeInTheDocument()
     expect(within(botaoMes('Outubro')).getByText('1 pendente')).toBeInTheDocument()
@@ -63,12 +64,8 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
     expect(botaoMes('Novembro')).toBeDisabled()
     expect(botaoMes('Dezembro')).toBeDisabled()
     expect(screen.getByRole('spinbutton', { name: 'Ano' })).toHaveValue(2026)
+    expect(screen.getByRole('button', { name: 'Próximo ano' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Ir para o período aberto' })).not.toBeInTheDocument()
-  })
-
-  it('escolher setembro consulta mes_de_referencia=2026-09 e a aba fica somente para consulta, indicando o mês aberto', async () => {
-    const user = usuarioRapido()
-    const { chamadas } = await abrirTela()
     expect(screen.getByRole('button', { name: 'Salvar lançamentos' })).toBeInTheDocument()
 
     await user.click(botaoMes('Setembro'))
@@ -88,13 +85,6 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
     expect(screen.queryByRole('button', { name: 'Salvar lançamentos' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('article', { name: 'Vitrine montada' })).getByText('Não lançado')).toBeInTheDocument()
     expect(within(screen.getByRole('article', { name: 'Visitas a clientes' })).getByText('1.000,00')).toBeInTheDocument()
-  })
-
-  it('"Ir para o período aberto" volta ao mês aberto, com os campos e "Salvar lançamentos"', async () => {
-    const user = usuarioRapido()
-    await abrirTela()
-    await user.click(botaoMes('Setembro'))
-    await waitFor(() => expect(within(resumo()).getByText('Competência: 09/2026')).toBeInTheDocument())
 
     await user.click(screen.getByRole('button', { name: 'Ir para o período aberto' }))
 
@@ -105,7 +95,7 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
     expect(within(screen.getByRole('article', { name: 'Vitrine montada' })).getByRole('group', { name: 'Valor de Vitrine montada' })).toBeInTheDocument()
   })
 
-  it('"Ano anterior" consulta os meses de 2025 (todos fechados); escolher março consulta mes_de_referencia=2025-03', async () => {
+  it('"Ano anterior" consulta os meses de 2025 (todos fechados) e março consulta mes_de_referencia=2025-03; digitar o ano 2024 consulta os meses de 2024', async () => {
     const user = usuarioRapido()
     const { chamadas } = await abrirTela()
 
@@ -121,24 +111,13 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
     await waitFor(() => expect(within(resumo()).getByText('Competência: 03/2025')).toBeInTheDocument())
     expect(getsDe(chamadas, ROTA_PREENCHIMENTO).at(-1)?.url.searchParams.get('mes_de_referencia')).toBe('2025-03')
     expect(screen.queryByRole('button', { name: 'Salvar lançamentos' })).not.toBeInTheDocument()
-  })
 
-  it('digitar o ano 2024 consulta os meses de 2024', async () => {
-    const user = usuarioRapido()
-    const { chamadas } = await abrirTela()
     const campoAno = screen.getByRole('spinbutton', { name: 'Ano' })
-
     await user.clear(campoAno)
     await user.type(campoAno, '2024')
 
     await waitFor(() => expect(getsDe(chamadas, ROTA_MESES).at(-1)?.url.searchParams.get('ano')).toBe('2024'))
     expect(getsDe(chamadas, ROTA_MESES).at(-1)?.url.searchParams.get('filial')).toBe('101')
-  })
-
-  it('"Próximo ano" fica desabilitado no ano atual', async () => {
-    await abrirTela()
-
-    expect(screen.getByRole('button', { name: 'Próximo ano' })).toBeDisabled()
   })
 
   // Revisão da F9 em 13/11/2026: o erro ao trocar de mês ou de ano aparece com "Tentar novamente" e o
@@ -179,9 +158,11 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
       return chamadas
     }
 
-    it('erro ao escolher um mês: alerta com "Tentar novamente" e o seletor de mês continua disponível', async () => {
+
+    it('erro ao escolher um mês: alerta com "Tentar novamente" e o seletor continua disponível — outro mês, "Ir para o período aberto" e "Tentar novamente" (consulta de novo o mesmo mês)', async () => {
       const user = usuarioRapido()
-      await abrirTelaComFalhaEmSetembro(() => true)
+      let falhar = true
+      const chamadas = await abrirTelaComFalhaEmSetembro(() => falhar)
 
       await user.click(botaoMes('Setembro'))
 
@@ -190,41 +171,23 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
       expect(within(grupoMeses()).getAllByRole('button')).toHaveLength(12)
       expect(screen.getByRole('button', { name: 'Ir para o período aberto' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Ano anterior' })).toBeInTheDocument()
-    })
-
-    it('depois do erro ao escolher um mês, dá para escolher outro mês', async () => {
-      const user = usuarioRapido()
-      await abrirTelaComFalhaEmSetembro(() => true)
-      await user.click(botaoMes('Setembro'))
-      await screen.findByText(MENSAGEM_ERRO_TELA)
 
       await user.click(botaoMes('Agosto'))
 
       await waitFor(() => expect(within(resumo()).getByText('Competência: 08/2026')).toBeInTheDocument())
       expect(screen.queryByText(MENSAGEM_ERRO_TELA)).not.toBeInTheDocument()
       expect(botaoMes('Agosto')).toHaveAttribute('aria-pressed', 'true')
-    })
 
-    it('depois do erro ao escolher um mês, "Ir para o período aberto" volta ao mês aberto', async () => {
-      const user = usuarioRapido()
-      await abrirTelaComFalhaEmSetembro(() => true)
       await user.click(botaoMes('Setembro'))
       await screen.findByText(MENSAGEM_ERRO_TELA)
-
       await user.click(screen.getByRole('button', { name: 'Ir para o período aberto' }))
 
       await waitFor(() => expect(within(resumo()).getByText('Competência: 10/2026')).toBeInTheDocument())
       expect(screen.queryByText(MENSAGEM_ERRO_TELA)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Salvar lançamentos' })).toBeInTheDocument()
-    })
 
-    it('"Tentar novamente" depois do erro ao escolher um mês consulta de novo o mesmo mês', async () => {
-      const user = usuarioRapido()
-      let falhar = true
-      const chamadas = await abrirTelaComFalhaEmSetembro(() => falhar)
       await user.click(botaoMes('Setembro'))
       await screen.findByText(MENSAGEM_ERRO_TELA)
-
       falhar = false
       await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
@@ -232,9 +195,10 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
       expect(getsDe(chamadas, ROTA_PREENCHIMENTO).at(-1)?.url.searchParams.get('mes_de_referencia')).toBe('2026-09')
     })
 
-    it('erro ao mudar o ano: alerta com "Tentar novamente" e as setas de ano continuam disponíveis', async () => {
+    it('erro ao mudar o ano: alerta com "Tentar novamente" e as setas de ano continuam disponíveis — "Próximo ano" volta a 2026 e "Tentar novamente" consulta de novo os meses do mesmo ano', async () => {
       const user = usuarioRapido()
-      await abrirTelaComFalhaEm2025(() => true)
+      let falhar = true
+      const chamadas = await abrirTelaComFalhaEm2025(() => falhar)
 
       await user.click(screen.getByRole('button', { name: 'Ano anterior' }))
 
@@ -242,12 +206,13 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
       expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Ano anterior' })).toBeEnabled()
       expect(screen.getByRole('button', { name: 'Próximo ano' })).toBeEnabled()
-    })
 
-    it('"Tentar novamente" depois do erro ao mudar o ano consulta de novo os meses do mesmo ano', async () => {
-      const user = usuarioRapido()
-      let falhar = true
-      const chamadas = await abrirTelaComFalhaEm2025(() => falhar)
+      await user.click(screen.getByRole('button', { name: 'Próximo ano' }))
+
+      await waitFor(() => expect(within(botaoMes('Outubro')).getByText('aberto')).toBeInTheDocument())
+      expect(screen.getByRole('spinbutton', { name: 'Ano' })).toHaveValue(2026)
+      expect(screen.queryByText(MENSAGEM_ERRO_MESES)).not.toBeInTheDocument()
+
       await user.click(screen.getByRole('button', { name: 'Ano anterior' }))
       await screen.findByText(MENSAGEM_ERRO_MESES)
       const consultas2025 = getsDe(chamadas, ROTA_MESES).filter((c) => c.url.searchParams.get('ano') === '2025').length
@@ -257,19 +222,6 @@ describe('F9.3 — Seletor de mês de competência e consulta (integração: /pr
 
       await waitFor(() => expect(within(grupoMeses()).getAllByText('fechado · consulta')).toHaveLength(12))
       expect(getsDe(chamadas, ROTA_MESES).filter((c) => c.url.searchParams.get('ano') === '2025')).toHaveLength(consultas2025 + 1)
-      expect(screen.queryByText(MENSAGEM_ERRO_MESES)).not.toBeInTheDocument()
-    })
-
-    it('depois do erro ao mudar o ano, "Próximo ano" volta aos meses de 2026', async () => {
-      const user = usuarioRapido()
-      await abrirTelaComFalhaEm2025(() => true)
-      await user.click(screen.getByRole('button', { name: 'Ano anterior' }))
-      await screen.findByText(MENSAGEM_ERRO_MESES)
-
-      await user.click(screen.getByRole('button', { name: 'Próximo ano' }))
-
-      await waitFor(() => expect(within(botaoMes('Outubro')).getByText('aberto')).toBeInTheDocument())
-      expect(screen.getByRole('spinbutton', { name: 'Ano' })).toHaveValue(2026)
       expect(screen.queryByText(MENSAGEM_ERRO_MESES)).not.toBeInTheDocument()
     })
   })

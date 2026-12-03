@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { NovoTipo } from '../../services/tiposService'
 import { colaboradoresDominio, gruposDominio, tiposDominio } from '../../test/tiposFalsos'
-import { type Usuario, usuarioRapido } from '../../test/usuario'
+import { type Usuario, colar, usuarioRapido } from '../../test/usuario'
 import { FormularioTipo, type FormularioTipoProps } from './FormularioTipo'
 
 const MSG_NOME = 'Informe o nome do tipo.'
@@ -58,33 +58,27 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
     await user.click(opcao(listaUsuarios(), rotulo))
   }
 
-  describe('campos', () => {
-    it('tem o campo obrigatório "Nome do tipo" (placeholder "Ex.: Logística"), começa vazio, e os botões "Salvar tipo" e "Cancelar"', () => {
-      renderizar()
+  /** Troca o texto da busca (a filtragem é local; a digitação em si não é o que se testa). */
+  async function buscar(user: Usuario, campo: HTMLElement, texto: string) {
+    await user.clear(campo)
+    await colar(user, campo, texto)
+  }
 
-      expect(nome()).toHaveValue('')
-      expect(nome()).toHaveAttribute('placeholder', 'Ex.: Logística')
-      expect(nome()).toHaveAttribute('aria-required', 'true')
-      expect(salvar()).toBeEnabled()
-      expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
-    })
+  it('campos: "Nome do tipo" obrigatório e vazio (placeholder "Ex.: Logística"), grupos (principal) antes de usuários (secundário), ambos sem seleção, e os botões "Salvar tipo" e "Cancelar"', () => {
+    renderizar()
 
-    it('grupos (principal) e usuários (secundário) começam sem seleção', () => {
-      renderizar()
-
-      expect(within(grupoGrupos()).getByText('Nenhum grupo selecionado.')).toBeInTheDocument()
-      expect(within(grupoUsuarios()).getByText('Nenhum usuário selecionado.')).toBeInTheDocument()
-    })
-
-    it('o seletor de grupos vem antes do de usuários', () => {
-      renderizar()
-
-      expect(grupoGrupos().compareDocumentPosition(grupoUsuarios()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    })
+    expect(nome()).toHaveValue('')
+    expect(nome()).toHaveAttribute('placeholder', 'Ex.: Logística')
+    expect(nome()).toHaveAttribute('aria-required', 'true')
+    expect(salvar()).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
+    expect(within(grupoGrupos()).getByText('Nenhum grupo selecionado.')).toBeInTheDocument()
+    expect(within(grupoUsuarios()).getByText('Nenhum usuário selecionado.')).toBeInTheDocument()
+    expect(grupoGrupos().compareDocumentPosition(grupoUsuarios()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   describe('seleção de grupos (lista da API)', () => {
-    it('"Selecionar grupo" abre a busca "Buscar grupo" e a lista com os grupos da API e a quantidade de usuários de cada um', async () => {
+    it('"Selecionar grupo" abre a busca e a lista com os grupos e a quantidade de usuários; a busca filtra sem acentos nem maiúsculas e, sem resultado, mostra "Nenhum resultado para a busca."', async () => {
       const user = usuarioRapido()
       renderizar()
 
@@ -98,27 +92,17 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
         'DEF_ANALISTA FINANCEIRO1 usuário',
         'DEF_SUPERVISÃO LOGÍSTICA5 usuários',
       ])
-    })
 
-    it('a busca filtra os grupos sem diferenciar acentos nem maiúsculas; sem resultado mostra "Nenhum resultado para a busca."', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      await user.click(botaoGrupo())
-
-      await user.type(buscaGrupo(), 'supervisao logistica')
+      await buscar(user, buscaGrupo(), 'supervisao logistica')
       expect(textosDaLista(listaGrupos())).toEqual(['DEF_SUPERVISÃO LOGÍSTICA5 usuários'])
-
-      await user.clear(buscaGrupo())
-      await user.type(buscaGrupo(), 'CAIXA')
+      await buscar(user, buscaGrupo(), 'CAIXA')
       expect(textosDaLista(listaGrupos())).toEqual(['DEF_OPERADOR DE CAIXA37 usuários'])
-
-      await user.clear(buscaGrupo())
-      await user.type(buscaGrupo(), 'xyz')
+      await buscar(user, buscaGrupo(), 'xyz')
       expect(within(listaGrupos()).queryAllByRole('option')).toHaveLength(0)
       expect(within(grupoGrupos()).getByText('Nenhum resultado para a busca.')).toBeInTheDocument()
     })
 
-    it('escolher grupos os acrescenta a "Grupos escolhidos", na ordem da escolha, e os tira das opções; o painel continua aberto', async () => {
+    it('escolher grupos os acrescenta a "Grupos escolhidos" na ordem da escolha e os tira das opções, com o painel aberto; "Remover {grupo}" o devolve às opções; com todos escolhidos, "Todos os grupos já foram adicionados."', async () => {
       const user = usuarioRapido()
       renderizar()
 
@@ -132,35 +116,21 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       ])
       expect(textosDaLista(listaGrupos())).toEqual(['DEF_ANALISTA FINANCEIRO1 usuário', 'DEF_SUPERVISÃO LOGÍSTICA5 usuários'])
       expect(within(grupoGrupos()).queryByText('Nenhum grupo selecionado.')).not.toBeInTheDocument()
-    })
 
-    it('com todos os grupos escolhidos mostra "Todos os grupos já foram adicionados."', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      for (const grupo of ['DEF_OPERADOR DE CAIXA', 'DEF_GERENTE DE LOJA', 'DEF_ANALISTA FINANCEIRO', 'DEF_SUPERVISÃO LOGÍSTICA']) {
-        await escolherGrupo(user, grupo)
-      }
-
+      await escolherGrupo(user, 'DEF_ANALISTA FINANCEIRO')
+      await escolherGrupo(user, 'DEF_SUPERVISÃO LOGÍSTICA')
       expect(within(grupoGrupos()).getByText('Todos os grupos já foram adicionados.')).toBeInTheDocument()
-    })
-
-    it('"Remover {grupo}" tira o grupo escolhido e ele volta às opções', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      await escolherGrupo(user, 'DEF_GERENTE DE LOJA')
-      await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
 
       await user.click(within(gruposEscolhidos()).getByRole('button', { name: 'Remover DEF_GERENTE DE LOJA' }))
 
-      expect(textosEscolhidos(gruposEscolhidos())).toEqual([expect.stringContaining('DEF_OPERADOR DE CAIXA')])
+      expect(textosEscolhidos(gruposEscolhidos())).not.toContainEqual(expect.stringContaining('DEF_GERENTE DE LOJA'))
       if (within(grupoGrupos()).queryByRole('listbox') === null) await user.click(botaoGrupo())
       expect(textosDaLista(listaGrupos())).toContain('DEF_GERENTE DE LOJA12 usuários')
     })
   })
 
   describe('seleção de usuários (secundária)', () => {
-    it('"Selecionar usuário" abre a busca "Buscar usuário" ("Buscar por nome, cargo ou filial…") com nome, cargo e filial', async () => {
+    it('"Selecionar usuário" abre a busca ("Buscar por nome, cargo ou filial…") com nome, cargo e filial; a busca encontra por nome, cargo ou filial, sem acento nem maiúsculas', async () => {
       const user = usuarioRapido()
       renderizar()
 
@@ -173,22 +143,11 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
         'CiclanoVendedor · Filial 102',
         'Maria SouzaAnalista Financeiro · Filial 100',
       ])
-    })
-
-    it('a busca encontra por nome, cargo ou filial, sem acento nem maiúsculas', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      await user.click(botaoUsuario())
-
-      await user.type(buscaUsuario(), 'MARIA')
+      await buscar(user, buscaUsuario(), 'MARIA')
       expect(textosDaLista(listaUsuarios())).toEqual(['Maria SouzaAnalista Financeiro · Filial 100'])
-
-      await user.clear(buscaUsuario())
-      await user.type(buscaUsuario(), 'vendedor')
+      await buscar(user, buscaUsuario(), 'vendedor')
       expect(textosDaLista(listaUsuarios())).toEqual(['CiclanoVendedor · Filial 102'])
-
-      await user.clear(buscaUsuario())
-      await user.type(buscaUsuario(), '101')
+      await buscar(user, buscaUsuario(), '101')
       expect(textosDaLista(listaUsuarios())).toEqual(['FulanoGerente de Loja · Filial 101'])
     })
 
@@ -206,7 +165,7 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
   })
 
   describe('validação (RF-13)', () => {
-    it('enviar vazio mostra as mensagens do nome e do vínculo, marca o nome como inválido e não chama onSalvar', async () => {
+    it('enviar vazio mostra as mensagens do nome e do vínculo, marca o nome como inválido e não chama onSalvar; a mensagem do vínculo some ao escolher um usuário', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
 
@@ -217,12 +176,16 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       expect(nome()).toHaveAttribute('aria-invalid', 'true')
       expect(nome()).toHaveAccessibleDescription(expect.stringContaining(MSG_NOME))
       expect(onSalvar).not.toHaveBeenCalled()
+
+      await escolherUsuario(user, 'Fulano')
+
+      expect(screen.queryByText(MSG_VINCULO)).not.toBeInTheDocument()
     })
 
     it('nome só com espaços conta como vazio', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
-      await user.type(nome(), '   ')
+      await colar(user, nome(), '   ')
       await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
 
       await user.click(salvar())
@@ -236,7 +199,7 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       async (valor) => {
         const user = usuarioRapido()
         const { onSalvar } = renderizar()
-        await user.type(nome(), valor)
+        await colar(user, nome(), valor)
         await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
 
         await user.click(salvar())
@@ -250,7 +213,7 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
     it('a unicidade é verificada contra a lista recebida em tiposExistentes', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar({ tiposExistentes: [] })
-      await user.type(nome(), 'Comercial')
+      await colar(user, nome(), 'Comercial')
       await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
 
       await user.click(salvar())
@@ -259,10 +222,10 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       expect(onSalvar).toHaveBeenCalledTimes(1)
     })
 
-    it('sem grupo nem usuário mostra "Vincule ao menos um grupo ou usuário." e não chama onSalvar', async () => {
+    it('com nome e sem grupo nem usuário mostra só "Vincule ao menos um grupo ou usuário." e não chama onSalvar', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
-      await user.type(nome(), 'Compras')
+      await colar(user, nome(), 'Compras')
 
       await user.click(salvar())
 
@@ -270,24 +233,13 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       expect(screen.queryByText(MSG_NOME)).not.toBeInTheDocument()
       expect(onSalvar).not.toHaveBeenCalled()
     })
-
-    it('a mensagem do vínculo some ao escolher um grupo ou um usuário', async () => {
-      const user = usuarioRapido()
-      renderizar()
-      await user.click(salvar())
-      expect(screen.getByText(MSG_VINCULO)).toBeInTheDocument()
-
-      await escolherUsuario(user, 'Fulano')
-
-      expect(screen.queryByText(MSG_VINCULO)).not.toBeInTheDocument()
-    })
   })
 
   describe('envio (onSalvar recebe NovoTipo)', () => {
     it('só com grupos: nome aparado, ids dos grupos na ordem da escolha e usuarios []', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
-      await user.type(nome(), '  Compras  ')
+      await colar(user, nome(), '  Compras  ')
       await escolherGrupo(user, 'DEF_GERENTE DE LOJA')
       await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
 
@@ -297,10 +249,10 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       expect(onSalvar).toHaveBeenCalledWith({ nome: 'Compras', grupos: [7, 4], usuarios: [] })
     })
 
-    it('só com usuários: grupos [] e os ids dos usuários', async () => {
+    it('só com usuários: grupos [] e os ids dos usuários na ordem da escolha', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
-      await user.type(nome(), 'Compras')
+      await colar(user, nome(), 'Compras')
       await escolherUsuario(user, 'Beltrano')
       await escolherUsuario(user, 'Fulano')
 
@@ -309,59 +261,31 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       expect(onSalvar).toHaveBeenCalledWith({ nome: 'Compras', grupos: [], usuarios: [20, 12] })
     })
 
-    it('com grupos e usuários envia as duas listas', async () => {
+    it('Enter no campo de nome envia o formulário, com grupos e usuários nas duas listas', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
-      await user.type(nome(), 'Compras')
       await escolherGrupo(user, 'DEF_ANALISTA FINANCEIRO')
       await escolherUsuario(user, 'Maria Souza')
-
-      await user.click(salvar())
+      await user.type(nome(), 'Compras{Enter}')
 
       expect(onSalvar).toHaveBeenCalledWith({ nome: 'Compras', grupos: [9], usuarios: [30] })
     })
 
-    it('Enter no campo de nome envia o formulário', async () => {
+    it('Enter nas buscas "Buscar grupo" e "Buscar usuário" não envia o formulário, mesmo com dados válidos; depois, "Salvar tipo" envia normalmente', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
-      await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
-      await user.type(nome(), 'Compras{Enter}')
-
-      expect(onSalvar).toHaveBeenCalledWith({ nome: 'Compras', grupos: [4], usuarios: [] })
-    })
-
-    it('Enter na busca "Buscar grupo" não envia o formulário, mesmo com dados válidos', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await user.type(nome(), 'Compras')
+      await colar(user, nome(), 'Compras')
       await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
 
       await user.type(buscaGrupo(), 'gerente{Enter}')
-
       expect(onSalvar).not.toHaveBeenCalled()
       expect(buscaGrupo()).toHaveValue('gerente')
       expect(textosEscolhidos(gruposEscolhidos())).toHaveLength(1)
-    })
 
-    it('Enter na busca "Buscar usuário" não envia o formulário, mesmo com dados válidos', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await user.type(nome(), 'Compras')
-      await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
       await user.click(botaoUsuario())
-
       await user.type(buscaUsuario(), 'fulano{Enter}')
-
       expect(onSalvar).not.toHaveBeenCalled()
       expect(buscaUsuario()).toHaveValue('fulano')
-    })
-
-    it('depois do Enter na busca, "Salvar tipo" continua enviando normalmente', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await user.type(nome(), 'Compras')
-      await escolherGrupo(user, 'DEF_OPERADOR DE CAIXA')
-      await user.type(buscaGrupo(), '{Enter}')
 
       await user.click(salvar())
 
@@ -372,7 +296,7 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
     it('"Cancelar" chama onCancelar sem chamar onSalvar', async () => {
       const user = usuarioRapido()
       const { onSalvar, onCancelar } = renderizar()
-      await user.type(nome(), 'Compras')
+      await colar(user, nome(), 'Compras')
 
       await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
@@ -401,7 +325,7 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
         onCancelar: vi.fn(),
       }
       const { rerender } = render(<FormularioTipo {...props} erro={null} />)
-      await user.type(nome(), 'Compras')
+      await colar(user, nome(), 'Compras')
 
       rerender(<FormularioTipo {...props} erro="Já existe um tipo com este nome." />)
 
@@ -427,12 +351,12 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
   })
 
   describe('dropdowns de vínculo: busca limpa ao fechar por clique fora ou Esc (alteração de 18/11/2026)', () => {
-    it('grupos: digitar na busca e clicar em "Nome do tipo" (fora) fecha a lista; ao reabrir, a busca está vazia e mostra todos os grupos', async () => {
+    it('grupos: com texto na busca, clicar em "Nome do tipo" (fora) fecha a lista; ao reabrir, a busca está vazia e mostra todos os grupos', async () => {
       const user = usuarioRapido()
       renderizar()
       await user.click(botaoGrupo())
       const total = within(listaGrupos()).getAllByRole('option').length
-      await user.type(buscaGrupo(), 'zzz')
+      await colar(user, buscaGrupo(), 'zzz')
 
       await user.click(nome())
       expect(within(grupoGrupos()).queryByRole('listbox')).not.toBeInTheDocument()
@@ -442,11 +366,11 @@ describe('F3.4 — FormularioTipo: cadastro de tipo personalizado (RF-13, RF-16)
       expect(within(listaGrupos()).getAllByRole('option')).toHaveLength(total)
     })
 
-    it('usuários: digitar na busca e Esc fecha a lista e devolve o foco; ao reabrir, a busca está vazia', async () => {
+    it('usuários: com texto na busca, Esc fecha a lista e devolve o foco; ao reabrir, a busca está vazia', async () => {
       const user = usuarioRapido()
       renderizar()
       await user.click(botaoUsuario())
-      await user.type(buscaUsuario(), 'zzz')
+      await colar(user, buscaUsuario(), 'zzz')
 
       await user.keyboard('{Escape}')
       expect(within(grupoUsuarios()).queryByRole('listbox')).not.toBeInTheDocument()

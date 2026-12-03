@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../services/api'
 import { SessaoContexto, type Sessao } from '../../sessao/SessaoProvider'
 import { sessaoFalsa } from '../../test/sessaoFalsa'
+import { colar } from '../../test/usuario'
 import { LoginPage } from './LoginPage'
 
 /**
@@ -78,8 +79,8 @@ describe('F2.2 — Tela de login: limite de tentativas (429)', () => {
 
   /** Digita com o relógio real, liga o relógio falso e envia. */
   async function preencherEEntrar(user: ReturnType<typeof configurarUsuario>) {
-    await user.type(screen.getByLabelText('Usuário'), 'fulano')
-    await user.type(screen.getByLabelText('Senha'), 'segredo')
+    await colar(user, screen.getByLabelText('Usuário'), 'fulano')
+    await colar(user, screen.getByLabelText('Senha'), 'segredo')
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
     await clicar('Entrar')
   }
@@ -95,9 +96,10 @@ describe('F2.2 — Tela de login: limite de tentativas (429)', () => {
     await avancar(0)
   }
 
-  it('429: mostra a mensagem da API no alerta e desabilita o botão com "Aguarde 42 s"', async () => {
+  it('429: mostra a mensagem da API no alerta, desabilita o botão com "Aguarde 42 s" e a contagem fora de região viva; clique e Enter não enviam; os campos continuam editáveis', async () => {
     const user = configurarUsuario()
-    renderizar(vi.fn().mockRejectedValue(erro429(42)))
+    const entrar = vi.fn().mockRejectedValue(erro429(42))
+    renderizar(entrar)
 
     await preencherEEntrar(user)
 
@@ -106,12 +108,29 @@ describe('F2.2 — Tela de login: limite de tentativas (429)', () => {
     expect(botao).toBeDisabled()
     expect(botao).toHaveAttribute('type', 'submit')
     expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument()
-    expect(screen.getByText('Tente novamente em 42 s.')).toBeInTheDocument()
+
+    // A contagem não fica em região viva nem dentro do alerta (não é anunciada a cada segundo).
+    const contagem = screen.getByText('Tente novamente em 42 s.')
+    expect(
+      contagem.closest('[role="alert"], [role="status"], [role="log"], [aria-live="polite"], [aria-live="assertive"]'),
+    ).toBeNull()
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Tente novamente em')
+
+    await clicar('Aguarde 42 s')
+    await enviarFormulario()
+    expect(entrar).toHaveBeenCalledTimes(1)
+
+    expect(screen.getByLabelText('Usuário')).toHaveValue('fulano')
+    expect(screen.getByLabelText('Usuário')).toBeEnabled()
+    expect(screen.getByLabelText('Senha')).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'segredo2' } })
+    expect(screen.getByLabelText('Senha')).toHaveValue('segredo2')
   })
 
-  it('a contagem regressiva diminui a cada segundo', async () => {
+  it('a contagem diminui a cada segundo; no último segundo ainda bloqueia; ao zerar o botão volta a "Entrar", a contagem some, o alerta permanece e não reenvia sozinho', async () => {
     const user = configurarUsuario()
-    renderizar(vi.fn().mockRejectedValue(erro429(42)))
+    const entrar = vi.fn().mockRejectedValue(erro429(42))
+    renderizar(entrar)
 
     await preencherEEntrar(user)
     await avancar(1000)
@@ -123,14 +142,8 @@ describe('F2.2 — Tela de login: limite de tentativas (429)', () => {
 
     expect(screen.getByRole('button', { name: 'Aguarde 31 s' })).toBeDisabled()
     expect(screen.getByText('Tente novamente em 31 s.')).toBeInTheDocument()
-  })
 
-  it('no último segundo ainda bloqueia; ao zerar o botão volta a "Entrar" habilitado, a contagem some e o alerta permanece', async () => {
-    const user = configurarUsuario()
-    renderizar(vi.fn().mockRejectedValue(erro429(42)))
-
-    await preencherEEntrar(user)
-    await avancar(41_000)
+    await avancar(30_000)
 
     expect(screen.getByRole('button', { name: 'Aguarde 1 s' })).toBeDisabled()
     expect(screen.getByText('Tente novamente em 1 s.')).toBeInTheDocument()
@@ -141,6 +154,9 @@ describe('F2.2 — Tela de login: limite de tentativas (429)', () => {
     expect(screen.queryByRole('button', { name: /^Aguarde/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/^Tente novamente em/)).not.toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_429_API)
+
+    await avancar(60_000)
+    expect(entrar).toHaveBeenCalledTimes(1)
   })
 
   it('sem tempo informado pela API (tentarNovamenteEm ausente), bloqueia por 60 s', async () => {
@@ -157,57 +173,6 @@ describe('F2.2 — Tela de login: limite de tentativas (429)', () => {
 
     await avancar(1000)
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
-  })
-
-  it('a contagem não fica em região viva nem dentro do alerta (não é anunciada a cada segundo)', async () => {
-    const user = configurarUsuario()
-    renderizar(vi.fn().mockRejectedValue(erro429(42)))
-
-    await preencherEEntrar(user)
-
-    const contagem = screen.getByText('Tente novamente em 42 s.')
-    expect(
-      contagem.closest('[role="alert"], [role="status"], [role="log"], [aria-live="polite"], [aria-live="assertive"]'),
-    ).toBeNull()
-    expect(screen.getByRole('alert')).not.toHaveTextContent('Tente novamente em')
-  })
-
-  it('não reenvia sozinho: durante e depois do bloqueio, entrar só foi chamado uma vez', async () => {
-    const user = configurarUsuario()
-    const entrar = vi.fn().mockRejectedValue(erro429(5))
-    renderizar(entrar)
-
-    await preencherEEntrar(user)
-    await avancar(5000)
-    await avancar(60_000)
-
-    expect(entrar).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled()
-  })
-
-  it('clicar no botão ou pressionar Enter no formulário durante o bloqueio não envia', async () => {
-    const user = configurarUsuario()
-    const entrar = vi.fn().mockRejectedValue(erro429(42))
-    renderizar(entrar)
-
-    await preencherEEntrar(user)
-    await clicar('Aguarde 42 s')
-    await enviarFormulario()
-
-    expect(entrar).toHaveBeenCalledTimes(1)
-  })
-
-  it('os campos continuam editáveis durante o bloqueio e o que foi digitado é mantido', async () => {
-    const user = configurarUsuario()
-    renderizar(vi.fn().mockRejectedValue(erro429(42)))
-
-    await preencherEEntrar(user)
-
-    expect(screen.getByLabelText('Usuário')).toHaveValue('fulano')
-    expect(screen.getByLabelText('Usuário')).toBeEnabled()
-    expect(screen.getByLabelText('Senha')).toBeEnabled()
-    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'segredo2' } })
-    expect(screen.getByLabelText('Senha')).toHaveValue('segredo2')
   })
 
   it('depois do bloqueio, uma nova tentativa por ação do usuário chama entrar de novo', async () => {

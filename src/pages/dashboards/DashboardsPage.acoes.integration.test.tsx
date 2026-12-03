@@ -73,7 +73,7 @@ describe('F7.10 — Ativar/desativar, concluir e excluir dashboard (integração
 
   const linha = (tabela: HTMLElement, nome: string) => within(tabela).getByText(nome).closest('tr')!
 
-  it('desativar: confirmação com o impacto → PUT { ativo: false } → "Situação do dashboard alterada." → "Inativo" e "Ativar" no menu', async () => {
+  it('desativar: confirmação com o impacto → PUT { ativo: false } → "Situação do dashboard alterada." → "Inativo" e "Ativar" no menu; ativar um inativo envia { ativo: true } e ele volta a "Ativo", com "Preencher apontamentos"', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     const tabela = await abrirTela()
@@ -92,18 +92,13 @@ describe('F7.10 — Ativar/desativar, concluir e excluir dashboard (integração
     expect(cabecalhoDaChamada(puts(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
     await waitFor(() => expect(within(linha(tabela, 'PED Comercial')).getByText('Inativo')).toBeInTheDocument())
     expect(await itensDoMenuAcoes(user, rotuloAcoesDashboard('PED Comercial'))).toEqual(['Editar', ...COMUNS, 'Ativar', 'Excluir'])
-  })
-
-  it('ativar um dashboard inativo envia { ativo: true } e ele volta a "Ativo", com "Preencher apontamentos"', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    const tabela = await abrirTela()
+    await user.keyboard('{Escape}')
 
     await escolherAcao(user, rotuloAcoesDashboard('PED Financeiro'), 'Ativar')
     await user.click(within(screen.getByRole('dialog', { name: 'Ativar dashboard' })).getByRole('button', { name: 'Ativar' }))
 
-    await screen.findByText('Situação do dashboard alterada.')
-    expect(corpoDaChamada(puts(chamadas)[0])).toEqual({ ativo: true })
+    await waitFor(() => expect(puts(chamadas)).toHaveLength(2))
+    expect(corpoDaChamada(puts(chamadas)[1])).toEqual({ ativo: true })
     await waitFor(() => expect(within(linha(tabela, 'PED Financeiro')).getByText('Ativo')).toBeInTheDocument())
     expect(await itensDoMenuAcoes(user, rotuloAcoesDashboard('PED Financeiro'))).toEqual([
       'Editar',
@@ -114,7 +109,7 @@ describe('F7.10 — Ativar/desativar, concluir e excluir dashboard (integração
     ])
   })
 
-  it('concluir construção: confirmação → PUT .../concluir → "Conclusão registrada." → "Ativo" e o menu passa a oferecer "Desativar"', async () => {
+  it('concluir construção: confirmação → PUT .../concluir → "Conclusão registrada." → "Ativo" e o menu passa a oferecer "Desativar"; concluir modificação usa o diálogo "Concluir modificação"', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     const tabela = await abrirTela()
@@ -133,24 +128,24 @@ describe('F7.10 — Ativar/desativar, concluir e excluir dashboard (integração
       'Desativar',
       'Excluir',
     ])
-  })
-
-  it('concluir modificação usa o diálogo "Concluir modificação"', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    await abrirTela()
+    await user.keyboard('{Escape}')
 
     await escolherAcao(user, rotuloAcoesDashboard('PED Logística'), 'Concluir modificação (TI)')
     await user.click(within(screen.getByRole('dialog', { name: 'Concluir modificação' })).getByRole('button', { name: 'Concluir' }))
 
-    await screen.findByText('Conclusão registrada.')
-    expect(puts(chamadas).map((c) => c.caminho)).toEqual([`${ROTA}/4/concluir`])
+    await waitFor(() => expect(puts(chamadas).map((c) => c.caminho)).toEqual([`${ROTA}/3/concluir`, `${ROTA}/4/concluir`]))
   })
 
-  it('excluir: confirmação com o impacto → DELETE → "Dashboard excluído." e a linha some', async () => {
+  it('excluir: "Cancelar" fecha a confirmação sem chamar a API; confirmar (com o impacto) → DELETE → "Dashboard excluído." e a linha some', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     const tabela = await abrirTela()
+
+    await escolherAcao(user, rotuloAcoesDashboard('PED Financeiro'), 'Excluir')
+    await user.click(within(screen.getByRole('dialog', { name: 'Excluir dashboard' })).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(chamadas.filter((c) => c.metodo === 'DELETE')).toHaveLength(0)
 
     await escolherAcao(user, rotuloAcoesDashboard('PED Financeiro'), 'Excluir')
     const dialogo = screen.getByRole('dialog', { name: 'Excluir dashboard' })
@@ -162,33 +157,27 @@ describe('F7.10 — Ativar/desativar, concluir e excluir dashboard (integração
     await waitFor(() => expect(within(tabela).queryByText('PED Financeiro')).not.toBeInTheDocument())
   })
 
-  it('Cancelar fecha a confirmação sem chamar a API', async () => {
+  it('erro em "Desativar", "Concluir construção (TI)" e "Excluir": o diálogo fecha, o Aviso de erro mostra a mensagem da API (um erro substitui o anterior) e a linha é mantida, sem notificação', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao()
-    await abrirTela()
-
-    await escolherAcao(user, rotuloAcoesDashboard('PED Financeiro'), 'Excluir')
-    await user.click(within(screen.getByRole('dialog', { name: 'Excluir dashboard' })).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(chamadas.filter((c) => c.metodo === 'DELETE')).toHaveLength(0)
-  })
-
-  it.each([
-    ['Desativar', 'PED Comercial', 'Desativar dashboard', 'Desativar', `PUT ${ROTA}/1/situacao`],
-    ['Concluir construção (TI)', 'PED Supervisores', 'Concluir construção', 'Concluir', `PUT ${ROTA}/3/concluir`],
-    ['Excluir', 'PED Financeiro', 'Excluir dashboard', 'Excluir', `DELETE ${ROTA}/5`],
-  ])('erro em "%s": diálogo fecha, Aviso de erro com a mensagem da API e a linha mantida, sem notificação', async (acao, nome, titulo, botao, rota) => {
-    const user = usuarioRapido()
-    simularSessao({ [rota]: () => respostaErro(400, 'Operação recusada pela API.') })
+    simularSessao({
+      [`PUT ${ROTA}/1/situacao`]: () => respostaErro(400, 'Situação recusada pela API.'),
+      [`PUT ${ROTA}/3/concluir`]: () => respostaErro(400, 'Conclusão recusada pela API.'),
+      [`DELETE ${ROTA}/5`]: () => respostaErro(400, 'Exclusão recusada pela API.'),
+    })
     const tabela = await abrirTela()
 
-    await escolherAcao(user, rotuloAcoesDashboard(nome), acao)
-    await user.click(within(screen.getByRole('dialog', { name: titulo })).getByRole('button', { name: botao }))
+    for (const [acao, nome, titulo, botao, mensagem] of [
+      ['Desativar', 'PED Comercial', 'Desativar dashboard', 'Desativar', 'Situação recusada pela API.'],
+      ['Concluir construção (TI)', 'PED Supervisores', 'Concluir construção', 'Concluir', 'Conclusão recusada pela API.'],
+      ['Excluir', 'PED Financeiro', 'Excluir dashboard', 'Excluir', 'Exclusão recusada pela API.'],
+    ]) {
+      await escolherAcao(user, rotuloAcoesDashboard(nome), acao)
+      await user.click(within(screen.getByRole('dialog', { name: titulo })).getByRole('button', { name: botao }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Operação recusada pela API.')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(within(tabela).getByText(nome)).toBeInTheDocument()
-    expect(screen.queryByText(/Situação do dashboard alterada\.|Conclusão registrada\.|Dashboard excluído\./)).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(mensagem))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(within(tabela).getByText(nome)).toBeInTheDocument()
+      expect(screen.queryByText(/Situação do dashboard alterada\.|Conclusão registrada\.|Dashboard excluído\./)).not.toBeInTheDocument()
+    }
   })
 })

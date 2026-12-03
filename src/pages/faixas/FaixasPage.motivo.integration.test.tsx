@@ -69,7 +69,7 @@ describe('F8.8 — "Ver motivo" na aba Faixas (integração: /faixas)', () => {
     return dialogo()
   }
 
-  it('Admin: "Ver motivo" consulta GET .../1/historico com o Bearer e mostra ação, motivo, autor e data da última alteração', async () => {
+  it('Admin: "Ver motivo" consulta GET .../1/historico com o Bearer e mostra a última alteração; depois de inativar, o filtro "Todas" mostra a nova inativação e, na tabela já inativa, a inativação com o motivo da situação', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     await abrirTela()
@@ -83,26 +83,7 @@ describe('F8.8 — "Ver motivo" na aba Faixas (integração: /faixas)', () => {
     const consulta = gets(chamadas, `${ROTA}/1/historico`)
     expect(consulta).toHaveLength(1)
     expect(cabecalhoDaChamada(consulta[0], 'Authorization')).toBe('Bearer token-salvo')
-  })
-
-  it('tabela inativa (filtro "Inativas"): mostra a inativação e o motivo da situação', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    await abrirTela()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Situação' }), screen.getByRole('option', { name: 'Inativas' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: rotuloAcoesTabelaFaixas(NOME_COMERCIAL_100_INATIVA) })).toBeInTheDocument())
-
-    await verMotivo(user, NOME_COMERCIAL_100_INATIVA)
-
-    await waitFor(() => expect(valor('Ação')).toBe('Inativação'))
-    expect(valor('Motivo da inativação')).toBe('Filial passou a usar outra régua')
-    expect(valor('Inativada em')).toBe('10/11/2026 08:00 por Ana Costa')
-  })
-
-  it('depois de inativar, "Ver motivo" (filtro "Todas") mostra a nova inativação, com o motivo informado e o autor', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    await abrirTela()
+    await user.click(within(dialogo()).getAllByRole('button', { name: 'Fechar' })[0])
 
     await escolherAcao(user, rotuloAcoesTabelaFaixas(NOME_GERAL_SUPERVISORES), 'Inativar tabela')
     const inativar = screen.getByRole('dialog', { name: 'Inativar tabela de faixas' })
@@ -118,6 +99,13 @@ describe('F8.8 — "Ver motivo" na aba Faixas (integração: /faixas)', () => {
     expect(valor('Motivo')).toBe('passou a valer faixa por filial')
     expect(valor('Autor')).toBe('Fulano')
     expect(valor('Data')).toBe('12/11/2026 09:00')
+    await user.click(within(dialogo()).getAllByRole('button', { name: 'Fechar' })[0])
+
+    await verMotivo(user, NOME_COMERCIAL_100_INATIVA)
+
+    await waitFor(() => expect(valor('Ação')).toBe('Inativação'))
+    expect(valor('Motivo da inativação')).toBe('Filial passou a usar outra régua')
+    expect(valor('Inativada em')).toBe('10/11/2026 08:00 por Ana Costa')
   })
 
   it('erro na consulta: alerta no diálogo com a mensagem da API; "Fechar" volta à lista', async () => {

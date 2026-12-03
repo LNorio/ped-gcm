@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react'
-import { usuarioRapido } from '../../test/usuario'
+import { colar, usuarioRapido } from '../../test/usuario'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MENSAGEM_SEM_CONEXAO } from '../../services/api'
 import { limparToken, obterToken } from '../../services/sessao'
@@ -24,12 +24,23 @@ describe('F2.2 — Tela de login (integração: login → Início)', () => {
 
   async function preencherEEntrar(usuario: string, senha: string) {
     const user = usuarioRapido()
-    await user.type(await screen.findByLabelText('Usuário'), usuario)
-    await user.type(screen.getByLabelText('Senha'), senha)
+    await colar(user, await screen.findByLabelText('Usuário'), usuario)
+    await colar(user, screen.getByLabelText('Senha'), senha)
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    return user
   }
 
-  it('login válido: chama a API, guarda o token, obtém o acesso e abre o Início com o cabeçalho do usuário', async () => {
+  it('sem conexão: mostra "Não foi possível conectar ao servidor." e permanece no login', async () => {
+    fetchFalso.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderizarApp('/login')
+
+    await preencherEEntrar('fulano', 'segredo')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_SEM_CONEXAO)
+    expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
+  })
+
+  it('login válido: chama a API, guarda o token (e nunca a senha), obtém o acesso e abre o Início com o cabeçalho do usuário', async () => {
     const chamadas = simularApi(fetchFalso, {
       'POST /api/valida-usuario': () => respostaJson({ token: 'token-123' }),
       'GET /api/ped/acesso': () => respostaJson(acessoApi({ perfil: 'admin', 'todas as filiais': true, filiais: FILIAIS_API })),
@@ -38,7 +49,7 @@ describe('F2.2 — Tela de login (integração: login → Início)', () => {
     })
     renderizarApp('/login')
 
-    await preencherEEntrar('fulano', 'segredo')
+    await preencherEEntrar('fulano', 'segredo-super-secreto')
 
     expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument()
     expect(screen.getByText('Olá, Fulano')).toBeInTheDocument()
@@ -53,21 +64,10 @@ describe('F2.2 — Tela de login (integração: login → Início)', () => {
       'POST /api/valida-usuario',
       'GET /api/ped/acesso',
     ])
-    expect(corpoDaChamada(chamadas[0])).toEqual({ usuario: 'fulano', senha: 'segredo' })
+    expect(corpoDaChamada(chamadas[0])).toEqual({ usuario: 'fulano', senha: 'segredo-super-secreto' })
     expect(new Headers(chamadasDeSessao[1].init?.headers).get('Authorization')).toBe('Bearer token-123')
     expect(obterToken()).toBe('token-123')
     expect(sessionStorage.getItem('ped.token')).toBe('token-123')
-  })
-
-  it('a senha não fica armazenada em nenhum storage após o login', async () => {
-    simularApi(fetchFalso, {
-      'POST /api/valida-usuario': () => respostaJson({ token: 'token-123' }),
-      'GET /api/ped/acesso': () => respostaJson(acessoApi()),
-    })
-    renderizarApp('/login')
-
-    await preencherEEntrar('fulano', 'segredo-super-secreto')
-    await screen.findByRole('heading', { name: 'Início' })
 
     const guardados = [
       ...Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.getItem(sessionStorage.key(i)!)),
@@ -90,13 +90,20 @@ describe('F2.2 — Tela de login (integração: login → Início)', () => {
     expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument()
   })
 
-  it('credenciais inválidas: mostra a mensagem da API junto ao formulário e permanece no login sem token', async () => {
+  it('credenciais inválidas: mostra a mensagem da API e permanece no login sem token; uma nova tentativa válida entra no sistema e some o alerta', async () => {
+    let tentativas = 0
     const chamadas = simularApi(fetchFalso, {
-      'POST /api/valida-usuario': () => respostaErro(401, 'Usuário ou senha inválidos.'),
+      'POST /api/valida-usuario': () => {
+        tentativas += 1
+        return tentativas === 1 ? respostaErro(401, 'Usuário ou senha inválidos.') : respostaJson({ token: 'token-123' })
+      },
+      'GET /api/ped/acesso': () => respostaJson(acessoApi()),
+      // F11.1: o Início consulta GET /api/ped/inicio; sem a rota, o erro da tela seria um alerta.
+      'GET /api/ped/inicio': rotaInicioFalsa('preenchedor'),
     })
     renderizarApp('/login')
 
-    await preencherEEntrar('fulano', 'errada')
+    const user = await preencherEEntrar('fulano', 'errada')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Usuário ou senha inválidos.')
     expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
@@ -104,16 +111,14 @@ describe('F2.2 — Tela de login (integração: login → Início)', () => {
     expect(chamadas).toHaveLength(1)
     expect(obterToken()).toBeNull()
     expect(sessionStorage.getItem('ped.token')).toBeNull()
-  })
 
-  it('sem conexão: mostra "Não foi possível conectar ao servidor." e permanece no login', async () => {
-    fetchFalso.mockRejectedValue(new TypeError('Failed to fetch'))
-    renderizarApp('/login')
+    await user.clear(screen.getByLabelText('Senha'))
+    await colar(user, screen.getByLabelText('Senha'), 'segredo')
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
-    await preencherEEntrar('fulano', 'segredo')
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_SEM_CONEXAO)
-    expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument()
+    expect(within(screen.getByRole('banner')).getByText('Olá, Fulano')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('erro ao obter o acesso depois do login (500) mostra a mensagem e não entra no sistema', async () => {
@@ -128,32 +133,5 @@ describe('F2.2 — Tela de login (integração: login → Início)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno do servidor. Tente novamente mais tarde.')
     expect(screen.getByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Início' })).not.toBeInTheDocument()
-  })
-
-  it('após um erro, uma nova tentativa válida entra no sistema e some o alerta', async () => {
-    let tentativas = 0
-    simularApi(fetchFalso, {
-      'POST /api/valida-usuario': () => {
-        tentativas += 1
-        return tentativas === 1 ? respostaErro(401, 'Usuário ou senha inválidos.') : respostaJson({ token: 'token-123' })
-      },
-      'GET /api/ped/acesso': () => respostaJson(acessoApi()),
-      // F11.1: o Início consulta GET /api/ped/inicio; sem a rota, o erro da tela seria um alerta.
-      'GET /api/ped/inicio': rotaInicioFalsa('preenchedor'),
-    })
-    renderizarApp('/login')
-    const user = usuarioRapido()
-
-    await preencherEEntrar('fulano', 'errada')
-    await screen.findByRole('alert')
-
-    await user.clear(screen.getByLabelText('Senha'))
-    await user.type(screen.getByLabelText('Senha'), 'segredo')
-    await user.click(screen.getByRole('button', { name: 'Entrar' }))
-
-    expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument()
-    const cabecalho = screen.getByRole('banner')
-    expect(within(cabecalho).getByText('Olá, Fulano')).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

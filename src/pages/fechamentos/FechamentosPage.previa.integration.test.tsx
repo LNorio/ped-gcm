@@ -14,8 +14,9 @@ import { MENSAGEM_DASHBOARD_NAO_ATIVO, criarApiFechamentosFalsa } from '../../te
 import { escolherAcao } from '../../test/menuAcoes'
 import { adicionarRotasPdf, simularUrlsDeObjeto, tituloPdf } from '../../test/pdfFalsos'
 import {
-  ITEM_ENCERRAR,
+  AVISO_DRG_API,
   ITEM_PRE_VISUALIZAR,
+  previaComercialComResumoRealApi,
   previaGerentesComEquipeApi,
   rotuloAcoesFechamento,
 } from '../../test/previaFalsos'
@@ -41,6 +42,9 @@ const TITULO_GERENTES = 'Pré-visualização — PED Gerentes · 11/2026'
  *   ("Imagem X de N · Filial F"), com os avisos de pendências e de falta de faixas.
  * - "Encerrar e gerar {N} imagens" abre a confirmação do encerramento (F10.5) com o resumo da própria
  *   prévia, sem nova consulta.
+ * - Resumo de 24/11/2026 (`docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md`, seções 2 e 4):
+ *   "Progresso da filial {código}: {preenchidos} de {total}" acompanha a filial escolhida e o aviso geral do
+ *   DRG (`resumo.avisos`) aparece uma vez na prévia e na confirmação, embora venha também em cada imagem.
  *
  * A imagem exibida é o PDF embutido gerado pelo back-end (F10.10, no lugar da `VisualizacaoImagem`): aqui só
  * se verifica que o PDF exibido (título "PDF da imagem — Filial {código}[ · {colaborador}]") é o da filial ou
@@ -96,56 +100,25 @@ describe('F10.4 — Pré-visualização das imagens (integração: /fechamentos)
     return dialogo
   }
 
-  it('o menu da linha oferece "Pré-visualizar imagens" e "Encerrar período"', async () => {
+  it('o Admin abre a prévia do PED Comercial (uma consulta), vê filiais, progresso e avisos, navega e fecha sem gravar nada', async () => {
     const user = usuarioRapido()
-    simularSessao()
-    await abrirTela()
-
-    await user.click(screen.getByRole('button', { name: rotuloAcoesFechamento('PED Comercial') }))
-    const menu = screen.getByRole('menu')
-    expect(within(menu).getByRole('menuitem', { name: ITEM_PRE_VISUALIZAR })).toBeInTheDocument()
-    expect(within(menu).getByRole('menuitem', { name: ITEM_ENCERRAR })).toBeInTheDocument()
-  })
-
-  it.each(['admin', 'validador'] as const)('o %s abre a prévia do PED Comercial, que consulta a API uma vez', async (perfil) => {
-    const user = usuarioRapido()
-    const { chamadas } = simularSessao(perfil)
+    const { chamadas } = simularSessao()
     await abrirTela()
 
     const dialogo = await abrirPrevia(user, 'PED Comercial', TITULO_COMERCIAL)
+    const filial = within(dialogo).getByRole('combobox', { name: 'Filial' })
 
     expect(getsPrevia(chamadas, 1)).toHaveLength(1)
-    expect(within(dialogo).getByRole('combobox', { name: 'Filial' })).toHaveValue('101')
+    expect(filial).toHaveValue('101')
     expect(within(dialogo).getByText('Imagem 1 de 2 · Filial 101')).toBeInTheDocument()
     expect(within(dialogo).getByText('1 nesta filial · 2 no total')).toBeInTheDocument()
     expect(within(dialogo).getByText('Nada é gravado na pré-visualização.')).toBeInTheDocument()
-  })
-
-  it('mostra as filiais com imagens, progresso, faixas e a já encerrada', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    await abrirTela()
-
-    const dialogo = await abrirPrevia(user, 'PED Comercial', TITULO_COMERCIAL)
-
-    const opcoes = within(within(dialogo).getByRole('combobox', { name: 'Filial' }))
-      .getAllByRole('option')
-      .map((opcao) => opcao.textContent)
-    expect(opcoes).toEqual([
+    expect(within(filial).getAllByRole('option').map((opcao) => opcao.textContent)).toEqual([
       'Filial 100 · já encerrada',
       'Filial 101 - CAMPO GRANDE · 1 imagem · lançamentos completos',
       'Filial 102 - DOURADOS · 1 imagem · lançamentos pendentes · sem tabela de faixas',
     ])
     expect(within(dialogo).getByText('Progresso de lançamentos: 5 de 6')).toBeInTheDocument()
-  })
-
-  it('mostra os avisos de lançamentos pendentes (congelados sem valor) e de falta de faixas', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    await abrirTela()
-
-    const dialogo = await abrirPrevia(user, 'PED Comercial', TITULO_COMERCIAL)
-
     expect(
       within(dialogo).getByText(
         'Filiais com lançamentos pendentes: 102. Se o período for encerrado agora, eles serão congelados sem valor.',
@@ -154,28 +127,24 @@ describe('F10.4 — Pré-visualização das imagens (integração: /fechamentos)
     expect(
       within(dialogo).getByText('Filiais sem tabela de faixas: 102. As imagens dessas filiais ficarão sem pontuação.'),
     ).toBeInTheDocument()
-  })
-
-  it('navega por todas as imagens e troca a filial, sem gravar nada', async () => {
-    const user = usuarioRapido()
-    const { chamadas } = simularSessao()
-    await abrirTela()
-    const dialogo = await abrirPrevia(user, 'PED Comercial', TITULO_COMERCIAL)
 
     await user.click(within(dialogo).getByRole('button', { name: 'Próxima imagem' }))
 
     expect(within(dialogo).getByText('Imagem 2 de 2 · Filial 102')).toBeInTheDocument()
     expect(await pdfExibido(dialogo, '102')).toBeInTheDocument()
-    expect(within(dialogo).getByRole('combobox', { name: 'Filial' })).toHaveValue('102')
+    expect(filial).toHaveValue('102')
     expect(within(dialogo).getByRole('combobox', { name: 'Imagem' })).toHaveTextContent('Imagem da filial')
 
-    await user.selectOptions(within(dialogo).getByRole('combobox', { name: 'Filial' }), '101')
-
+    await user.selectOptions(filial, '101')
     expect(within(dialogo).getByText('Imagem 1 de 2 · Filial 101')).toBeInTheDocument()
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Fechar pré-visualização' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: TITULO_COMERCIAL })).not.toBeInTheDocument())
     expect(gravacoes(chamadas)).toHaveLength(0)
   })
 
-  it('escolhe o colaborador da filial buscando na barra de pesquisa do dropdown "Imagem" (vínculo por cargos)', async () => {
+  it('dropdown "Imagem" (vínculo por cargos): Esc fecha só a lista; a busca escolhe o colaborador da filial', async () => {
     const user = usuarioRapido()
     simularSessao('admin', {
       'GET /api/ped/fechamentos/2/previa': () => respostaJson(previaGerentesComEquipeApi()),
@@ -192,6 +161,16 @@ describe('F10.4 — Pré-visualização das imagens (integração: /fechamentos)
     expect(within(dialogo).queryByRole('table', { name: /^Imagens da filial/ })).not.toBeInTheDocument()
     expect(within(dialogo).queryByRole('searchbox', { name: 'Buscar colaborador ou cargo' })).not.toBeInTheDocument()
 
+    // Esc com a lista aberta fecha só a lista; a pré-visualização continua aberta.
+    await user.click(imagem())
+    await user.type(busca(), 'bruno')
+    await user.keyboard('{Escape}')
+    expect(within(dialogo).queryByRole('listbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: TITULO_GERENTES })).toBeInTheDocument()
+    expect(imagem()).toHaveTextContent('Ana Souza')
+    expect(imagem()).toHaveFocus()
+
+    // A busca filtra por cargo e a escolha troca a imagem exibida.
     await user.click(imagem())
     expect(opcoes()).toHaveLength(3)
     expect(busca()).toHaveFocus()
@@ -210,35 +189,25 @@ describe('F10.4 — Pré-visualização das imagens (integração: /fechamentos)
     expect(await pdfExibido(dialogo, '100', 'Bruno Lima')).toBeInTheDocument()
   })
 
-  it('Esc com a lista "Imagem" aberta fecha só a lista; a pré-visualização continua aberta', async () => {
+  it('resumo de 24/11/2026: progresso da filial escolhida e aviso do DRG uma vez na prévia e na confirmação', async () => {
     const user = usuarioRapido()
     simularSessao('admin', {
-      'GET /api/ped/fechamentos/2/previa': () => respostaJson(previaGerentesComEquipeApi()),
+      'GET /api/ped/fechamentos/1/previa': () => respostaJson(previaComercialComResumoRealApi()),
     })
     await abrirTela()
-    const dialogo = await abrirPrevia(user, 'PED Gerentes', TITULO_GERENTES)
+    const previa = await abrirPrevia(user, 'PED Comercial', TITULO_COMERCIAL)
 
-    await user.click(within(dialogo).getByRole('combobox', { name: 'Imagem' }))
-    expect(within(dialogo).getByRole('listbox')).toBeInTheDocument()
-    await user.type(within(dialogo).getByRole('searchbox', { name: 'Buscar colaborador ou cargo' }), 'bruno')
-    await user.keyboard('{Escape}')
+    expect(within(previa).getByText('Progresso da filial 101: 3 de 3')).toBeInTheDocument()
+    expect(within(previa).getAllByText(AVISO_DRG_API)).toHaveLength(1)
 
-    expect(within(dialogo).queryByRole('listbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('dialog', { name: TITULO_GERENTES })).toBeInTheDocument()
-    expect(within(dialogo).getByRole('combobox', { name: 'Imagem' })).toHaveTextContent('Ana Souza')
-    expect(within(dialogo).getByRole('combobox', { name: 'Imagem' })).toHaveFocus()
-  })
+    await user.selectOptions(within(previa).getByRole('combobox', { name: 'Filial' }), '102')
+    expect(await within(previa).findByText('Progresso da filial 102: 2 de 3')).toBeInTheDocument()
+    expect(within(previa).getAllByText(AVISO_DRG_API)).toHaveLength(1)
 
-  it('"Fechar pré-visualização" fecha o diálogo sem gravar nada', async () => {
-    const user = usuarioRapido()
-    const { chamadas } = simularSessao()
-    await abrirTela()
-    const dialogo = await abrirPrevia(user, 'PED Comercial', TITULO_COMERCIAL)
+    await user.click(within(previa).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
 
-    await user.click(within(dialogo).getByRole('button', { name: 'Fechar pré-visualização' }))
-
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: TITULO_COMERCIAL })).not.toBeInTheDocument())
-    expect(gravacoes(chamadas)).toHaveLength(0)
+    const confirmacao = await screen.findByRole('dialog', { name: 'Encerrar PED Comercial — 4º tri/2026' })
+    expect(within(confirmacao).getAllByText(AVISO_DRG_API)).toHaveLength(1)
   })
 
   it('erro 400 da prévia (dashboard não ativo) aparece dentro do diálogo', async () => {
@@ -255,9 +224,9 @@ describe('F10.4 — Pré-visualização das imagens (integração: /fechamentos)
     expect(within(dialogo).queryByRole('button', { name: /^Encerrar e gerar/ })).not.toBeInTheDocument()
   })
 
-  it('"Encerrar e gerar 2 imagens" abre a confirmação com o resumo da prévia, sem nova consulta nem gravação', async () => {
+  it('o Validador abre a prévia; "Encerrar e gerar 2 imagens" abre a confirmação com o resumo da prévia, sem nova consulta nem gravação', async () => {
     const user = usuarioRapido()
-    const { chamadas } = simularSessao()
+    const { chamadas } = simularSessao('validador')
     await abrirTela()
     const dialogo = await abrirPrevia(user, 'PED Comercial', TITULO_COMERCIAL)
 

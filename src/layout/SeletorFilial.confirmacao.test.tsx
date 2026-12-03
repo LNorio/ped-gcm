@@ -59,116 +59,55 @@ describe('F12.9 — Seletor de filial: troca só ao confirmar (M7, decisão de 0
     )
   }
 
-  it('↓ apenas destaca a próxima opção: o seletor mostra a opção destacada e onChange não é chamado', () => {
-    const onChange = vi.fn<(valor: string) => void>()
-    render(<SeletorFilial filiais={FILIAIS} todasAsFiliais valor="todas" onChange={onChange} />)
-
-    seta('ArrowDown', '100')
-
-    expect(onChange).not.toHaveBeenCalled()
-    expect(seletor()).toHaveValue('100')
-  })
-
-  it('várias setas seguidas (↓, ↓, ↑) não trocam a filial em nenhum passo', () => {
-    const onChange = vi.fn<(valor: string) => void>()
-    render(<SeletorFilial filiais={FILIAIS} todasAsFiliais valor="todas" onChange={onChange} />)
-
-    seta('ArrowDown', '100')
-    seta('ArrowDown', '101')
-    seta('ArrowUp', '100')
-
-    expect(onChange).not.toHaveBeenCalled()
-    expect(seletor()).toHaveValue('100')
-  })
-
-  it('Enter confirma a opção destacada: onChange é chamado uma única vez com o código dela', async () => {
-    const user = usuarioRapido()
-    const onChange = vi.fn<(valor: string) => void>()
-    render(<SeletorFilial filiais={FILIAIS} todasAsFiliais valor="todas" onChange={onChange} />)
-
-    seta('ArrowDown', '100')
-    seta('ArrowDown', '101')
-    await user.keyboard('{Enter}')
-
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith('101')
-  })
-
-  it('Enter confirma também "Todas as filiais" (valor "todas")', async () => {
-    const user = usuarioRapido()
-    const onChange = vi.fn<(valor: string) => void>()
-    render(<SeletorFilial filiais={FILIAIS} todasAsFiliais valor="100" onChange={onChange} />)
-
-    seta('ArrowUp', 'todas')
-    expect(onChange).not.toHaveBeenCalled()
-    await user.keyboard('{Enter}')
-
-    expect(onChange).toHaveBeenCalledTimes(1)
-    expect(onChange).toHaveBeenCalledWith('todas')
-  })
-
-  it('depois de confirmar, o seletor mostra a filial confirmada', async () => {
+  it('as setas (↓, ↓, ↑) só destacam a opção, sem onChange; Enter confirma uma vez a destacada e o seletor mostra a confirmada; Enter também confirma "Todas as filiais"', async () => {
     const user = usuarioRapido()
     const onChange = vi.fn<(valor: string) => void>()
     render(<Controlado inicial="todas" onChange={onChange} />)
 
     seta('ArrowDown', '100')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(seletor()).toHaveValue('100')
+    seta('ArrowDown', '101')
+    seta('ArrowUp', '100')
+    expect(onChange).not.toHaveBeenCalled()
+    expect(seletor()).toHaveValue('100')
+
     seta('ArrowDown', '101')
     await user.keyboard('{Enter}')
-
     expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange).toHaveBeenCalledWith('101')
     expect(seletor()).toHaveValue('101')
     expect(screen.getByText('Filial atual: 101')).toBeInTheDocument()
-  })
 
-  it('Escape cancela a navegação: o seletor volta à filial atual e onChange não é chamado', async () => {
-    const user = usuarioRapido()
-    const onChange = vi.fn<(valor: string) => void>()
-    render(<SeletorFilial filiais={FILIAIS} todasAsFiliais valor="todas" onChange={onChange} />)
-
-    seta('ArrowDown', '100')
-    seta('ArrowDown', '101')
-    await user.keyboard('{Escape}')
-
-    expect(onChange).not.toHaveBeenCalled()
-    expect(seletor()).toHaveValue('todas')
-  })
-
-  it('Enter depois de Escape não troca a filial (a navegação cancelada não fica pendente)', async () => {
-    const user = usuarioRapido()
-    const onChange = vi.fn<(valor: string) => void>()
-    render(<SeletorFilial filiais={FILIAIS} todasAsFiliais valor="todas" onChange={onChange} />)
-
-    seta('ArrowDown', '100')
-    await user.keyboard('{Escape}')
+    seta('ArrowUp', 'todas')
+    expect(onChange).toHaveBeenCalledTimes(1)
     await user.keyboard('{Enter}')
-
-    expect(onChange).not.toHaveBeenCalled()
-    expect(seletor()).toHaveValue('todas')
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange).toHaveBeenLastCalledWith('todas')
   })
 
-  it('Enter sem ter navegado (opção destacada = filial atual) não chama onChange', async () => {
+  it('não troca a filial: Escape cancela (volta à atual), Enter depois de Escape, Enter sem navegar e Enter depois de voltar à filial atual', async () => {
     const user = usuarioRapido()
     const onChange = vi.fn<(valor: string) => void>()
     render(<SeletorFilial filiais={FILIAIS} todasAsFiliais valor="101" onChange={onChange} />)
+
+    seta('ArrowDown', '102')
+    seta('ArrowUp', 'todas')
+    await user.keyboard('{Escape}')
+    expect(seletor()).toHaveValue('101')
+
+    await user.keyboard('{Enter}')
+    expect(seletor()).toHaveValue('101')
 
     seletor().focus()
     await user.keyboard('{Enter}')
-
-    expect(onChange).not.toHaveBeenCalled()
-    expect(seletor()).toHaveValue('101')
-  })
-
-  it('navegar até voltar à filial atual e confirmar não chama onChange', async () => {
-    const user = usuarioRapido()
-    const onChange = vi.fn<(valor: string) => void>()
-    render(<SeletorFilial filiais={FILIAIS} todasAsFiliais valor="101" onChange={onChange} />)
 
     seta('ArrowDown', '102')
     seta('ArrowUp', '101')
     await user.keyboard('{Enter}')
 
     expect(onChange).not.toHaveBeenCalled()
+    expect(seletor()).toHaveValue('101')
   })
 
   it('escolher com o ponteiro depois de navegar pelas setas confirma na hora a opção clicada', async () => {

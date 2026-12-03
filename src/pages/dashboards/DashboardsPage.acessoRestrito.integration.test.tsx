@@ -80,9 +80,13 @@ describe('F7.17 — Dashboards por filiais restritos ao administrador (integraç
   const puts = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'PUT')
   const desabilitada = (elemento: HTMLElement) => elemento.hasAttribute('disabled') || elemento.getAttribute('aria-disabled') === 'true'
 
+  /** Abre a edição do PED Comercial; antes, confere a etiqueta "Restrito ao administrador" só na linha dele. */
   async function abrirEdicaoComercial(user: Usuario) {
     renderizarApp('/dashboards')
-    await screen.findByRole('table', { name: 'Dashboards' })
+    const tabela = await screen.findByRole('table', { name: 'Dashboards' })
+    const comercial = within(tabela).getByText('PED Comercial').closest('tr')!
+    expect(within(comercial).getByText(ETIQUETA)).toBeInTheDocument()
+    expect(within(tabela).getAllByText(ETIQUETA)).toHaveLength(1)
     await escolherAcao(user, rotuloAcoesDashboard('PED Comercial'), 'Editar')
     const dialogo = screen.getByRole('dialog', { name: 'Editar dashboard' })
     await waitFor(() => expect(within(dialogo).getByRole('textbox', { name: 'Nome do dashboard' })).toHaveValue('PED Comercial'))
@@ -98,39 +102,7 @@ describe('F7.17 — Dashboards por filiais restritos ao administrador (integraç
 
   const opcaoTipo = (lista: HTMLElement, rotulo: string) => within(lista).getByRole('option', { name: (n) => n.startsWith(rotulo) })
 
-  it.each(['admin', 'validador'] as const)('o %s vê a etiqueta "Restrito ao administrador" só na linha do dashboard restrito', async (perfil) => {
-    simularSessao({ perfil })
-    renderizarApp('/dashboards')
-
-    const tabela = await screen.findByRole('table', { name: 'Dashboards' })
-
-    const comercial = within(tabela).getByText('PED Comercial').closest('tr')!
-    expect(within(comercial).getByText(ETIQUETA)).toBeInTheDocument()
-    expect(within(tabela).getAllByText(ETIQUETA)).toHaveLength(1)
-  })
-
-  it('o Validador edita o dashboard por filiais, mas não troca o vínculo; o aviso e o texto de bloqueio aparecem', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao({ perfil: 'validador' })
-    const dialogo = await abrirEdicaoComercial(user)
-
-    expect(within(dialogo).getByText(AVISO_RESTRITO)).toBeInTheDocument()
-    expect(within(dialogo).getByText(TEXTO_SO_ADMIN)).toBeInTheDocument()
-
-    const lista = await abrirTipos(user, dialogo)
-    expect(desabilitada(opcaoTipo(lista, 'Cargos de colaboradores'))).toBe(true)
-    expect(desabilitada(opcaoTipo(lista, 'Colaboradores específicos'))).toBe(true)
-    await user.click(opcaoTipo(lista, 'Cargos de colaboradores'))
-    expect(within(dialogo).getByRole('button', { name: new RegExp(`^${ROTULO_TIPO}`) })).toHaveTextContent('Filiais')
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
-
-    await waitFor(() => expect(puts(chamadas)).toHaveLength(1))
-    expect(corpoDaChamada(puts(chamadas)[0])).toMatchObject({ 'tipo de vinculo': 'filiais' })
-    expect(corpoDaChamada(puts(chamadas)[0])).not.toHaveProperty('acesso restrito')
-  })
-
-  it('o Admin tira o dashboard do vínculo Filiais (opções habilitadas, sem o texto de bloqueio)', async () => {
+  it('o Admin vê a etiqueta só na linha do restrito e tira o dashboard do vínculo Filiais (opções habilitadas, sem o texto de bloqueio)', async () => {
     const user = usuarioRapido()
     simularSessao({ perfil: 'admin' })
     const dialogo = await abrirEdicaoComercial(user)
@@ -144,10 +116,36 @@ describe('F7.17 — Dashboards por filiais restritos ao administrador (integraç
     expect(within(dialogo).queryByText(AVISO_RESTRITO)).not.toBeInTheDocument()
   })
 
-  it('PUT com 403 "acesso restrito ao administrador": o diálogo mostra "Acesso restrito ao administrador", continua aberto e a sessão segue', async () => {
+  it('o Validador vê a etiqueta "Restrito ao administrador" só na linha do restrito; edita o dashboard por filiais sem trocar o vínculo (aviso e texto de bloqueio)', async () => {
     const user = usuarioRapido()
-    simularSessao({ perfil: 'validador', aoEditar: () => respostaErro(403, 'acesso restrito ao administrador') })
+    simularSessao({ perfil: 'validador' })
     const dialogo = await abrirEdicaoComercial(user)
+
+    expect(within(dialogo).getByText(AVISO_RESTRITO)).toBeInTheDocument()
+    expect(within(dialogo).getByText(TEXTO_SO_ADMIN)).toBeInTheDocument()
+
+    const lista = await abrirTipos(user, dialogo)
+    expect(desabilitada(opcaoTipo(lista, 'Cargos de colaboradores'))).toBe(true)
+    expect(desabilitada(opcaoTipo(lista, 'Colaboradores específicos'))).toBe(true)
+    await user.click(opcaoTipo(lista, 'Cargos de colaboradores'))
+    expect(within(dialogo).getByRole('button', { name: new RegExp(`^${ROTULO_TIPO}`) })).toHaveTextContent('Filiais')
+  })
+
+  it('Validador: PUT com 403 "acesso restrito ao administrador" mostra "Acesso restrito ao administrador" no diálogo, que continua aberto, e a sessão segue; o novo envio mantém o vínculo Filiais', async () => {
+    const user = usuarioRapido()
+    let tentativas = 0
+    const chamadas = simularSessao({
+      perfil: 'validador',
+      aoEditar: () => {
+        tentativas += 1
+        return tentativas === 1
+          ? respostaErro(403, 'acesso restrito ao administrador')
+          : respostaJson(respostaGravacaoApi({ ...DASHBOARD_COMERCIAL_API, 'acesso restrito': true }, null))
+      },
+    })
+    const dialogo = await abrirEdicaoComercial(user)
+    // A tentativa de trocar o vínculo é ignorada (opção desabilitada).
+    await user.click(opcaoTipo(await abrirTipos(user, dialogo), 'Cargos de colaboradores'))
 
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
 
@@ -155,5 +153,11 @@ describe('F7.17 — Dashboards por filiais restritos ao administrador (integraç
     expect(screen.getByRole('dialog', { name: 'Editar dashboard' })).toBeInTheDocument()
     expect(screen.queryByText('Sua sessão expirou. Entre novamente.')).not.toBeInTheDocument()
     expect(obterToken()).toBe('token-salvo')
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => expect(puts(chamadas)).toHaveLength(2))
+    expect(corpoDaChamada(puts(chamadas)[1])).toMatchObject({ 'tipo de vinculo': 'filiais' })
+    expect(corpoDaChamada(puts(chamadas)[1])).not.toHaveProperty('acesso restrito')
   })
 })

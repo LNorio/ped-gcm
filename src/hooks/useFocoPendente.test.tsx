@@ -25,8 +25,8 @@ import { useFocoPendente, type AlvoFoco } from './useFocoPendente'
  * - sem pedido agendado, renderizar não move o foco;
  * - `agendar` e `cancelar` mantêm a mesma identidade entre renderizações.
  *
- * Os usos reais continuam cobertos, sem mudança, pelos testes de foco: `SecaoIndicadores.foco`,
- * `SecaoVinculo.foco`, `EditorFaixas.foco`, `FormularioIndicador.foco` e `SeletorBusca.test.tsx`.
+ * Os usos reais continuam cobertos, sem mudança, pelos testes de foco: `SecoesDashboard.acessibilidade`,
+ * `EditorFaixas.foco`, `FormularioIndicador.acessibilidade` e `SeletorBusca.test.tsx`.
  */
 describe('F1.23 — useFocoPendente (alvo pendente de foco)', () => {
   /** Lista com "Adicionar" (foca o item novo, que só existe depois da renderização) e "Remover". */
@@ -107,16 +107,7 @@ describe('F1.23 — useFocoPendente (alvo pendente de foco)', () => {
 
   const botao = (nome: string | RegExp) => screen.getByRole('button', { name: nome })
 
-  it('depois da renderização, foca o elemento agendado, mesmo que ele só exista após renderizar', async () => {
-    const user = usuarioRapido()
-    render(<Lista />)
-
-    await user.click(botao('Adicionar'))
-
-    expect(botao('Item B')).toHaveFocus()
-  })
-
-  it('a função do alvo é chamada só depois da renderização, e uma única vez', async () => {
+  it('depois da renderização, chama a função do alvo uma única vez e foca o elemento (mesmo que só exista após renderizar); renderizações seguintes não puxam o foco de volta', async () => {
     const user = usuarioRapido()
     const chamadas: number[] = []
     let itensNaChamada = -1
@@ -133,21 +124,12 @@ describe('F1.23 — useFocoPendente (alvo pendente de foco)', () => {
     await user.click(botao('Adicionar'))
     expect(chamadas).toHaveLength(1)
     expect(itensNaChamada).toBe(2)
-
-    await user.click(botao(/^Renderizar/))
-    expect(chamadas).toHaveLength(1)
-  })
-
-  it('o foco é aplicado uma vez: renderizações seguintes não o puxam de volta', async () => {
-    const user = usuarioRapido()
-    render(<Lista />)
-
-    await user.click(botao('Adicionar'))
     expect(botao('Item B')).toHaveFocus()
 
     botao('Outro').focus()
     await user.click(botao(/^Renderizar/))
 
+    expect(chamadas).toHaveLength(1)
     expect(botao('Item B')).not.toHaveFocus()
     expect(botao(/^Renderizar/)).toHaveFocus()
   })
@@ -171,7 +153,7 @@ describe('F1.23 — useFocoPendente (alvo pendente de foco)', () => {
     expect(botao('Outro')).not.toHaveFocus()
   })
 
-  it('alvo que devolve null não move o foco nem gera erro, e o pedido é descartado', async () => {
+  it('alvo que devolve null não move o foco nem gera erro, e o pedido é descartado; sem pedido, renderizar não move o foco', async () => {
     const user = usuarioRapido()
     const erro = vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<Lista />)
@@ -179,6 +161,7 @@ describe('F1.23 — useFocoPendente (alvo pendente de foco)', () => {
     await user.click(botao('Agendar nulo'))
     expect(botao('Agendar nulo')).toHaveFocus()
 
+    await user.click(botao(/^Renderizar/))
     await user.click(botao(/^Renderizar/))
     expect(botao(/^Renderizar/)).toHaveFocus()
     expect(erro).not.toHaveBeenCalled()
@@ -196,16 +179,6 @@ describe('F1.23 — useFocoPendente (alvo pendente de foco)', () => {
     expect(botao('Outro')).toHaveFocus()
   })
 
-  it('sem pedido agendado, renderizar não move o foco', async () => {
-    const user = usuarioRapido()
-    render(<Lista />)
-
-    await user.click(botao(/^Renderizar/))
-    await user.click(botao(/^Renderizar/))
-
-    expect(botao(/^Renderizar/)).toHaveFocus()
-  })
-
   it('agendar e cancelar mantêm a mesma identidade entre renderizações', () => {
     const { result, rerender } = renderHook(() => useFocoPendente())
     const { agendar, cancelar } = result.current
@@ -214,5 +187,45 @@ describe('F1.23 — useFocoPendente (alvo pendente de foco)', () => {
 
     expect(result.current.agendar).toBe(agendar)
     expect(result.current.cancelar).toBe(cancelar)
+  })
+})
+
+/**
+ * F1.23 (RNF-05, RNF-08) — refatoração: os 5 arquivos que repetiam o padrão "alvo pendente de foco"
+ * (ref com o alvo + `useEffect` sem dependências que foca e limpa) passam a usar `useFocoPendente`, de
+ * `src/hooks/useFocoPendente.ts`.
+ *
+ * Teste estático: lê o texto dos arquivos (sem executá-los). O comportamento de cada uso continua coberto,
+ * sem mudança, por `SeletorBusca.test.tsx`, `SecoesDashboard.acessibilidade.test.tsx`,
+ * `EditorFaixas.foco.test.tsx` e `FormularioIndicador.acessibilidade.test.tsx`.
+ */
+const FONTES = import.meta.glob<string>(
+  [
+    '/src/components/SeletorBusca.tsx',
+    '/src/pages/indicadores/FormularioIndicador.tsx',
+    '/src/pages/dashboards/SecaoIndicadores.tsx',
+    '/src/pages/dashboards/SecaoVinculo.tsx',
+    '/src/pages/faixas/EditorFaixas.tsx',
+  ],
+  { query: '?raw', import: 'default', eager: true },
+)
+
+const ARQUIVOS = Object.keys(FONTES).sort()
+
+/** Importa `useFocoPendente` de src/hooks/useFocoPendente (caminho relativo a partir do arquivo). */
+const IMPORTA_HOOK = /import\s*\{[^}]*\buseFocoPendente\b[^}]*\}\s*from\s*['"](?:\.\.\/)+hooks\/useFocoPendente['"]/
+
+/** Refs do padrão antigo: `focoPendenteRef` e `focoAposRemoverRef`. */
+const REF_ANTIGA = /\b(focoPendenteRef|focoAposRemoverRef)\b/
+
+describe('F1.23 — useFocoPendente no lugar do padrão repetido de "alvo pendente de foco"', () => {
+  it('a varredura encontra os 5 arquivos', () => {
+    expect(ARQUIVOS).toHaveLength(5)
+  })
+
+  it.each(ARQUIVOS)('%s importa useFocoPendente de src/hooks/ e não mantém a ref própria do alvo pendente (focoPendenteRef / focoAposRemoverRef)', (arquivo) => {
+    expect(IMPORTA_HOOK.test(FONTES[arquivo]), `${arquivo} deve importar { useFocoPendente } de src/hooks/useFocoPendente`).toBe(true)
+    const linhas = FONTES[arquivo].split(/\r?\n/).filter((linha) => REF_ANTIGA.test(linha)).map((linha) => linha.trim())
+    expect(linhas).toEqual([])
   })
 })

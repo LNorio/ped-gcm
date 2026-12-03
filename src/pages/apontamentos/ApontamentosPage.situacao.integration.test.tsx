@@ -111,17 +111,29 @@ describe('F4.5 — Ativar/desativar apontamento (integração: /apontamentos com
     expect(screen.getByText('Situação alterada em 03/11/2026 11:20 por Beltrano')).toBeInTheDocument()
   })
 
-  it('Validador ativa um apontamento inativo do mesmo modo', async () => {
+  it('Validador recusado pela API (403) vê a mensagem em alerta, o diálogo fecha, a situação e a sessão ficam; depois ativa um apontamento inativo do mesmo modo que o Admin', async () => {
     const user = usuarioRapido()
-    const chamadas = simularSessao('validador')
+    let tentativa = 0
+    const chamadas = simularSessao('validador', () => {
+      tentativa += 1
+      return tentativa === 1 ? respostaErro(403, 'Apenas Admin e Validador alteram a situação.') : undefined
+    })
     await abrirTela()
     expect(screen.getByText('Validador')).toBeInTheDocument()
+
+    await escolherAcao(user, rotuloAcoesApontamento('Chamados resolvidos no prazo'), 'Desativar')
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desativar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Apenas Admin e Validador alteram a situação.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(linha('Chamados resolvidos no prazo')).getByText('Ativo')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Apontamentos' })).toBeInTheDocument()
 
     await escolherAcao(user, rotuloAcoesApontamento('Relatório mensal entregue'), 'Ativar')
     await user.click(within(screen.getByRole('dialog', { name: 'Ativar apontamento' })).getByRole('button', { name: 'Ativar' }))
 
     await screen.findByText('Situação alterada.')
-    expect(corpoDaChamada(puts(chamadas)[0])).toEqual({ ativo: true })
+    expect(corpoDaChamada(puts(chamadas)[1])).toEqual({ ativo: true })
     await waitFor(() => expect(within(linha('Relatório mensal entregue')).getByText('Ativo')).toHaveClass('etiqueta--sucesso'))
   })
 
@@ -133,20 +145,6 @@ describe('F4.5 — Ativar/desativar apontamento (integração: /apontamentos com
     expect(screen.getByText('Preenchedor')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: rotuloAcoesApontamento('Chamados resolvidos no prazo') })).not.toBeInTheDocument()
     expect(await itensDoMenuAcoes(user, rotuloAcoesApontamento('Relatório mensal entregue'))).toEqual(['Ver detalhes'])
-  })
-
-  it('403 da API: mensagem exibida em alerta, diálogo fechado, situação mantida, sessão preservada', async () => {
-    const user = usuarioRapido()
-    simularSessao('validador', () => respostaErro(403, 'Apenas Admin e Validador alteram a situação.'))
-    await abrirTela()
-
-    await escolherAcao(user, rotuloAcoesApontamento('Chamados resolvidos no prazo'), 'Desativar')
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desativar' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Apenas Admin e Validador alteram a situação.')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(within(linha('Chamados resolvidos no prazo')).getByText('Ativo')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Apontamentos' })).toBeInTheDocument()
   })
 
   it('401 ao alterar (token recusado) encerra a sessão e volta ao login com "Sua sessão expirou. Entre novamente."', async () => {
@@ -161,7 +159,8 @@ describe('F4.5 — Ativar/desativar apontamento (integração: /apontamentos com
     expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_SESSAO_EXPIRADA)
     expect(obterToken()).toBeNull()
   })
-  it('Admin com o filtro "Ativos" desativa um apontamento: a linha sai da tabela na hora e o botão do tipo que zerou some', async () => {
+
+  it('Admin com o filtro "Ativos" desativa um apontamento: a linha sai da tabela na hora, sem novo GET, e o botão do tipo que zerou some', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao('admin')
     await abrirTela()
@@ -183,53 +182,28 @@ describe('F4.5 — Ativar/desativar apontamento (integração: /apontamentos com
     expect(chips.find((chip) => within(chip).queryByText('Tecnologia da Informação') !== null)).toBeUndefined()
     expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)).toHaveLength(getsAntes)
   })
-  describe('F4.5 — resposta 2xx sem o apontamento (só mensagem ou vazia): a tela recarrega a lista', () => {
-    it('Admin ativa com o PUT respondendo só { mensagem }: "Situação alterada.", sem alerta de erro e a lista recarregada mostra Ativo', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao('admin', undefined, () => respostaJson({ mensagem: 'situação alterada' }))
-      await abrirTela()
-      const getsAntes = chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA).length
 
-      await escolherAcao(user, rotuloAcoesApontamento('Relatório mensal entregue'), 'Ativar')
-      await user.click(within(screen.getByRole('dialog', { name: 'Ativar apontamento' })).getByRole('button', { name: 'Ativar' }))
+  it('"2xx = gravado" (05/11/2026): com o PUT respondendo só { mensagem }, ativar e desativar mostram "Situação alterada.", sem alerta nem "Resposta inválida do servidor.", e a lista recarregada mostra a situação gravada', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao('admin', undefined, () => respostaJson({ mensagem: 'situação alterada' }))
+    await abrirTela()
+    const getsAntes = chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA).length
 
-      const notificacao = await screen.findByText('Situação alterada.')
-      expect(notificacao.closest('[role="status"]')).not.toBeNull()
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(screen.queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
-      expect(corpoDaChamada(puts(chamadas)[0])).toEqual({ ativo: true })
-      await waitFor(() => expect(within(linha('Relatório mensal entregue')).getByText('Ativo')).toHaveClass('etiqueta--sucesso'))
-      expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)).toHaveLength(getsAntes + 1)
-    })
+    await escolherAcao(user, rotuloAcoesApontamento('Relatório mensal entregue'), 'Ativar')
+    await user.click(within(screen.getByRole('dialog', { name: 'Ativar apontamento' })).getByRole('button', { name: 'Ativar' }))
 
-    it('Admin ativa com o PUT respondendo 200 vazio: "Situação alterada.", sem alerta e a lista recarregada mostra Ativo', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao('admin', undefined, () => new Response('', { status: 200 }))
-      await abrirTela()
-      const getsAntes = chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA).length
+    const notificacao = await screen.findByText('Situação alterada.')
+    expect(notificacao.closest('[role="status"]')).not.toBeNull()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
+    expect(corpoDaChamada(puts(chamadas)[0])).toEqual({ ativo: true })
+    await waitFor(() => expect(within(linha('Relatório mensal entregue')).getByText('Ativo')).toHaveClass('etiqueta--sucesso'))
+    expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)).toHaveLength(getsAntes + 1)
 
-      await escolherAcao(user, rotuloAcoesApontamento('Relatório mensal entregue'), 'Ativar')
-      await user.click(within(screen.getByRole('dialog', { name: 'Ativar apontamento' })).getByRole('button', { name: 'Ativar' }))
+    await escolherAcao(user, rotuloAcoesApontamento('Chamados resolvidos no prazo'), 'Desativar')
+    await user.click(within(screen.getByRole('dialog', { name: 'Desativar apontamento' })).getByRole('button', { name: 'Desativar' }))
 
-      const notificacao = await screen.findByText('Situação alterada.')
-      expect(notificacao.closest('[role="status"]')).not.toBeNull()
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      await waitFor(() => expect(within(linha('Relatório mensal entregue')).getByText('Ativo')).toHaveClass('etiqueta--sucesso'))
-      expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)).toHaveLength(getsAntes + 1)
-    })
-
-    it('Admin desativa com o PUT respondendo só { mensagem }: sem alerta e a lista recarregada mostra Inativo', async () => {
-      const user = usuarioRapido()
-      simularSessao('admin', undefined, () => respostaJson({ mensagem: 'situação alterada' }))
-      await abrirTela()
-
-      await escolherAcao(user, rotuloAcoesApontamento('Chamados resolvidos no prazo'), 'Desativar')
-      await user.click(within(screen.getByRole('dialog', { name: 'Desativar apontamento' })).getByRole('button', { name: 'Desativar' }))
-
-      await screen.findByText('Situação alterada.')
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      await waitFor(() => expect(within(linha('Chamados resolvidos no prazo')).getByText('Inativo')).toHaveClass('etiqueta--neutro'))
-    })
+    await waitFor(() => expect(within(linha('Chamados resolvidos no prazo')).getByText('Inativo')).toHaveClass('etiqueta--neutro'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
-
 })

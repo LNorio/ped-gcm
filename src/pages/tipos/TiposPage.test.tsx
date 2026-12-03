@@ -13,6 +13,10 @@ import { TiposPage } from './TiposPage'
 
 const ROTA_LISTA = 'GET /api/ped/tipos-apontamento'
 
+/*
+ * Colunas, etiquetas, grupos vinculados e itens do menu por permissão são da TabelaTipos
+ * (TabelaTipos.test.tsx); aqui fica o que é da página: carga, erro, filtros e as ações por perfil.
+ */
 describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
   let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
 
@@ -56,15 +60,15 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
     return linhasDeDados(tabela).map((linha) => within(linha).getAllByRole('cell')[0].textContent)
   }
 
-  function linhaDoTipo(nome: string): HTMLElement {
-    const linha = screen.getByRole('cell', { name: nome }).closest('tr')
-    if (!linha) throw new Error(`Linha do tipo "${nome}" não encontrada`)
-    return linha
-  }
-
-  describe('estrutura da tela', () => {
-    it('exibe o título "Tipos" e o aviso de que os sete tipos fixos não podem ser excluídos', async () => {
-      simularLista()
+  describe('estrutura e carga', () => {
+    it('título "Tipos", aviso dos sete fixos, "Carregando tipos…" em região de status durante a carga; depois, um único GET e a tabela com os tipos da API dentro do Card sem padding', async () => {
+      let liberar: () => void = () => {}
+      const chamadas = simularApi(fetchFalso, {
+        [ROTA_LISTA]: () =>
+          new Promise<Response>((resolve) => {
+            liberar = () => resolve(respostaJson(tiposApi()))
+          }),
+      })
       renderizar()
 
       expect(screen.getByRole('heading', { level: 1, name: 'Tipos' })).toBeInTheDocument()
@@ -73,125 +77,17 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
       expect(aviso).toHaveTextContent(/sete tipos fixos/i)
       expect(aviso).toHaveTextContent(/não podem ser excluídos/)
       for (const nome of NOMES_TIPOS_FIXOS) expect(aviso).toHaveTextContent(nome)
-
-      await aguardarTabela()
-    })
-
-    it('anuncia "Carregando tipos…" em uma região de status enquanto a lista não chega e remove ao concluir', async () => {
-      let liberar: () => void = () => {}
-      simularApi(fetchFalso, {
-        [ROTA_LISTA]: () =>
-          new Promise<Response>((resolve) => {
-            liberar = () => resolve(respostaJson(tiposApi()))
-          }),
-      })
-      renderizar()
-
-      const carregando = screen.getByText('Carregando tipos…')
-      expect(carregando.closest('[role="status"]')).not.toBeNull()
+      expect(screen.getByText('Carregando tipos…').closest('[role="status"]')).not.toBeNull()
 
       liberar()
-      await aguardarTabela()
-      expect(screen.queryByText('Carregando tipos…')).not.toBeInTheDocument()
-    })
-
-    it('chama GET /api/ped/tipos-apontamento uma única vez ao abrir', async () => {
-      const chamadas = simularLista()
-      renderizar()
-
-      await aguardarTabela()
-
-      expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === '/api/ped/tipos-apontamento')).toHaveLength(1)
-    })
-
-    it('a barra de filtros e a tabela ficam em um Card com o corpo sem padding (card__corpo--sem-padding)', async () => {
-      simularLista()
-      renderizar()
-
       const tabela = await aguardarTabela()
 
+      expect(screen.queryByText('Carregando tipos…')).not.toBeInTheDocument()
+      expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === '/api/ped/tipos-apontamento')).toHaveLength(1)
+      expect(nomesListados(tabela)).toEqual([...NOMES_TIPOS_FIXOS, 'Logística', 'Marketing'])
       const corpo = tabela.closest('.card__corpo')
-      expect(corpo).not.toBeNull()
       expect(corpo).toHaveClass('card__corpo--sem-padding')
       expect(screen.getByRole('searchbox', { name: /Buscar/ }).closest('.card__corpo')).toBe(corpo)
-    })
-  })
-
-  describe('tabela', () => {
-    it('lista os tipos na tabela "Tipos de apontamento" com as colunas Nome, Origem, Grupos vinculados, Apontamentos e Ações', async () => {
-      simularLista()
-      renderizar()
-
-      const tabela = await aguardarTabela()
-
-      expect(within(tabela).getAllByRole('columnheader').map((coluna) => coluna.textContent)).toEqual([
-        'Nome',
-        'Origem',
-        'Grupos vinculados',
-        'Apontamentos',
-        'Ações',
-      ])
-      expect(linhasDeDados(tabela)).toHaveLength(9)
-      expect(nomesListados(tabela)).toEqual([...NOMES_TIPOS_FIXOS, 'Logística', 'Marketing'])
-    })
-
-    it('mostra os grupos vinculados de cada tipo, a quantidade de usuários vinculados e "Nenhum grupo" quando não há vínculo (RF-12)', async () => {
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      const gruposComercial = within(linhaDoTipo('Comercial')).getAllByRole('cell')[2]
-      expect(within(gruposComercial).getByText('DEF_OPERADOR DE CAIXA')).toHaveClass('etiqueta')
-      expect(within(gruposComercial).getByText('DEF_GERENTE DE LOJA')).toHaveClass('etiqueta')
-      expect(gruposComercial).toHaveTextContent('1 usuário vinculado')
-      expect(within(linhaDoTipo('Tecnologia da Informação')).getAllByRole('cell')[2]).toHaveTextContent(/^2 usuários vinculados$/)
-      expect(within(linhaDoTipo('Recursos Humanos')).getAllByRole('cell')[2]).toHaveTextContent(/^Nenhum grupo$/)
-    })
-
-    it('mostra a origem como etiqueta: Fixo em tom neutro e Personalizado em tom de informação', async () => {
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      const etiquetaFixo = within(linhaDoTipo('Comercial')).getByText('Fixo')
-      expect(etiquetaFixo).toHaveClass('etiqueta', 'etiqueta--neutro')
-
-      const etiquetaPersonalizado = within(linhaDoTipo('Logística')).getByText('Personalizado')
-      expect(etiquetaPersonalizado).toHaveClass('etiqueta', 'etiqueta--info')
-    })
-
-    it('mostra a quantidade de apontamentos de cada tipo, inclusive zero', async () => {
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      expect(within(linhaDoTipo('Comercial')).getAllByRole('cell')[3]).toHaveTextContent(/^7$/)
-      expect(within(linhaDoTipo('Recursos Humanos')).getAllByRole('cell')[3]).toHaveTextContent(/^0$/)
-      expect(within(linhaDoTipo('Marketing')).getAllByRole('cell')[3]).toHaveTextContent(/^3$/)
-    })
-
-    it('cada linha tem o menu "Ações do tipo {nome}": personalizados com "Editar grupos" e "Excluir"; fixos só com "Editar grupos"', async () => {
-      const user = usuarioRapido()
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      expect(screen.getAllByRole('button', { name: /^Ações do tipo / })).toHaveLength(9)
-      expect(await itensDoMenuAcoes(user, rotuloAcoesTipo('Logística'))).toEqual(['Editar grupos', 'Excluir'])
-      expect(await itensDoMenuAcoes(user, rotuloAcoesTipo('Marketing'))).toEqual(['Editar grupos', 'Excluir'])
-      for (const nome of NOMES_TIPOS_FIXOS) {
-        expect(await itensDoMenuAcoes(user, rotuloAcoesTipo(nome))).toEqual(['Editar grupos'])
-      }
-    })
-
-    it('o menu fica na célula Ações (última coluna) e não há botões soltos de exclusão na linha', async () => {
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      const celulaAcoes = within(linhaDoTipo('Logística')).getAllByRole('cell')[4]
-      expect(within(celulaAcoes).getByRole('button', { name: rotuloAcoesTipo('Logística') })).toBeInTheDocument()
-      expect(within(linhaDoTipo('Logística')).getAllByRole('button')).toHaveLength(1)
     })
 
     it('mostra "Nenhum tipo cadastrado." quando a API devolve lista vazia', async () => {
@@ -206,86 +102,50 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
   })
 
   describe('erro de carga', () => {
-    it('mostra a mensagem da API em um alerta com o botão "Tentar novamente"', async () => {
-      simularApi(fetchFalso, {
-        [ROTA_LISTA]: () => respostaErro(500, 'Falha ao consultar os tipos.'),
-      })
-      renderizar()
-
-      const alerta = await screen.findByRole('alert')
-      expect(alerta).toHaveTextContent('Falha ao consultar os tipos.')
-      expect(alerta).toHaveClass('aviso--erro')
-      expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
-      expect(screen.queryByText('Carregando tipos…')).not.toBeInTheDocument()
-    })
-
-    it('"Tentar novamente" chama a API de novo e, com sucesso, mostra a tabela e remove o alerta', async () => {
-      const user = usuarioRapido()
-      let tentativa = 0
-      const chamadas = simularApi(fetchFalso, {
-        [ROTA_LISTA]: () => {
-          tentativa += 1
-          return tentativa === 1 ? respostaErro(500, 'Falha temporária.') : respostaJson(tiposApi())
-        },
-      })
-      renderizar()
-      await screen.findByRole('alert')
-
-      await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-
-      const tabela = await aguardarTabela()
-      expect(linhasDeDados(tabela)).toHaveLength(9)
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(chamadas.filter((c) => c.metodo === 'GET')).toHaveLength(2)
-    })
-
-    it('"Tentar novamente" fica desabilitado, com o alerta ainda visível, enquanto a recarga está em andamento', async () => {
+    it('mostra a mensagem da API em um alerta; "Tentar novamente" fica desabilitado com o alerta visível durante a recarga (um segundo clique não chama de novo) e, com sucesso, mostra a tabela e remove o alerta', async () => {
       const user = usuarioRapido()
       let liberar: () => void = () => {}
       let tentativa = 0
       simularApi(fetchFalso, {
         [ROTA_LISTA]: () => {
           tentativa += 1
-          if (tentativa === 1) return respostaErro(500, 'Falha temporária.')
+          if (tentativa === 1) return respostaErro(500, 'Falha ao consultar os tipos.')
           return new Promise<Response>((resolve) => {
             liberar = () => resolve(respostaJson(tiposApi()))
           })
         },
       })
       renderizar()
-      await screen.findByRole('alert')
+
+      const alerta = await screen.findByRole('alert')
+      expect(alerta).toHaveTextContent('Falha ao consultar os tipos.')
+      expect(alerta).toHaveClass('aviso--erro')
+      expect(screen.queryByText('Carregando tipos…')).not.toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
 
       const botao = screen.getByRole('button', { name: 'Tentar novamente' })
       expect(botao).toBeDisabled()
-      expect(screen.getByRole('alert')).toHaveTextContent('Falha temporária.')
+      expect(screen.getByRole('alert')).toHaveTextContent('Falha ao consultar os tipos.')
       expect(screen.queryByRole('table')).not.toBeInTheDocument()
-
-      // Um segundo clique durante a recarga não dispara outra chamada.
       await user.click(botao)
       expect(tentativa).toBe(2)
 
       liberar()
-      await aguardarTabela()
+      const tabela = await aguardarTabela()
+      expect(linhasDeDados(tabela)).toHaveLength(9)
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument()
     })
 
-    it('erro sem mensagem da API mostra a mensagem padrão do status', async () => {
-      simularApi(fetchFalso, {
-        [ROTA_LISTA]: () => respostaErro(500),
-      })
+    it.each([
+      ['erro sem mensagem da API: mensagem padrão do status', () => respostaErro(500), mensagemPadraoPorStatus(500)],
+      ['falha de rede: mensagem padrão de conexão', () => Promise.reject(new TypeError('Failed to fetch')), MENSAGEM_SEM_CONEXAO],
+    ] as Array<[string, () => Response | Promise<Response>, string]>)('%s', async (_caso, resposta, mensagem) => {
+      simularApi(fetchFalso, { [ROTA_LISTA]: resposta })
       renderizar()
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(mensagemPadraoPorStatus(500))
-    })
-
-    it('falha de rede mostra a mensagem padrão de conexão', async () => {
-      fetchFalso.mockRejectedValue(new TypeError('Failed to fetch'))
-      renderizar()
-
-      expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_SEM_CONEXAO)
+      expect(await screen.findByRole('alert')).toHaveTextContent(mensagem)
     })
   })
 
@@ -297,33 +157,16 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
         .find((opcao) => within(opcao).queryByText(rotulo) !== null)!
     }
 
-    it('oferece as origens Todos, Fixo e Personalizado com a contagem de cada uma, com Todos selecionada', async () => {
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      const lista = screen.getByRole('listbox', { name: 'Origem' })
-      const opcoes = within(lista).getAllByRole('option')
-      expect(opcoes).toHaveLength(3)
-
-      expect(within(opcoes[0]).getByText('Todos')).toBeInTheDocument()
-      expect(within(opcoes[0]).getByText('9')).toBeInTheDocument()
-      expect(opcoes[0]).toHaveAttribute('aria-selected', 'true')
-
-      expect(within(opcoes[1]).getByText('Fixo')).toBeInTheDocument()
-      expect(within(opcoes[1]).getByText('7')).toBeInTheDocument()
-      expect(opcoes[1]).toHaveAttribute('aria-selected', 'false')
-
-      expect(within(opcoes[2]).getByText('Personalizado')).toBeInTheDocument()
-      expect(within(opcoes[2]).getByText('2')).toBeInTheDocument()
-      expect(opcoes[2]).toHaveAttribute('aria-selected', 'false')
-    })
-
-    it('selecionar Fixo mostra só os sete fixos; Personalizado só os personalizados; Todos volta à lista completa', async () => {
+    it('origens Todos (padrão), Fixo e Personalizado com a contagem da lista completa; cada origem filtra a tabela e Todos volta à lista completa; sem "Limpar filtros" sem filtro ativo', async () => {
       const user = usuarioRapido()
       simularLista()
       renderizar()
       const tabela = await aguardarTabela()
+
+      const opcoes = within(screen.getByRole('listbox', { name: 'Origem' })).getAllByRole('option')
+      expect(opcoes.map((opcao) => opcao.textContent)).toEqual([expect.stringMatching(/^Todos\s*9$/), expect.stringMatching(/^Fixo\s*7$/), expect.stringMatching(/^Personalizado\s*2$/)])
+      expect(opcoes.map((opcao) => opcao.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false'])
+      expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
 
       await user.click(opcaoOrigem('Fixo'))
       expect(nomesListados(tabela)).toEqual([...NOMES_TIPOS_FIXOS])
@@ -337,7 +180,7 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
       expect(nomesListados(tabela)).toHaveLength(9)
     })
 
-    it('a busca por nome ignora acentos e maiúsculas', async () => {
+    it('a busca por nome ignora acentos e maiúsculas, não muda as contagens das origens e, limpa, volta a mostrar todos', async () => {
       const user = usuarioRapido()
       simularLista()
       renderizar()
@@ -350,52 +193,19 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
       await user.clear(busca)
       await user.type(busca, 'FISC')
       expect(nomesListados(tabela)).toEqual(['Fiscal'])
+      expect(within(opcaoOrigem('Todos')).getByText('9')).toBeInTheDocument()
+      expect(within(opcaoOrigem('Fixo')).getByText('7')).toBeInTheDocument()
+      expect(within(opcaoOrigem('Personalizado')).getByText('2')).toBeInTheDocument()
 
       await user.clear(busca)
       await user.type(busca, 'logistica')
       expect(nomesListados(tabela)).toEqual(['Logística'])
-    })
-
-    it('limpar o texto da busca volta a mostrar todos os tipos', async () => {
-      const user = usuarioRapido()
-      simularLista()
-      renderizar()
-      const tabela = await aguardarTabela()
-      const busca = screen.getByRole('searchbox', { name: /Buscar/ })
-
-      await user.type(busca, 'fiscal')
-      expect(nomesListados(tabela)).toEqual(['Fiscal'])
 
       await user.clear(busca)
       expect(nomesListados(tabela)).toHaveLength(9)
     })
 
-    it('busca e origem combinam', async () => {
-      const user = usuarioRapido()
-      simularLista()
-      renderizar()
-      const tabela = await aguardarTabela()
-
-      await user.click(opcaoOrigem('Personalizado'))
-      await user.type(screen.getByRole('searchbox', { name: /Buscar/ }), 'mark')
-
-      expect(nomesListados(tabela)).toEqual(['Marketing'])
-    })
-
-    it('busca sem correspondência não lista nenhum tipo', async () => {
-      const user = usuarioRapido()
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      await user.type(screen.getByRole('searchbox', { name: /Buscar/ }), 'xyz-inexistente')
-
-      expect(screen.queryByRole('cell', { name: 'Comercial' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('cell', { name: 'Logística' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /^Ações do tipo / })).not.toBeInTheDocument()
-    })
-
-    it('busca sem correspondência mostra "Nenhum tipo encontrado para os filtros." (e não "Nenhum tipo cadastrado.")', async () => {
+    it('busca sem correspondência mostra "Nenhum tipo encontrado para os filtros." (e não "Nenhum tipo cadastrado."), sem linhas nem menus', async () => {
       const user = usuarioRapido()
       simularLista()
       renderizar()
@@ -405,6 +215,8 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
 
       expect(within(tabela).getByText('Nenhum tipo encontrado para os filtros.')).toBeInTheDocument()
       expect(within(tabela).queryByText('Nenhum tipo cadastrado.')).not.toBeInTheDocument()
+      expect(screen.queryByRole('cell', { name: 'Comercial' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Ações do tipo / })).not.toBeInTheDocument()
     })
 
     it('origem sem itens após filtrar também mostra "Nenhum tipo encontrado para os filtros."', async () => {
@@ -418,86 +230,41 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
       expect(within(tabela).getByText('Nenhum tipo encontrado para os filtros.')).toBeInTheDocument()
     })
 
-    it('não exibe "Limpar filtros" enquanto nenhum filtro está ativo', async () => {
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
-    })
-
-    it('"Limpar filtros" aparece após digitar uma busca e, ao clicar, restaura as 9 linhas e limpa o campo', async () => {
+    it('busca e origem combinam; "Limpar filtros" aparece com qualquer filtro ativo e restaura busca vazia, Todos e as 9 linhas', async () => {
       const user = usuarioRapido()
       simularLista()
       renderizar()
       const tabela = await aguardarTabela()
+      const busca = screen.getByRole('searchbox', { name: /Buscar/ })
 
-      await user.type(screen.getByRole('searchbox', { name: /Buscar/ }), 'fiscal')
+      await user.type(busca, 'fiscal')
       expect(linhasDeDados(tabela)).toHaveLength(1)
-
       await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
-
       expect(linhasDeDados(tabela)).toHaveLength(9)
-      expect(screen.getByRole('searchbox', { name: /Buscar/ })).toHaveValue('')
+      expect(busca).toHaveValue('')
       expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
-    })
-
-    it('"Limpar filtros" aparece após escolher uma origem e, ao clicar, volta para Todos com as 9 linhas', async () => {
-      const user = usuarioRapido()
-      simularLista()
-      renderizar()
-      const tabela = await aguardarTabela()
 
       await user.click(opcaoOrigem('Personalizado'))
       expect(linhasDeDados(tabela)).toHaveLength(2)
-
-      await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
-
-      expect(linhasDeDados(tabela)).toHaveLength(9)
-      expect(opcaoOrigem('Todos')).toHaveAttribute('aria-selected', 'true')
-      expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
-    })
-
-    it('"Limpar filtros" limpa busca e origem ao mesmo tempo', async () => {
-      const user = usuarioRapido()
-      simularLista()
-      renderizar()
-      const tabela = await aguardarTabela()
-
-      await user.click(opcaoOrigem('Personalizado'))
-      await user.type(screen.getByRole('searchbox', { name: /Buscar/ }), 'mark')
+      await user.type(busca, 'mark')
       expect(nomesListados(tabela)).toEqual(['Marketing'])
 
       await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
 
       expect(linhasDeDados(tabela)).toHaveLength(9)
-      expect(screen.getByRole('searchbox', { name: /Buscar/ })).toHaveValue('')
+      expect(busca).toHaveValue('')
       expect(opcaoOrigem('Todos')).toHaveAttribute('aria-selected', 'true')
-    })
-
-    it('as contagens das origens não mudam com a busca (refletem a lista completa)', async () => {
-      const user = usuarioRapido()
-      simularLista()
-      renderizar()
-      await aguardarTabela()
-
-      await user.type(screen.getByRole('searchbox', { name: /Buscar/ }), 'fiscal')
-
-      expect(within(opcaoOrigem('Todos')).getByText('9')).toBeInTheDocument()
-      expect(within(opcaoOrigem('Fixo')).getByText('7')).toBeInTheDocument()
-      expect(within(opcaoOrigem('Personalizado')).getByText('2')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
     })
   })
 
-  describe('perfis', () => {
-    it('Validador vê a mesma listagem do Admin, com o mesmo menu de ações em cada linha', async () => {
+  describe('ações por perfil (podeAcao editar-tipo e excluir-tipo)', () => {
+    it.each<Perfil>(['admin', 'validador'])('%s vê um menu por linha: personalizados com "Editar grupos" e "Excluir"; fixos só com "Editar grupos"', async (perfil) => {
       const user = usuarioRapido()
       simularLista()
-      renderizar('validador')
+      renderizar(perfil)
+      await aguardarTabela()
 
-      const tabela = await aguardarTabela()
-
-      expect(linhasDeDados(tabela)).toHaveLength(9)
       expect(screen.getAllByRole('button', { name: /^Ações do tipo / })).toHaveLength(9)
       expect(await itensDoMenuAcoes(user, rotuloAcoesTipo('Logística'))).toEqual(['Editar grupos', 'Excluir'])
       expect(await itensDoMenuAcoes(user, rotuloAcoesTipo('Comercial'))).toEqual(['Editar grupos'])
@@ -509,7 +276,7 @@ describe('F3.2 — Listagem de tipos de apontamento (TiposPage)', () => {
       await aguardarTabela()
 
       expect(screen.queryByRole('button', { name: /^Ações do tipo / })).not.toBeInTheDocument()
-      const celula = within(linhaDoTipo('Logística')).getAllByRole('cell')[4]
+      const celula = within(screen.getByRole('cell', { name: 'Logística' }).closest('tr')!).getAllByRole('cell')[4]
       expect(within(celula).getByText('—')).toHaveAttribute('aria-hidden', 'true')
       expect(within(celula).getByText('Sem ações')).toHaveClass('visualmente-oculto')
     })

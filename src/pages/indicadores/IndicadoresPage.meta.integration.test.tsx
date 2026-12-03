@@ -182,18 +182,7 @@ describe('F6.5 — Definir meta do indicador automático (integração: /indicad
     expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)).toHaveLength(getsAntes)
   })
 
-  it('Cancelar fecha sem chamar a API', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('admin')
-    const dialogo = await abrirDefinirMeta(user)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(puts(chamadas)).toHaveLength(0)
-  })
-
-  it('validação local impede o PUT', async () => {
+  it('validação local impede o PUT; Cancelar fecha sem chamar a API', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao('admin')
     const dialogo = await abrirDefinirMeta(user)
@@ -201,6 +190,11 @@ describe('F6.5 — Definir meta do indicador automático (integração: /indicad
     await user.click(within(dialogo).getByRole('button', { name: 'Definir meta' }))
 
     expect(within(dialogo).getByText('Informe uma meta maior que zero.')).toBeInTheDocument()
+    expect(puts(chamadas)).toHaveLength(0)
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(puts(chamadas)).toHaveLength(0)
   })
 

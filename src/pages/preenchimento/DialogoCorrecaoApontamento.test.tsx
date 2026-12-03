@@ -71,7 +71,7 @@ describe('F9.7 — DialogoCorrecaoApontamento (correção com valor diferente e 
     const user = usuarioRapido()
     const { onConfirmar } = renderizar()
 
-    await user.type(novoValor(), '85,5')
+    await colar(user, novoValor(), '85,5')
     await colar(user, motivo(), '  digitação errada  ')
     await user.click(salvar())
 
@@ -94,7 +94,7 @@ describe('F9.7 — DialogoCorrecaoApontamento (correção com valor diferente e 
     const user = usuarioRapido()
     const { onConfirmar } = renderizar()
 
-    await user.type(novoValor(), '-2')
+    await colar(user, novoValor(), '-2')
     await colar(user, motivo(), 'ajuste')
     await user.click(salvar())
 
@@ -106,7 +106,7 @@ describe('F9.7 — DialogoCorrecaoApontamento (correção com valor diferente e 
     const user = usuarioRapido()
     const { onConfirmar } = renderizar()
 
-    await user.type(novoValor(), '85.5')
+    await colar(user, novoValor(), '85.5')
     await colar(user, motivo(), 'ajuste')
     await user.click(salvar())
 
@@ -118,7 +118,7 @@ describe('F9.7 — DialogoCorrecaoApontamento (correção com valor diferente e 
     const user = usuarioRapido()
     const { onConfirmar } = renderizar()
 
-    await user.type(novoValor(), '80,00')
+    await colar(user, novoValor(), '80,00')
     await colar(user, motivo(), 'ajuste')
     await user.click(salvar())
 
@@ -130,7 +130,7 @@ describe('F9.7 — DialogoCorrecaoApontamento (correção com valor diferente e 
     const user = usuarioRapido()
     const { onConfirmar } = renderizar()
 
-    await user.type(novoValor(), '90')
+    await colar(user, novoValor(), '90')
     if (texto) await colar(user, motivo(), texto)
     await user.click(salvar())
 

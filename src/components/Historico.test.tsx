@@ -24,78 +24,24 @@ const itens: ItemHistorico[] = [
 ]
 
 describe('F1.11 — Histórico somente leitura (RNF-01)', () => {
-  it('exibe os registros como lista, na ordem recebida', () => {
-    render(<Historico itens={itens} />)
-
-    const lista = screen.getByRole('list')
-    const registros = within(lista).getAllByRole('listitem')
-    expect(registros).toHaveLength(2)
-    expect(registros[0]).toHaveTextContent('Correção')
-    expect(registros[1]).toHaveTextContent('Lançamento')
-  })
-
-  it('nomeia a lista pela legenda informada', () => {
+  it('exibe os registros como lista nomeada pela legenda, na ordem recebida, com data e hora pt-BR, ação, usuário, mudança "de → para" ("—" sem valor anterior) e motivo só quando existe', () => {
     render(<Historico itens={itens} legenda="Histórico do apontamento" />)
 
-    expect(screen.getByRole('list', { name: 'Histórico do apontamento' })).toBeInTheDocument()
-  })
+    const lista = screen.getByRole('list', { name: 'Histórico do apontamento' })
+    const registros = within(lista).getAllByRole('listitem')
+    expect(registros).toHaveLength(2)
+    const [correcao, lancamento] = registros
 
-  it('mostra data e hora em pt-BR (dd/mm/aaaa hh:mm), ação e usuário', () => {
-    render(<Historico itens={itens} />)
-
-    const [correcao, lancamento] = screen.getAllByRole('listitem')
     expect(correcao).toHaveTextContent('29/10/2026 14:05')
     expect(correcao).toHaveTextContent('Correção')
     expect(correcao).toHaveTextContent('Maria Souza')
-    expect(lancamento).toHaveTextContent('20/10/2026 09:58')
-    expect(lancamento).toHaveTextContent('João Lima')
-  })
-
-  it('mostra a mudança como "de → para"', () => {
-    render(<Historico itens={itens} />)
-
-    const [correcao] = screen.getAllByRole('listitem')
     expect(correcao).toHaveTextContent('5 → 6')
-  })
-
-  it('usa "—" no lugar do valor anterior ausente', () => {
-    render(<Historico itens={itens} />)
-
-    const [, lancamento] = screen.getAllByRole('listitem')
-    expect(lancamento).toHaveTextContent('— → 5')
-  })
-
-  it('usa "—" no lugar do novo valor ausente quando só há valor anterior', () => {
-    render(
-      <Historico
-        itens={[
-          { id: 1, data: '2026-10-29 14:00:00', acao: 'Exclusão de valor', usuario: 'Fulano', de: '5', para: null },
-        ]}
-      />,
-    )
-
-    const [registro] = screen.getAllByRole('listitem')
-    expect(registro).toHaveTextContent('5 → —')
-  })
-
-  it('não mostra a seta de mudança quando o registro não tem valor anterior nem novo valor', () => {
-    render(
-      <Historico
-        itens={[{ id: 1, data: '2026-10-29 14:00:00', acao: 'Abertura do período', usuario: 'Fulano' }]}
-      />,
-    )
-
-    const [registro] = screen.getAllByRole('listitem')
-    expect(registro).toHaveTextContent('Abertura do período')
-    expect(registro).not.toHaveTextContent('→')
-    expect(registro).not.toHaveTextContent('—')
-  })
-
-  it('mostra o motivo quando existe e não inventa um quando não há', () => {
-    render(<Historico itens={itens} />)
-
-    const [correcao, lancamento] = screen.getAllByRole('listitem')
     expect(correcao).toHaveTextContent('digitação errada')
+
+    expect(lancamento).toHaveTextContent('20/10/2026 09:58')
+    expect(lancamento).toHaveTextContent('Lançamento')
+    expect(lancamento).toHaveTextContent('João Lima')
+    expect(lancamento).toHaveTextContent('— → 5')
     expect(lancamento).not.toHaveTextContent('digitação errada')
     expect(lancamento).not.toHaveTextContent(/motivo/i)
   })
@@ -109,16 +55,30 @@ describe('F1.11 — Histórico somente leitura (RNF-01)', () => {
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
-  it('exibe o estado vazio padrão quando não há registros', () => {
-    render(<Historico itens={[]} />)
+  it('usa "—" no lugar do novo valor ausente e não mostra a seta quando não há valor anterior nem novo valor', () => {
+    render(
+      <Historico
+        itens={[
+          { id: 2, data: '2026-10-29 14:00:00', acao: 'Exclusão de valor', usuario: 'Fulano', de: '5', para: null },
+          { id: 1, data: '2026-10-29 14:00:00', acao: 'Abertura do período', usuario: 'Fulano' },
+        ]}
+      />,
+    )
 
-    expect(screen.getByText('Nenhuma alteração registrada.')).toBeInTheDocument()
-    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    const [exclusao, abertura] = screen.getAllByRole('listitem')
+    expect(exclusao).toHaveTextContent('5 → —')
+    expect(abertura).toHaveTextContent('Abertura do período')
+    expect(abertura).not.toHaveTextContent('→')
+    expect(abertura).not.toHaveTextContent('—')
   })
 
-  it('aceita texto de estado vazio personalizado', () => {
-    render(<Historico itens={[]} textoVazio="Nenhum lançamento registrado ainda." />)
+  it('exibe o estado vazio padrão ou o texto personalizado quando não há registros', () => {
+    const { unmount } = render(<Historico itens={[]} />)
+    expect(screen.getByText('Nenhuma alteração registrada.')).toBeInTheDocument()
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    unmount()
 
+    render(<Historico itens={[]} textoVazio="Nenhum lançamento registrado ainda." />)
     expect(screen.getByText('Nenhum lançamento registrado ainda.')).toBeInTheDocument()
     expect(screen.queryByText('Nenhuma alteração registrada.')).not.toBeInTheDocument()
   })

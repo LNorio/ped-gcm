@@ -1,4 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// Importação estática usada pelos blocos de mensagemDeErro e de tentarNovamenteEm; o bloco principal
+// reimporta os módulos a cada teste (vi.resetModules) para variar VITE_API_URL.
+import {
+  ApiError,
+  MENSAGEM_ERRO_INESPERADO,
+  MENSAGEM_SEM_CONEXAO,
+  apiFetch,
+  mensagemDeErro,
+  mensagemPadraoPorStatus,
+} from './api'
+import { limparToken } from './sessao'
 
 type ModuloApi = typeof import('./api')
 type ModuloSessao = typeof import('./sessao')
@@ -131,21 +142,15 @@ describe('F1.2 — Cliente HTTP da API', () => {
       expect(obterCabecalho(fetchSpy.mock.calls[0], 'Accept')).toBe('application/json')
     })
 
-    it('não envia Authorization quando não há token', async () => {
+    it('envia Authorization: Bearer com o token da sessão e não envia sem token', async () => {
       fetchSpy.mockResolvedValue(respostaJson([]))
-
       await api.apiFetch('/ped/filiais')
-
       expect(obterCabecalho(fetchSpy.mock.calls[0], 'Authorization')).toBeNull()
-    })
 
-    it('envia Authorization: Bearer com o token da sessão', async () => {
       sessao.definirToken('token-123')
       fetchSpy.mockResolvedValue(respostaJson([]))
-
       await api.apiFetch('/ped/filiais')
-
-      expect(obterCabecalho(fetchSpy.mock.calls[0], 'Authorization')).toBe('Bearer token-123')
+      expect(obterCabecalho(fetchSpy.mock.calls[1], 'Authorization')).toBe('Bearer token-123')
     })
 
     it('serializa o corpo como JSON e informa o Content-Type', async () => {
@@ -208,31 +213,14 @@ describe('F1.2 — Cliente HTTP da API', () => {
       })
     })
 
-    it('lança ApiError 404 com a mensagem da API', async () => {
-      fetchSpy.mockResolvedValue(respostaJson({ mensagem: 'filial nao encontrada' }, 404))
+    it.each([
+      [404, 'filial nao encontrada'],
+      [403, 'sem permissao'],
+      [500, 'falha ao consultar o ERP'],
+    ])('lança ApiError %i com a mensagem da API', async (status, mensagem) => {
+      fetchSpy.mockResolvedValue(respostaJson({ mensagem }, status))
 
-      await expect(api.apiFetch('/ped/inicio', { query: { filial: '999' } })).rejects.toMatchObject({
-        status: 404,
-        mensagem: 'filial nao encontrada',
-      })
-    })
-
-    it('lança ApiError 403 com a mensagem da API', async () => {
-      fetchSpy.mockResolvedValue(respostaJson({ mensagem: 'sem permissao' }, 403))
-
-      await expect(api.apiFetch('/ped/sincronizar-erp', { method: 'POST' })).rejects.toMatchObject({
-        status: 403,
-        mensagem: 'sem permissao',
-      })
-    })
-
-    it('lança ApiError 500 com a mensagem da API', async () => {
-      fetchSpy.mockResolvedValue(respostaJson({ mensagem: 'falha ao consultar o ERP' }, 500))
-
-      await expect(api.apiFetch('/ped/dados-externos')).rejects.toMatchObject({
-        status: 500,
-        mensagem: 'falha ao consultar o ERP',
-      })
+      await expect(api.apiFetch('/ped/filiais')).rejects.toMatchObject({ status, mensagem })
     })
 
     it.each([
@@ -279,20 +267,12 @@ describe('F1.2 — Cliente HTTP da API', () => {
   })
 
   describe('métodos, corpo e cabeçalhos', () => {
-    it('envia method PUT explícito ao fetch', async () => {
-      fetchSpy.mockResolvedValue(respostaJson({ ok: true }))
-
-      await api.apiFetch('/ped/metas', { method: 'PUT', body: { meta: 10 } })
-
-      expect(obterMetodo(fetchSpy.mock.calls[0])).toBe('PUT')
-    })
-
-    it('envia method DELETE explícito ao fetch', async () => {
+    it.each(['PUT', 'DELETE'] as const)('envia method %s explícito ao fetch', async (metodo) => {
       fetchSpy.mockResolvedValue(new Response(null, { status: 204 }))
 
-      await api.apiFetch('/ped/apontamentos/5', { method: 'DELETE' })
+      await api.apiFetch('/ped/metas', { method: metodo, body: metodo === 'PUT' ? { meta: 10 } : undefined })
 
-      expect(obterMetodo(fetchSpy.mock.calls[0])).toBe('DELETE')
+      expect(obterMetodo(fetchSpy.mock.calls[0])).toBe(metodo)
     })
 
     it('envia FormData como está, sem Content-Type: application/json', async () => {
@@ -335,14 +315,8 @@ describe('F1.2 — Cliente HTTP da API', () => {
       await expect(api.apiFetch('/ped/apontamentos/5', { method: 'DELETE' })).resolves.toBeUndefined()
     })
 
-    it('resolve undefined em 200 com corpo vazio', async () => {
-      fetchSpy.mockResolvedValue(new Response('', { status: 200 }))
-
-      await expect(api.apiFetch('/ped/sincronizar-erp', { method: 'POST' })).resolves.toBeUndefined()
-    })
-
-    it('resolve undefined em 201 com corpo vazio', async () => {
-      fetchSpy.mockResolvedValue(new Response('', { status: 201 }))
+    it.each([200, 201])('resolve undefined em %i com corpo vazio', async (status) => {
+      fetchSpy.mockResolvedValue(new Response('', { status }))
 
       await expect(api.apiFetch('/ped/apontamentos', { method: 'POST', body: { nome: 'X' } })).resolves.toBeUndefined()
     })
@@ -436,5 +410,202 @@ describe('F1.2 — Cliente HTTP da API', () => {
       expect(ouvinte).not.toHaveBeenCalled()
       window.removeEventListener('sessao-expirada', ouvinte)
     })
+  })
+})
+
+describe('F1.12 — Mensagem de erro unificada (mensagemDeErro)', () => {
+  describe('MENSAGEM_ERRO_INESPERADO', () => {
+    it('tem o texto padrão em pt-BR usado em todas as telas para erros fora da API', () => {
+      expect(MENSAGEM_ERRO_INESPERADO).toBe('Não foi possível concluir a operação. Tente novamente.')
+    })
+  })
+
+  describe('mensagemDeErro(erro)', () => {
+    it('devolve a mensagem exibível de uma ApiError', () => {
+      expect(mensagemDeErro(new ApiError(400, 'Já existe um tipo com este nome.'))).toBe('Já existe um tipo com este nome.')
+    })
+
+    it('devolve a mensagem de conexão de uma ApiError de rede (status 0)', () => {
+      expect(mensagemDeErro(new ApiError(0, MENSAGEM_SEM_CONEXAO))).toBe(MENSAGEM_SEM_CONEXAO)
+    })
+
+    it('usa `mensagem` da ApiError mesmo quando `message` difere', () => {
+      const erro = new ApiError(500, 'Erro interno do servidor. Tente novamente mais tarde.')
+      erro.message = 'detalhe técnico'
+
+      expect(mensagemDeErro(erro)).toBe('Erro interno do servidor. Tente novamente mais tarde.')
+    })
+
+    it('Error comum devolve a mensagem inesperada, sem vazar o texto técnico', () => {
+      expect(mensagemDeErro(new Error('Cannot read properties of undefined'))).toBe(MENSAGEM_ERRO_INESPERADO)
+    })
+
+    it('TypeError de rede não convertido devolve a mensagem inesperada', () => {
+      expect(mensagemDeErro(new TypeError('Failed to fetch'))).toBe(MENSAGEM_ERRO_INESPERADO)
+    })
+
+    it('valores que não são Error (string, objeto, null, undefined) devolvem a mensagem inesperada', () => {
+      expect(mensagemDeErro('falhou')).toBe(MENSAGEM_ERRO_INESPERADO)
+      expect(mensagemDeErro({ mensagem: 'parece ApiError mas não é' })).toBe(MENSAGEM_ERRO_INESPERADO)
+      expect(mensagemDeErro(null)).toBe(MENSAGEM_ERRO_INESPERADO)
+      expect(mensagemDeErro(undefined)).toBe(MENSAGEM_ERRO_INESPERADO)
+    })
+
+    it('sempre devolve uma string não vazia', () => {
+      for (const erro of [new ApiError(404, 'Registro não encontrado.'), new Error('x'), 42, null]) {
+        const mensagem = mensagemDeErro(erro)
+        expect(typeof mensagem).toBe('string')
+        expect(mensagem.length).toBeGreaterThan(0)
+      }
+    })
+  })
+})
+
+/**
+ * F1.2 (alteração de 12/11/2026) — limite de tentativas de login (`429` com `Retry-After`).
+ * Documento do back-end: docs/backend/FRONT-erros-e-limite-de-login (1).md.
+ */
+
+const MENSAGEM_429_API = 'muitas tentativas de login - aguarde alguns instantes e tente novamente'
+
+function resposta(corpo: unknown, status: number, cabecalhos: Record<string, string> = {}): Response {
+  return new Response(corpo === undefined ? '' : JSON.stringify(corpo), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...cabecalhos },
+  })
+}
+
+async function capturarErro(promessa: Promise<unknown>): Promise<ApiError> {
+  try {
+    await promessa
+  } catch (erro) {
+    if (erro instanceof ApiError) return erro
+    throw erro
+  }
+  throw new Error('A chamada deveria ter rejeitado com ApiError')
+}
+
+describe('F1.2 — Cliente HTTP: tempo de espera do limite de tentativas (ApiError.tentarNovamenteEm)', () => {
+  let fetchFalso: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>
+
+  beforeEach(() => {
+    sessionStorage.clear()
+    limparToken()
+    vi.stubEnv('VITE_API_URL', undefined)
+    fetchFalso = vi.spyOn(globalThis, 'fetch')
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it('429 com corpo e Retry-After: ApiError com status 429, a mensagem da API, os dados e tentarNovamenteEm = 42, sem repetir a requisição', async () => {
+    const corpo = { mensagem: MENSAGEM_429_API, 'segundos para tentar novamente': 42 }
+    fetchFalso.mockResolvedValue(resposta(corpo, 429, { 'Retry-After': '42' }))
+
+    const erro = await capturarErro(apiFetch('/valida-usuario', { method: 'POST', body: { usuario: 'a', senha: 'b' } }))
+
+    expect(erro.status).toBe(429)
+    expect(erro.mensagem).toBe(MENSAGEM_429_API)
+    expect(erro.message).toBe(MENSAGEM_429_API)
+    expect(erro.dados).toEqual(corpo)
+    expect(erro.tentarNovamenteEm).toBe(42)
+    // O cliente HTTP não repete a requisição sozinho após 429.
+    expect(fetchFalso).toHaveBeenCalledTimes(1)
+  })
+
+  it('o campo "segundos para tentar novamente" do corpo tem prioridade sobre o cabeçalho Retry-After', async () => {
+    fetchFalso.mockResolvedValue(
+      resposta({ mensagem: MENSAGEM_429_API, 'segundos para tentar novamente': 15 }, 429, { 'Retry-After': '42' }),
+    )
+
+    const erro = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+
+    expect(erro.tentarNovamenteEm).toBe(15)
+  })
+
+  it('sem o campo no corpo, usa o cabeçalho Retry-After (segundos)', async () => {
+    fetchFalso.mockResolvedValue(resposta({ mensagem: MENSAGEM_429_API }, 429, { 'Retry-After': '30' }))
+
+    const erro = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+
+    expect(erro.tentarNovamenteEm).toBe(30)
+  })
+
+  it.each([
+    ['texto não numérico', 'abc'],
+    ['zero', 0],
+    ['negativo', -5],
+    ['nulo', null],
+  ])('campo do corpo inválido (%s) é ignorado e vale o Retry-After', async (_caso, valor) => {
+    fetchFalso.mockResolvedValue(
+      resposta({ mensagem: MENSAGEM_429_API, 'segundos para tentar novamente': valor }, 429, { 'Retry-After': '20' }),
+    )
+
+    const erro = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+
+    expect(erro.tentarNovamenteEm).toBe(20)
+  })
+
+  it('valor fracionário é arredondado para cima (segundos inteiros)', async () => {
+    fetchFalso.mockResolvedValue(resposta({ mensagem: MENSAGEM_429_API, 'segundos para tentar novamente': 41.2 }, 429))
+
+    const erro = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+
+    expect(erro.tentarNovamenteEm).toBe(42)
+  })
+
+  it.each([
+    ['não numérico', 'abc'],
+    ['zero', '0'],
+    ['negativo', '-3'],
+  ])('Retry-After inválido (%s) e sem campo no corpo: tentarNovamenteEm fica undefined', async (_caso, valor) => {
+    fetchFalso.mockResolvedValue(resposta({ mensagem: MENSAGEM_429_API }, 429, { 'Retry-After': valor }))
+
+    const erro = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+
+    expect(erro.status).toBe(429)
+    expect(erro.tentarNovamenteEm).toBeUndefined()
+  })
+
+  it('429 sem corpo e sem Retry-After: tentarNovamenteEm undefined e mensagem padrão em pt-BR do 429', async () => {
+    fetchFalso.mockResolvedValue(resposta(undefined, 429))
+
+    const erro = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+
+    expect(erro.tentarNovamenteEm).toBeUndefined()
+    expect(erro.mensagem).toBe('Muitas tentativas. Aguarde alguns instantes e tente novamente.')
+  })
+
+  it('mensagemPadraoPorStatus(429) é "Muitas tentativas. Aguarde alguns instantes e tente novamente."', () => {
+    expect(mensagemPadraoPorStatus(429)).toBe('Muitas tentativas. Aguarde alguns instantes e tente novamente.')
+  })
+
+  it('401 e 404 do login sem esses campos: tentarNovamenteEm undefined e mensagem da API mantida', async () => {
+    fetchFalso.mockResolvedValueOnce(resposta({ mensagem: 'senha incorreta' }, 401))
+    fetchFalso.mockResolvedValueOnce(resposta({ mensagem: 'usuario nao encontrado' }, 404))
+
+    const erro401 = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+    const erro404 = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+
+    expect(erro401.mensagem).toBe('senha incorreta')
+    expect(erro401.tentarNovamenteEm).toBeUndefined()
+    expect(erro404.mensagem).toBe('usuario nao encontrado')
+    expect(erro404.tentarNovamenteEm).toBeUndefined()
+  })
+
+  it('falha de rede (status 0): tentarNovamenteEm undefined', async () => {
+    fetchFalso.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    const erro = await capturarErro(apiFetch('/valida-usuario', { method: 'POST' }))
+
+    expect(erro.status).toBe(0)
+    expect(erro.tentarNovamenteEm).toBeUndefined()
+  })
+
+  it('o construtor de ApiError aceita tentarNovamenteEm como 4º argumento (opcional)', () => {
+    expect(new ApiError(429, 'x', undefined, 10).tentarNovamenteEm).toBe(10)
+    expect(new ApiError(401, 'y').tentarNovamenteEm).toBeUndefined()
   })
 })

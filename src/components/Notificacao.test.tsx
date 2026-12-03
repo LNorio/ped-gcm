@@ -11,14 +11,9 @@ describe('F1.9 — Notificacao temporária', () => {
     vi.useRealTimers()
   })
 
-  it('exibe a mensagem em uma região de status (anunciada)', () => {
-    render(<Notificacao mensagem="Apontamento salvo" onFechar={() => {}} />)
-
-    expect(screen.getByRole('status')).toHaveTextContent('Apontamento salvo')
-  })
-
-  it('usa o tipo "sucesso" por padrão e aplica a classe do tipo informado', () => {
+  it('exibe a mensagem em uma região de status, com o tipo "sucesso" por padrão e a classe do tipo informado', () => {
     const { rerender } = render(<Notificacao mensagem="Salvo" onFechar={() => {}} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Salvo')
     expect(screen.getByRole('status')).toHaveClass('notificacao', 'notificacao--sucesso')
 
     rerender(<Notificacao mensagem="Falhou" tipo="erro" onFechar={() => {}} />)

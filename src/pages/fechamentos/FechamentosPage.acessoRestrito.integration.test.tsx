@@ -68,20 +68,15 @@ describe('F7.17 — Fechamentos: acesso restrito ao administrador (integração)
     await screen.findByRole('button', { name: rotuloAcoesFechamento('PED Comercial') })
   }
 
-  it('o admin vê a etiqueta "Restrito ao administrador" só no fechamento restrito', async () => {
-    simularSessao('admin', {}, true)
+  it('o admin vê a etiqueta "Restrito ao administrador" só no fechamento restrito; prévia com 403: o diálogo mostra "Acesso restrito ao administrador" e a sessão continua', async () => {
+    const user = usuarioRapido()
+    simularSessao('admin', { 'GET /api/ped/fechamentos/1/previa': () => respostaErro(403, MENSAGEM_API) }, true)
     await abrirPagina()
 
     const tabela = screen.getByRole('table', { name: 'Fechamentos por dashboard' })
     const comercial = within(tabela).getByText('PED Comercial').closest('tr')!
     expect(within(comercial).getByText(ETIQUETA)).toBeInTheDocument()
     expect(within(tabela).getAllByText(ETIQUETA)).toHaveLength(1)
-  })
-
-  it('prévia com 403: o diálogo mostra "Acesso restrito ao administrador" e a sessão continua', async () => {
-    const user = usuarioRapido()
-    simularSessao('validador', { 'GET /api/ped/fechamentos/1/previa': () => respostaErro(403, MENSAGEM_API) })
-    await abrirPagina()
 
     await escolherAcao(user, rotuloAcoesFechamento('PED Comercial'), ITEM_PRE_VISUALIZAR)
     const previa = await screen.findByRole('dialog', { name: TITULO_PREVIA })

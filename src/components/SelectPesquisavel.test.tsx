@@ -102,32 +102,27 @@ async function pesquisar(user: Usuario, texto: string) {
 
 describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dropdown)', () => {
   describe('gatilho fechado e acessibilidade', () => {
-    it('é um botão combobox nomeado pelo rótulo visível, fechado, mostrando a opção selecionada', () => {
-      renderizar()
+    it('é um botão combobox (com o id informado) nomeado pelo rótulo visível, fechado, mostrando a opção selecionada, sem campo editável', () => {
+      renderizar({ id: 'imagem-previa' })
 
       expect(screen.getByText('Imagem')).toBeVisible()
       expect(gatilho().tagName).toBe('BUTTON')
       expect(gatilho()).toHaveAttribute('type', 'button')
+      expect(gatilho()).toHaveAttribute('id', 'imagem-previa')
       expect(screen.getByLabelText('Imagem')).toBe(gatilho())
       expect(gatilho()).toHaveAttribute('aria-haspopup', 'listbox')
-      expect(gatilho()).toHaveAttribute('aria-expanded', 'false')
       expect(gatilho()).toHaveTextContent('Ana Souza')
-      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
-    })
-
-    it('não é editável: não há campo de texto nem barra de pesquisa com a lista fechada', () => {
-      renderizar()
-
+      fechado()
       expect(document.querySelector('input')).toBeNull()
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     })
 
-    it('digitar com o foco no gatilho não altera o texto exibido nem a seleção', async () => {
+    it('digitar com o foco no gatilho não altera o texto exibido nem a seleção; receber o foco pelo Tab não abre a lista', async () => {
       const { user, onSelecionar } = renderizar()
 
       await user.tab()
       expect(gatilho()).toHaveFocus()
+      fechado()
       await user.keyboard('zzz')
 
       expect(gatilho()).toHaveTextContent('Ana Souza')
@@ -135,39 +130,29 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       expect(onSelecionar).not.toHaveBeenCalled()
     })
 
-    it('sem valor selecionado, mostra o placeholder', () => {
-      renderizar({ valorInicial: null, placeholder: 'Escolha uma imagem' })
-
+    it('sem valor mostra o placeholder, e mudar o valor por fora atualiza o texto exibido', () => {
+      const onSelecionar = vi.fn()
+      const props = { rotulo: 'Imagem', opcoes: OPCOES, onSelecionar, placeholder: 'Escolha uma imagem' }
+      const { rerender } = render(<SelectPesquisavel {...props} valor={null} />)
       expect(gatilho()).toHaveTextContent('Escolha uma imagem')
       for (const item of OPCOES) expect(gatilho()).not.toHaveTextContent(item.rotulo)
-    })
 
-    it('usa o id informado no botão', () => {
-      renderizar({ id: 'imagem-previa' })
-
-      expect(gatilho()).toHaveAttribute('id', 'imagem-previa')
-    })
-
-    it('mudar o valor por fora atualiza o texto exibido', () => {
-      const onSelecionar = vi.fn()
-      const { rerender } = render(
-        <SelectPesquisavel rotulo="Imagem" opcoes={OPCOES} valor="11" onSelecionar={onSelecionar} placeholder="Escolha" />,
-      )
+      rerender(<SelectPesquisavel {...props} valor="11" />)
       expect(gatilho()).toHaveTextContent('Ana Souza')
 
-      rerender(<SelectPesquisavel rotulo="Imagem" opcoes={OPCOES} valor="16" onSelecionar={onSelecionar} placeholder="Escolha" />)
+      rerender(<SelectPesquisavel {...props} valor="16" />)
       expect(gatilho()).toHaveTextContent('Márcia Lopes')
       expect(gatilho()).not.toHaveTextContent('Ana Souza')
 
-      rerender(<SelectPesquisavel rotulo="Imagem" opcoes={OPCOES} valor={null} onSelecionar={onSelecionar} placeholder="Escolha" />)
-      expect(gatilho()).toHaveTextContent('Escolha')
+      rerender(<SelectPesquisavel {...props} valor={null} />)
+      expect(gatilho()).toHaveTextContent('Escolha uma imagem')
       expect(gatilho()).not.toHaveTextContent('Márcia Lopes')
       expect(onSelecionar).not.toHaveBeenCalled()
     })
   })
 
   describe('abrir a lista', () => {
-    it('ao clicar, abre a barra de pesquisa e a lista, com todas as opções na ordem e a descrição', async () => {
+    it('ao clicar, abre no topo a barra "Pesquisar" (focada e vazia) e abaixo a lista nomeada pelo rótulo, com todas as opções na ordem e a descrição', async () => {
       const { user } = renderizar()
 
       await user.click(gatilho())
@@ -178,11 +163,18 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       const controlado = document.getElementById(gatilho().getAttribute('aria-controls') ?? '')
       expect(controlado).not.toBeNull()
       expect(controlado === lista() || controlado!.contains(lista())).toBe(true)
-      // O listbox também é nomeado pelo rótulo.
       expect(screen.getByRole('listbox', { name: 'Imagem' })).toBe(lista())
       expect(opcoes()).toHaveLength(5)
       expect(rotulos().map((texto) => OPCOES.find((o) => texto.includes(o.rotulo))?.valor)).toEqual(['11', '15', '16', '20', '21'])
       expect(opcao('Bruno Lima')).toHaveTextContent('Subgerente · 35,50% · 266,25')
+
+      expect(busca()).toHaveFocus()
+      expect(busca()).toHaveAttribute('type', 'search')
+      expect(busca()).toHaveAttribute('placeholder', 'Pesquisar')
+      expect(busca()).toHaveValue('')
+      expect(busca()).toHaveAttribute('aria-controls', lista().id)
+      // A barra vem antes da lista no documento.
+      expect(busca().compareDocumentPosition(lista()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
     it.each([
@@ -200,29 +192,6 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       expect(lista()).toBeInTheDocument()
       expect(busca()).toHaveFocus()
       expect(onSelecionar).not.toHaveBeenCalled()
-    })
-
-    it('receber o foco pelo Tab não abre a lista', async () => {
-      const { user } = renderizar()
-
-      await user.tab()
-
-      expect(gatilho()).toHaveFocus()
-      fechado()
-    })
-
-    it('a barra de pesquisa fica no topo da lista aberta, recebe o foco e usa "Pesquisar" como nome e placeholder', async () => {
-      const { user } = renderizar()
-
-      await user.click(gatilho())
-
-      expect(busca()).toHaveFocus()
-      expect(busca()).toHaveAttribute('type', 'search')
-      expect(busca()).toHaveAttribute('placeholder', 'Pesquisar')
-      expect(busca()).toHaveValue('')
-      expect(busca()).toHaveAttribute('aria-controls', lista().id)
-      // A barra vem antes da lista no documento.
-      expect(busca().compareDocumentPosition(lista()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
     it('rotuloBusca define o nome e o placeholder da barra de pesquisa', async () => {
@@ -246,7 +215,7 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       expect(opcoes()).toHaveLength(5)
     })
 
-    it('marca a opção selecionada com aria-selected e as desabilitadas com aria-disabled', async () => {
+    it('marca a selecionada com aria-selected (e a destaca em aria-activedescendant) e as desabilitadas com aria-disabled', async () => {
       const { user } = renderizar({ valorInicial: '15' })
 
       await user.click(gatilho())
@@ -256,14 +225,7 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
         expect(opcao(rotulo)).not.toHaveAttribute('aria-selected', 'true')
       }
       expect(opcao('José Prado')).toHaveAttribute('aria-disabled', 'true')
-    })
-
-    it('ao abrir, destaca a opção selecionada (aria-activedescendant da barra de pesquisa)', async () => {
-      const { user } = renderizar({ valorInicial: '16' })
-
-      await user.click(gatilho())
-
-      expect(destacada()).toBe(opcao('Márcia Lopes'))
+      expect(destacada()).toBe(opcao('Bruno Lima'))
     })
 
     it('sem seleção, destaca a primeira opção habilitada', async () => {
@@ -276,54 +238,38 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
   })
 
   describe('pesquisa na barra do dropdown', () => {
-    it('digitar filtra pelo rótulo, sem diferenciar acentos e maiúsculas', async () => {
+    it('filtra pelo rótulo (sem diferenciar acentos e maiúsculas) e pela descrição, trazendo todas as que combinam na ordem original', async () => {
       const { user } = renderizar()
 
       await pesquisar(user, 'MARCIA')
-
       expect(rotulos()).toHaveLength(1)
       expect(opcao('Márcia Lopes')).toBeInTheDocument()
-    })
 
-    it('digitar filtra pela descrição', async () => {
-      const { user } = renderizar()
-
-      await pesquisar(user, 'subgerente')
-
+      await user.clear(busca())
+      await user.type(busca(), 'subgerente')
       expect(rotulos()).toHaveLength(1)
       expect(opcao('Bruno Lima')).toBeInTheDocument()
-    })
 
-    it('a busca pela descrição traz todas as opções que combinam, na ordem original', async () => {
-      const { user } = renderizar()
-
-      await pesquisar(user, 'gerente de loja')
-
+      await user.clear(busca())
+      await user.type(busca(), 'gerente de loja')
       expect(rotulos()).toHaveLength(2)
       expect(rotulos()[0]).toContain('Ana Souza')
       expect(rotulos()[1]).toContain('Márcia Lopes')
     })
 
-    it('ao digitar, destaca a primeira opção habilitada do filtro', async () => {
-      const { user } = renderizar()
+    it('ao digitar, destaca a primeira opção habilitada do filtro, sem alterar o texto do gatilho nem a seleção', async () => {
+      const { user, onSelecionar } = renderizar()
 
       await pesquisar(user, 'vend')
 
       // "José Prado" (desabilitado) vem antes de "Carla Dias" no filtro.
       expect(rotulos()).toHaveLength(2)
       expect(destacada()).toBe(opcao('Carla Dias'))
-    })
-
-    it('digitar na barra não altera o texto do gatilho nem a seleção', async () => {
-      const { user, onSelecionar } = renderizar()
-
-      await pesquisar(user, 'bru')
-
       expect(gatilho()).toHaveTextContent('Ana Souza')
       expect(onSelecionar).not.toHaveBeenCalled()
     })
 
-    it('sem resultado, mostra o texto padrão "Nenhuma opção encontrada."', async () => {
+    it('sem resultado, mostra o texto padrão "Nenhuma opção encontrada." e apagar a busca devolve todas as opções', async () => {
       const { user } = renderizar()
 
       await pesquisar(user, 'zzz')
@@ -332,6 +278,9 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       expect(screen.getByText('Nenhuma opção encontrada.')).toBeInTheDocument()
       // A barra continua disponível para corrigir a busca.
       expect(busca()).toHaveValue('zzz')
+
+      await user.clear(busca())
+      expect(opcoes()).toHaveLength(5)
     })
 
     it('sem resultado, mostra o textoVazio informado', async () => {
@@ -341,15 +290,6 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
 
       expect(screen.getByText('Nenhum colaborador encontrado.')).toBeInTheDocument()
       expect(screen.queryByText('Nenhuma opção encontrada.')).not.toBeInTheDocument()
-    })
-
-    it('apagar a busca devolve todas as opções', async () => {
-      const { user } = renderizar()
-
-      await pesquisar(user, 'zzz')
-      await user.clear(busca())
-
-      expect(opcoes()).toHaveLength(5)
     })
   })
 
@@ -394,7 +334,7 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       expect(gatilho()).toHaveTextContent('Márcia Lopes')
     })
 
-    it('Esc fecha a lista sem alterar a seleção e devolve o foco ao gatilho', async () => {
+    it('Esc fecha a lista sem alterar a seleção e devolve o foco ao gatilho; Tab também fecha sem alterar', async () => {
       const { user, onSelecionar } = renderizar()
 
       await pesquisar(user, 'bru')
@@ -403,6 +343,12 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       fechado()
       expect(gatilho()).toHaveTextContent('Ana Souza')
       expect(gatilho()).toHaveFocus()
+
+      await pesquisar(user, 'car')
+      await user.tab()
+
+      fechado()
+      expect(gatilho()).toHaveTextContent('Ana Souza')
       expect(onSelecionar).not.toHaveBeenCalled()
     })
 
@@ -427,21 +373,10 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       expect(screen.getByRole('dialog', { name: 'Pré-visualização' })).toBeInTheDocument()
       expect(gatilhoNoDialogo).toHaveFocus()
     })
-
-    it('Tab fecha a lista sem alterar a seleção', async () => {
-      const { user, onSelecionar } = renderizar()
-
-      await pesquisar(user, 'car')
-      await user.tab()
-
-      fechado()
-      expect(gatilho()).toHaveTextContent('Ana Souza')
-      expect(onSelecionar).not.toHaveBeenCalled()
-    })
   })
 
   describe('mouse', () => {
-    it('clicar numa opção seleciona, chama onSelecionar, fecha e devolve o foco ao gatilho', async () => {
+    it('clicar numa opção seleciona, chama onSelecionar, fecha e devolve o foco ao gatilho; vale também para opção filtrada', async () => {
       const { user, onSelecionar } = renderizar()
 
       await user.click(gatilho())
@@ -452,19 +387,15 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       fechado()
       expect(gatilho()).toHaveTextContent('Carla Dias')
       expect(gatilho()).toHaveFocus()
-    })
-
-    it('clicar numa opção filtrada pela pesquisa seleciona aquela opção', async () => {
-      const { user, onSelecionar } = renderizar()
 
       await pesquisar(user, 'lima')
       await user.click(opcao('Bruno Lima'))
 
-      expect(onSelecionar).toHaveBeenCalledWith('15')
+      expect(onSelecionar).toHaveBeenLastCalledWith('15')
       expect(gatilho()).toHaveTextContent('Bruno Lima')
     })
 
-    it('clicar numa opção desabilitada não faz nada (a lista continua aberta)', async () => {
+    it('clicar numa opção desabilitada não faz nada (a lista continua aberta); clicar fora fecha sem alterar a seleção', async () => {
       const { user, onSelecionar } = renderizar()
 
       await user.click(gatilho())
@@ -474,12 +405,8 @@ describe('F1.20 — SelectPesquisavel (select com barra de pesquisa dentro do dr
       expect(lista()).toBeInTheDocument()
       expect(gatilho()).toHaveTextContent('Ana Souza')
       expect(gatilho()).not.toHaveTextContent('José Prado')
-    })
 
-    it('clicar fora fecha a lista sem alterar a seleção', async () => {
-      const { user, onSelecionar } = renderizar()
-
-      await pesquisar(user, 'zzz')
+      await user.type(busca(), 'zzz')
       await user.click(screen.getByRole('button', { name: 'Fora' }))
 
       fechado()
@@ -509,8 +436,13 @@ describe('F1.20 — SelectPesquisavel: fecha quando o foco vai para um iframe (a
     return { user, onSelecionar, iframe }
   }
 
-  it('aberta, o foco ir para o iframe com o blur da janela fecha a lista sem alterar a seleção', async () => {
+  it('fechada, o blur da janela para o iframe não abre a lista; aberta, fecha a lista sem alterar a seleção', async () => {
     const { user, onSelecionar, iframe } = renderizarComIframe()
+
+    iframe.focus()
+    fireEvent.blur(window)
+    fechado()
+
     await user.click(gatilho())
     expect(lista()).toBeInTheDocument()
 
@@ -533,14 +465,5 @@ describe('F1.20 — SelectPesquisavel: fecha quando o foco vai para um iframe (a
 
     fechado()
     expect(onSelecionar).not.toHaveBeenCalled()
-  })
-
-  it('fechada, o blur da janela para o iframe não abre a lista', async () => {
-    const { iframe } = renderizarComIframe()
-
-    iframe.focus()
-    fireEvent.blur(window)
-
-    fechado()
   })
 })

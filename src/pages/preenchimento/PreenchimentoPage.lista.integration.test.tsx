@@ -4,7 +4,7 @@ import { limparToken } from '../../services/sessao'
 import { telaPreenchimentoApi } from '../../test/preenchimentoFalsos'
 import { simularSessaoPreenchimento } from '../../test/preenchimentoTelaFalsos'
 import { renderizarApp } from '../../test/renderizarApp'
-import { usuarioRapido } from '../../test/usuario'
+import { colar, usuarioRapido } from '../../test/usuario'
 
 /**
  * Apontamentos do mês na aba Preenchimento (F9.5 — RF-64, RF-65, RNF-09): em subabas por tipo
@@ -46,10 +46,11 @@ describe('F9.5 — Apontamentos em subabas por tipo, com contagem e busca (integ
     await screen.findByRole('region', { name: 'Resumo do mês' })
   }
 
-  it('separa os apontamentos em subabas por tipo, com a contagem de cada um; a primeira começa selecionada', async () => {
+  it('separa os apontamentos em subabas por tipo, com a contagem (a primeira selecionada); cada apontamento mostra tipo de valor, situação, indicadores e dashboards com a periodicidade; clique e setas do teclado trocam de aba', async () => {
+    const user = usuarioRapido()
     await abrirTela()
 
-    await screen.findByRole('tablist', { name: 'Tipos de apontamento' })
+    await screen.findByRole('article', { name: 'Visitas a clientes' })
     const todas = within(abas()).getAllByRole('tab')
     expect(todas).toHaveLength(2)
     expect(todas[0]).toHaveTextContent(/^Comercial\s*2$/)
@@ -58,38 +59,6 @@ describe('F9.5 — Apontamentos em subabas por tipo, com contagem e busca (integ
     expect(screen.getByRole('tabpanel', { name: comecaCom('Comercial') })).toBeInTheDocument()
     expect(within(painel()).getAllByRole('article')).toHaveLength(2)
     expect(screen.queryByRole('article', { name: 'Inadimplência' })).not.toBeInTheDocument()
-  })
-
-  it('escolher a aba Financeiro mostra só os apontamentos dela', async () => {
-    const user = usuarioRapido()
-    await abrirTela()
-    await screen.findByRole('article', { name: 'Visitas a clientes' })
-
-    await user.click(aba('Financeiro'))
-
-    expect(aba('Financeiro')).toHaveAttribute('aria-selected', 'true')
-    expect(within(painel()).getAllByRole('article')).toHaveLength(1)
-    expect(within(painel()).getByRole('article', { name: 'Inadimplência' })).toBeInTheDocument()
-    expect(screen.queryByRole('article', { name: 'Visitas a clientes' })).not.toBeInTheDocument()
-  })
-
-  it('as setas do teclado trocam de aba', async () => {
-    const user = usuarioRapido()
-    await abrirTela()
-    await screen.findByRole('article', { name: 'Visitas a clientes' })
-    await user.click(aba('Comercial'))
-
-    await user.keyboard('{ArrowRight}')
-
-    expect(aba('Financeiro')).toHaveFocus()
-    expect(aba('Financeiro')).toHaveAttribute('aria-selected', 'true')
-    expect(linha('Inadimplência')).toBeInTheDocument()
-  })
-
-  it('cada apontamento mostra tipo de valor, situação, indicadores e dashboards com a periodicidade', async () => {
-    const user = usuarioRapido()
-    await abrirTela()
-    await screen.findByRole('article', { name: 'Visitas a clientes' })
 
     const visitas = linha('Visitas a clientes')
     expect(within(visitas).getByText('Numeral')).toBeInTheDocument()
@@ -97,7 +66,6 @@ describe('F9.5 — Apontamentos em subabas por tipo, com contagem e busca (integ
     expect(within(visitas).getByText('1.234,56')).toBeInTheDocument()
     expect(within(visitas).getByText('Indicadores: Cobertura de clientes')).toBeInTheDocument()
     expect(within(visitas).getByText('Dashboards: PED Comercial (mensal)')).toBeInTheDocument()
-
     const vitrine = linha('Vitrine montada')
     expect(within(vitrine).getByText('Booleano')).toBeInTheDocument()
     expect(within(vitrine).getByText('Pendente')).toBeInTheDocument()
@@ -105,59 +73,53 @@ describe('F9.5 — Apontamentos em subabas por tipo, com contagem e busca (integ
     expect(within(vitrine).getByText('Dashboards: nenhum')).toBeInTheDocument()
 
     await user.click(aba('Financeiro'))
-    const inadimplencia = linha('Inadimplência')
+
+    expect(aba('Financeiro')).toHaveAttribute('aria-selected', 'true')
+    expect(within(painel()).getAllByRole('article')).toHaveLength(1)
+    const inadimplencia = within(painel()).getByRole('article', { name: 'Inadimplência' })
     expect(within(inadimplencia).getByText('Porcentagem')).toBeInTheDocument()
     expect(within(inadimplencia).getByText('Corrigido')).toBeInTheDocument()
     expect(within(inadimplencia).getByText('80,00%')).toBeInTheDocument()
     expect(within(inadimplencia).getByText('Dashboards: PED Gerentes (trimestral)')).toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Visitas a clientes' })).not.toBeInTheDocument()
+
+    await user.click(aba('Comercial'))
+    await user.keyboard('{ArrowRight}')
+
+    expect(aba('Financeiro')).toHaveFocus()
+    expect(aba('Financeiro')).toHaveAttribute('aria-selected', 'true')
+    expect(linha('Inadimplência')).toBeInTheDocument()
   })
 
-  it('a busca por indicador procura em todos os tipos: as abas somem e só os encontrados aparecem', async () => {
-    const user = usuarioRapido()
-    await abrirTela()
-    await screen.findByRole('article', { name: 'Visitas a clientes' })
-
-    await user.type(busca(), 'cobertura')
-
-    await waitFor(() => expect(nomesDasLinhas()).toEqual(['Visitas a clientes']))
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
-    expect(screen.getByText('Buscando em todos os seus tipos de apontamento.')).toBeInTheDocument()
-    expect(within(linha('Visitas a clientes')).getByText('Comercial')).toBeInTheDocument()
-  })
-
-  it('a busca encontra apontamento de um tipo que não é o da aba selecionada, com o nome do tipo na linha', async () => {
-    const user = usuarioRapido()
-    await abrirTela()
-    await screen.findByRole('article', { name: 'Visitas a clientes' })
-
-    await user.type(busca(), 'inadimpl')
-
-    await waitFor(() => expect(nomesDasLinhas()).toEqual(['Inadimplência']))
-    expect(within(linha('Inadimplência')).getByText('Financeiro')).toBeInTheDocument()
-  })
-
-  it('limpar a busca volta às abas, na aba que estava selecionada', async () => {
+  it('a busca procura em todos os tipos (por indicador ou apontamento): as abas somem e cada encontrado mostra o seu tipo; sem resultado informa "Nenhum apontamento encontrado para “{busca}”."; limpar volta às abas, na aba que estava selecionada', async () => {
     const user = usuarioRapido()
     await abrirTela()
     await screen.findByRole('article', { name: 'Visitas a clientes' })
     await user.click(aba('Financeiro'))
 
-    await user.type(busca(), 'vitrine')
+    await colar(user, busca(), 'cobertura')
+
+    await waitFor(() => expect(nomesDasLinhas()).toEqual(['Visitas a clientes']))
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.getByText('Buscando em todos os seus tipos de apontamento.')).toBeInTheDocument()
+    expect(within(linha('Visitas a clientes')).getByText('Comercial')).toBeInTheDocument()
+
+    await user.clear(busca())
+    await colar(user, busca(), 'inadimpl')
+
+    await waitFor(() => expect(nomesDasLinhas()).toEqual(['Inadimplência']))
+    expect(within(linha('Inadimplência')).getByText('Financeiro')).toBeInTheDocument()
+
+    await user.clear(busca())
+    await colar(user, busca(), 'estoque')
+
+    expect(await screen.findByText('Nenhum apontamento encontrado para “estoque”.')).toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+
     await user.clear(busca())
 
     expect(aba('Financeiro')).toHaveAttribute('aria-selected', 'true')
     expect(nomesDasLinhas()).toEqual(['Inadimplência'])
-  })
-
-  it('a busca sem resultado informa "Nenhum apontamento encontrado para “{busca}”."', async () => {
-    const user = usuarioRapido()
-    await abrirTela()
-    await screen.findByRole('article', { name: 'Visitas a clientes' })
-
-    await user.type(busca(), 'estoque')
-
-    expect(await screen.findByText('Nenhum apontamento encontrado para “estoque”.')).toBeInTheDocument()
-    expect(screen.queryByRole('article')).not.toBeInTheDocument()
   })
 
   it('usuário sem apontamentos ativos nos seus tipos: "Nenhum apontamento ativo nos seus tipos.", sem abas', async () => {

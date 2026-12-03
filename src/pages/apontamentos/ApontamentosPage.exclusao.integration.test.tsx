@@ -76,7 +76,62 @@ describe('F4.6 — Exclusão de apontamento (integração: /apontamentos com Adm
     await user.click(within(screen.getByRole('dialog', { name: 'Excluir apontamento' })).getByRole('button', { name: 'Excluir' }))
   }
 
-  it('Admin exclui um apontamento sem indicadores: confirmação → DELETE com o Bearer → "Apontamento excluído." → linha removida', async () => {
+  it('401 ao excluir (token recusado) encerra a sessão e volta ao login com "Sua sessão expirou. Entre novamente."', async () => {
+    const user = usuarioRapido()
+    simularSessao('admin', () => respostaErro(401))
+    await abrirTela()
+
+    await confirmarExclusao(user, 'Chamados resolvidos no prazo')
+
+    expect(await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_SESSAO_EXPIRADA)
+    expect(obterToken()).toBeNull()
+  })
+
+  it('Admin: com indicadores (em objetos ou só nomes, 09/11/2026) o diálogo bloqueia e "Entendi" fecha sem DELETE', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao('admin', undefined, [...apontamentosApi(), APONTAMENTO_MARGEM_API])
+    await abrirTela()
+
+    await escolherAcao(user, rotuloAcoesApontamento('Horas de treinamento realizadas'), 'Excluir')
+    let dialogo = screen.getByRole('dialog', { name: 'Excluir apontamento' })
+    expect(
+      within(dialogo).getByText('Este apontamento compõe os indicadores: Capacitação, Desenvolvimento de equipe e não pode ser excluído.'),
+    ).toBeInTheDocument()
+    await user.click(within(dialogo).getByRole('button', { name: 'Entendi' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await escolherAcao(user, rotuloAcoesApontamento('Margem bruta apurada'), 'Excluir')
+    dialogo = screen.getByRole('dialog', { name: 'Excluir apontamento' })
+    expect(within(dialogo).getByText('Este apontamento compõe os indicadores: Margem, Ticket médio e não pode ser excluído.')).toBeInTheDocument()
+    expect(within(dialogo).queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
+    await user.click(within(dialogo).getByRole('button', { name: 'Entendi' }))
+    expect(screen.getByText('Horas de treinamento realizadas')).toBeInTheDocument()
+    expect(screen.getByText('Margem bruta apurada')).toBeInTheDocument()
+    expect(deletes(chamadas)).toHaveLength(0)
+  })
+
+  it('Admin: o 400 { mensagem, indicadores } do caso "já compôs" (A-10) mostra a mensagem e mantém a linha', async () => {
+    const user = usuarioRapido()
+    simularSessao('admin', () =>
+      respostaJson(
+        {
+          mensagem: 'Este apontamento já compôs o indicador Cobertura de visitas e não pode ser excluído.',
+          indicadores: [{ id: 1, nome: 'Cobertura de visitas' }],
+        },
+        400,
+      ),
+    )
+    await abrirTela()
+
+    await confirmarExclusao(user, 'Chamados resolvidos no prazo')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este apontamento já compôs o indicador Cobertura de visitas e não pode ser excluído.')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('Chamados resolvidos no prazo')).toBeInTheDocument()
+    expect(screen.queryByText('Apontamento excluído.')).not.toBeInTheDocument()
+  })
+
+  it('Admin: sem indicadores, a confirmação faz DELETE com o Bearer, notifica "Apontamento excluído." e remove a linha', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao('admin')
     await abrirTela()
@@ -95,70 +150,10 @@ describe('F4.6 — Exclusão de apontamento (integração: /apontamentos com Adm
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Chamados resolvidos no prazo')).not.toBeInTheDocument())
     expect(screen.getByText('Roteiro de visitas elaborado')).toBeInTheDocument()
-
     expect(deletes(chamadas)).toHaveLength(1)
     expect(deletes(chamadas)[0].caminho).toBe(`${ROTA}/${APONTAMENTO_CHAMADOS_API.id}`)
     expect(cabecalhoDaChamada(deletes(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
     expect(deletes(chamadas)[0].init?.body).toBeUndefined()
-  })
-
-  it('Admin tenta excluir um apontamento com indicadores: diálogo bloqueado com a lista e "Entendi"; nenhum DELETE', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('admin')
-    await abrirTela()
-
-    await escolherAcao(user, rotuloAcoesApontamento('Horas de treinamento realizadas'), 'Excluir')
-
-    const dialogo = screen.getByRole('dialog', { name: 'Excluir apontamento' })
-    expect(
-      within(dialogo).getByText('Este apontamento compõe os indicadores: Capacitação, Desenvolvimento de equipe e não pode ser excluído.'),
-    ).toBeInTheDocument()
-    await user.click(within(dialogo).getByRole('button', { name: 'Entendi' }))
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('Horas de treinamento realizadas')).toBeInTheDocument()
-    expect(deletes(chamadas)).toHaveLength(0)
-  })
-
-  it('apontamento com indicadores vindos só como nomes (09/11/2026): diálogo bloqueado listando "Margem, Ticket médio"; nenhum DELETE', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('admin', undefined, [...apontamentosApi(), APONTAMENTO_MARGEM_API])
-    await abrirTela()
-
-    await escolherAcao(user, rotuloAcoesApontamento('Margem bruta apurada'), 'Excluir')
-
-    const dialogo = screen.getByRole('dialog', { name: 'Excluir apontamento' })
-    expect(
-      within(dialogo).getByText('Este apontamento compõe os indicadores: Margem, Ticket médio e não pode ser excluído.'),
-    ).toBeInTheDocument()
-    expect(within(dialogo).queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument()
-    await user.click(within(dialogo).getByRole('button', { name: 'Entendi' }))
-
-    expect(screen.getByText('Margem bruta apurada')).toBeInTheDocument()
-    expect(deletes(chamadas)).toHaveLength(0)
-  })
-
-  it('API recusa com 400 { mensagem, indicadores } ("já compôs", A-10): mensagem exibida, linha mantida', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin', () =>
-      respostaJson(
-        {
-          mensagem: 'Este apontamento já compôs o indicador Cobertura de visitas e não pode ser excluído.',
-          indicadores: [{ id: 1, nome: 'Cobertura de visitas' }],
-        },
-        400,
-      ),
-    )
-    await abrirTela()
-
-    await confirmarExclusao(user, 'Chamados resolvidos no prazo')
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Este apontamento já compôs o indicador Cobertura de visitas e não pode ser excluído.',
-    )
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText('Chamados resolvidos no prazo')).toBeInTheDocument()
-    expect(screen.queryByText('Apontamento excluído.')).not.toBeInTheDocument()
   })
 
   it.each(['validador', 'preenchedor'] as const)('%s não vê "Excluir" no menu de ações de nenhuma linha', async (perfil) => {
@@ -169,17 +164,5 @@ describe('F4.6 — Exclusão de apontamento (integração: /apontamentos com Adm
     const menus = await itensPorMenuAcoes(user, NOMES_APONTAMENTOS.map(rotuloAcoesApontamento))
     expect(menus.flat()).not.toContain('Excluir')
     expect(menus.flat().length).toBeGreaterThan(0)
-  })
-
-  it('401 ao excluir (token recusado) encerra a sessão e volta ao login com "Sua sessão expirou. Entre novamente."', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin', () => respostaErro(401))
-    await abrirTela()
-
-    await confirmarExclusao(user, 'Chamados resolvidos no prazo')
-
-    expect(await screen.findByRole('heading', { name: 'Programa de Excelência em Distribuição' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent(MENSAGEM_SESSAO_EXPIRADA)
-    expect(obterToken()).toBeNull()
   })
 })

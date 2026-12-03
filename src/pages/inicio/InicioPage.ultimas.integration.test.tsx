@@ -13,8 +13,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken } from '../../services/sessao'
-import { simularApi } from '../../test/apiFalsa'
-import { rotasDoInicio } from '../../test/inicioFalsos'
+import { respostaJson, simularApi } from '../../test/apiFalsa'
+import { ULTIMAS_COM_TIPO_DE_VALOR_API, inicioAdminApi, rotasDoInicio } from '../../test/inicioFalsos'
 import { renderizarApp } from '../../test/renderizarApp'
 import { usuarioRapido } from '../../test/usuario'
 
@@ -41,7 +41,8 @@ describe('F11.5 — Últimas alterações em apontamentos no Início (integraç�
   const itens = () => within(regiao()).getAllByRole('listitem')
 
   describe('Admin', () => {
-    it('com "Todas as filiais": as 6 alterações mais recentes, na ordem da API, com todos os campos', async () => {
+    it('com "Todas as filiais": as 6 alterações mais recentes, na ordem da API, com todos os campos; a filial 101 mostra só as dela', async () => {
+      const user = usuarioRapido()
       simularApi(fetchFalso, rotasDoInicio('admin'))
       renderizarApp('/')
 
@@ -59,14 +60,8 @@ describe('F11.5 — Últimas alterações em apontamentos no Início (integraç�
       expect(within(lancamento).getByText('12/11/2026 10:05 · Bruno Lima')).toBeInTheDocument()
       expect(within(booleano).getByText('Competência 10/2026 · Filial 102 · Não → Sim')).toBeInTheDocument()
       expect(within(itens()[5]).getByText('Competência 09/2026 · Filial 100 · 4,00')).toBeInTheDocument()
-    })
 
-    it('trocar a filial do cabeçalho para 101 mostra só as alterações da filial', async () => {
-      const user = usuarioRapido()
-      simularApi(fetchFalso, rotasDoInicio('admin'))
-      renderizarApp('/')
-      await screen.findByText('Treinamentos realizados')
-
+      // Trocar a filial do cabeçalho para 101 mostra só as alterações da filial.
       await user.selectOptions(seletorFilial(), '101')
 
       await waitFor(() => expect(screen.queryByText('Treinamentos realizados')).not.toBeInTheDocument())
@@ -97,6 +92,33 @@ describe('F11.5 — Últimas alterações em apontamentos no Início (integraç�
 
       expect(await screen.findByText('Nenhum lançamento registrado ainda.')).toBeInTheDocument()
       expect(within(regiao()).queryAllByRole('listitem')).toHaveLength(0)
+    })
+  })
+
+  /**
+   * F12.12* do plano (RNF-04): formatação pelo `"tipo de valor"` de `GET /api/ped/inicio` (Swagger de 25/11/2026).
+   * Com o campo: porcentagem com "%", numeral com 2 casas e booleano "Não → Sim"; sem o campo (formato
+   * anterior, testes acima), o formato atual continua ("5,00 → 6,50").
+   */
+  describe('formatação pelo tipo de valor', () => {
+    it('Admin: porcentagem com "%", numeral com 2 casas e booleano Sim/Não, na ordem da API', async () => {
+      simularApi(
+        fetchFalso,
+        rotasDoInicio('admin', {
+          'GET /api/ped/inicio': () => respostaJson(inicioAdminApi({ 'ultimas alteracoes': ULTIMAS_COM_TIPO_DE_VALOR_API })),
+        }),
+      )
+      renderizarApp('/')
+
+      await screen.findByText('Devoluções')
+
+      const [porcentagem, lancamentoPorcentagem, numeral, booleano, semValorNovo] = itens()
+      expect(itens()).toHaveLength(5)
+      expect(within(porcentagem).getByText('Competência 10/2026 · Filial 101 · 5,00% → 6,50%')).toBeInTheDocument()
+      expect(within(lancamentoPorcentagem).getByText('Competência 10/2026 · Filial 101 · 12,50%')).toBeInTheDocument()
+      expect(within(numeral).getByText('Competência 10/2026 · Filial 100 · 1.234,50 → 1.300,00')).toBeInTheDocument()
+      expect(within(booleano).getByText('Competência 10/2026 · Filial 102 · Não → Sim')).toBeInTheDocument()
+      expect(within(semValorNovo).getByText('Competência 10/2026 · Filial 102')).toBeInTheDocument()
     })
   })
 })

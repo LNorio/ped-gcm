@@ -118,7 +118,8 @@ describe('F5.18 — Validação da integração pelo back-end: só a entrada (in
   }
 
   async function preencherIdentificadorEUrl(user: Usuario, dialogo: HTMLElement) {
-    await user.type(within(dialogo).getByLabelText('Identificador da consulta'), 'devolucoes')
+    // Colar (o identificador vai em maiúsculas também ao colar; a digitação tem os seus próprios testes).
+    await colar(user, within(dialogo).getByLabelText('Identificador da consulta'), 'devolucoes')
     await colar(user, within(dialogo).getByLabelText('URL'), URL_VALIDA)
   }
 
@@ -126,34 +127,56 @@ describe('F5.18 — Validação da integração pelo back-end: só a entrada (in
   const validacaoEntrada = (dialogo: HTMLElement) => within(dialogo).getByRole('status', { name: 'Validação dos parâmetros de entrada' })
   const botaoConcluir = (dialogo: HTMLElement) => within(dialogo).getByRole('button', { name: 'Concluir e ativar' })
 
-  it('400 ms depois de digitar a entrada, POST /api/ped/integracao/validar com o token, só a entrada e a finalidade; a resposta substitui o resultado local', async () => {
+  /*
+   * Quando chamar (só a saída, JSONs vazios, só identificador e URL), saída em lista bloqueada pelo motor local
+   * e respostas obsoletas ficam no unitário DialogoConcluirConstrucao.validacaoServidor.test.tsx. Aqui ficam
+   * os fluxos com o serviço real: corpo e token do POST, a resposta prevalecendo sobre o local e o efeito no PUT.
+   */
+
+  it('falha do POST (500): mantém o resultado local, sem erro na tela', async () => {
     const user = configurarUsuario()
-    const chamadas = simular(() =>
-      respostaJson({ saida: null, entrada: { valido: false, erros: [{ campo: 'inicio', expressao: '%dataInicial% - 3m', mensagem: 'data inexistente' }] } }),
-    )
+    const chamadas = simular(() => respostaErro(500))
     const dialogo = await abrirConclusao(user)
 
     await colar(user, within(dialogo).getByLabelText('Parâmetros de entrada'), ENTRADA_SOAP)
+    await avancar()
+    await waitFor(() => expect(posts(chamadas)).toHaveLength(1))
+    await avancar(50)
+
     expect(validacaoEntrada(dialogo)).toHaveTextContent('JSON válido')
+    expect(within(dialogo).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('400 ms depois de digitar a entrada, POST /api/ped/integracao/validar com o token, só a entrada e a finalidade; o back-end recusa a entrada que o motor local aceita: prevalece o back-end, o botão bloqueia e o PUT não sai', async () => {
+    const user = configurarUsuario()
+    const chamadas = simular((corpo) =>
+      respostaJson({
+        saida: null,
+        entrada: corpo['parametros de entrada']
+          ? { valido: false, erros: [{ campo: 'inicio', expressao: '%dataInicial% - 3m', mensagem: 'data inexistente' }] }
+          : null,
+      }),
+    )
+    const dialogo = await abrirConclusao(user)
+    await preencherIdentificadorEUrl(user, dialogo)
+    await user.click(within(dialogo).getByRole('button', { name: 'Inserir modelo de saída' }))
+    await colar(user, within(dialogo).getByLabelText('Parâmetros de entrada'), ENTRADA_SOAP)
+    expect(validacaoEntrada(dialogo)).toHaveTextContent('JSON válido')
+    expect(botaoConcluir(dialogo)).toBeEnabled()
+
     await avancar()
 
     await waitFor(() => expect(posts(chamadas)).toHaveLength(1))
     expect(cabecalhoDaChamada(posts(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
     expect(corpoDaChamada(posts(chamadas)[0])).toStrictEqual({ 'parametros de entrada': ENTRADA_SOAP, finalidade: 'valor' })
     await waitFor(() => expect(validacaoEntrada(dialogo)).toHaveTextContent('JSON de entrada inválido'))
-  })
-
-  it('só a saída preenchida: nenhum POST de validação; a saída mostra o resultado local', async () => {
-    const user = configurarUsuario()
-    const chamadas = simular(() => respostaJson({ saida: SAIDA_RECUSADA_BACK_ANTIGO, entrada: null }))
-    const dialogo = await abrirConclusao(user)
-
-    await colar(user, within(dialogo).getByLabelText('Parâmetros de saída'), '{"codfil": "string", "vlrLiq": "number"}')
-    await avancar(ATRASO_MS * 3)
-
-    expect(posts(chamadas)).toHaveLength(0)
-    expect(validacaoSaida(dialogo)).toHaveTextContent('JSON válido')
-    expect(validacaoSaida(dialogo)).toHaveTextContent('2 campos: codfil (string), vlrLiq (number)')
+    expect(within(validacaoEntrada(dialogo)).getAllByRole('listitem').map((i) => i.textContent)).toEqual([
+      'Campo "inicio": data inexistente em "%dataInicial% - 3m"',
+    ])
+    expect(within(dialogo).getByText('falta: JSON de entrada válido')).toBeInTheDocument()
+    expect(botaoConcluir(dialogo)).toBeDisabled()
+    await user.click(botaoConcluir(dialogo))
+    expect(puts(chamadas)).toHaveLength(0)
   })
 
   it('o caso do print: saída correta e back-end antigo que recusa a saída — o erro não aparece, o POST não leva a saída e a conclusão sai só com os quatro campos', async () => {
@@ -191,35 +214,6 @@ describe('F5.18 — Validação da integração pelo back-end: só a entrada (in
     })
   })
 
-  it('divergência — o back-end recusa a entrada que o motor local aceita: prevalece o back-end, o botão bloqueia e o PUT não sai', async () => {
-    const user = configurarUsuario()
-    const chamadas = simular((corpo) =>
-      respostaJson({
-        saida: null,
-        entrada: corpo['parametros de entrada']
-          ? { valido: false, erros: [{ campo: 'inicio', expressao: '%dataInicial% - 3m', mensagem: 'data inexistente' }] }
-          : null,
-      }),
-    )
-    const dialogo = await abrirConclusao(user)
-    await preencherIdentificadorEUrl(user, dialogo)
-    await user.click(within(dialogo).getByRole('button', { name: 'Inserir modelo de saída' }))
-    await colar(user, within(dialogo).getByLabelText('Parâmetros de entrada'), ENTRADA_SOAP)
-    expect(validacaoEntrada(dialogo)).toHaveTextContent('JSON válido')
-    expect(botaoConcluir(dialogo)).toBeEnabled()
-
-    await avancar()
-
-    await waitFor(() => expect(validacaoEntrada(dialogo)).toHaveTextContent('JSON de entrada inválido'))
-    expect(within(validacaoEntrada(dialogo)).getAllByRole('listitem').map((i) => i.textContent)).toEqual([
-      'Campo "inicio": data inexistente em "%dataInicial% - 3m"',
-    ])
-    expect(within(dialogo).getByText('falta: JSON de entrada válido')).toBeInTheDocument()
-    expect(botaoConcluir(dialogo)).toBeDisabled()
-    await user.click(botaoConcluir(dialogo))
-    expect(puts(chamadas)).toHaveLength(0)
-  })
-
   it('divergência — o back-end aceita a entrada que o motor local recusa: prevalece o back-end e a conclusão é enviada só com os quatro campos', async () => {
     const user = configurarUsuario()
     const chamadas = simular((corpo) =>
@@ -252,52 +246,10 @@ describe('F5.18 — Validação da integração pelo back-end: só a entrada (in
       'parametros de saida': MODELO_JSON_SAIDA,
       'parametros de entrada': '{"r": "%regiao%"}',
     })
-  })
 
-  it('formato antigo: a saída em lista continua bloqueada pelo motor local, sem depender do back-end', async () => {
-    const user = configurarUsuario()
-    const chamadas = simular(() =>
-      respostaJson({ saida: { valido: true, campos: [{ campo: 'filial', tipo: 'texto' }, { campo: 'valor', tipo: 'numero' }] }, entrada: null }),
-    )
-    const dialogo = await abrirConclusao(user)
-    await preencherIdentificadorEUrl(user, dialogo)
-    await colar(user, within(dialogo).getByLabelText('Parâmetros de saída'), '[{"filial": "101", "valor": 1}]')
-    await user.click(within(dialogo).getByRole('button', { name: 'Inserir modelo de entrada' }))
-    await avancar()
-    await waitFor(() => expect(posts(chamadas).length).toBeGreaterThan(0))
-    await avancar(50)
-
-    expect(corpoDaChamada(posts(chamadas)[0])).not.toHaveProperty(['parametros de saida'])
-    expect(validacaoSaida(dialogo)).toHaveTextContent('Formato antigo (lista). Reescreva a saída como { "campo": "tipo" }.')
-    expect(validacaoSaida(dialogo)).not.toHaveTextContent('filial (texto)')
-    expect(botaoConcluir(dialogo)).toBeDisabled()
-    await user.click(botaoConcluir(dialogo))
-    expect(puts(chamadas)).toHaveLength(0)
-  })
-
-  it('falha do POST (500): mantém o resultado local, sem erro na tela', async () => {
-    const user = configurarUsuario()
-    const chamadas = simular(() => respostaErro(500))
-    const dialogo = await abrirConclusao(user)
-
-    await colar(user, within(dialogo).getByLabelText('Parâmetros de entrada'), ENTRADA_SOAP)
-    await avancar()
-    await waitFor(() => expect(posts(chamadas)).toHaveLength(1))
-    await avancar(50)
-
-    expect(validacaoEntrada(dialogo)).toHaveTextContent('JSON válido')
-    expect(within(dialogo).queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('só identificador e URL preenchidos (JSONs vazios): nenhuma chamada de validação', async () => {
-    const user = configurarUsuario()
-    const chamadas = simular(() => respostaJson({ saida: null, entrada: null }))
-    const dialogo = await abrirConclusao(user)
-
-    await preencherIdentificadorEUrl(user, dialogo)
-    await avancar(ATRASO_MS * 2)
-
-    expect(posts(chamadas)).toHaveLength(0)
+    // A notificação de sucesso some sozinha ao fim do prazo (3 s) e a região de status fica vazia.
+    await avancar(3000)
+    expect(screen.queryByText('Construção concluída.')).not.toBeInTheDocument()
   })
 
   it('a modal de Configurações: editar só a saída não valida no back-end; editar a entrada valida só a entrada, sem mapeamento', async () => {

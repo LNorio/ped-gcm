@@ -58,71 +58,37 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
     await escolher(user, coleta(), 'Diária')
     await escolher(user, sentido(), 'Somar')
     await escolher(user, janela(), '3 meses')
-    await user.type(identificador(), 'FATURAMENTO')
+    // Já em maiúsculas: colar em vez de digitar (a transformação ao digitar é testada em *.admin.test.tsx).
+    await colar(user, identificador(), 'FATURAMENTO')
     await colar(user, campoCalculo(), 'Soma do valor líquido das notas de venda.')
   }
 
   describe('campos e opções', () => {
-    it('tem Nome, Tipo, Sistema de origem, Tipo de valor, Referência, Coleta, Sentido do cálculo, Janela retroativa e Comentários', () => {
-      renderizar()
-
-      for (const campo of [nome, tipo, origem, tipoValor, referencia, coleta, sentido, janela, comentarios]) {
-        expect(campo()).toBeInTheDocument()
-      }
-      expect(comentarios().tagName).toBe('TEXTAREA')
-    })
-
-    it('Nome, Tipo, Sistema de origem, Tipo de valor, Referência, Coleta, Sentido do cálculo e Janela retroativa são obrigatórios (aria-required)', () => {
+    it('tem Nome, Tipo, Sistema de origem, Tipo de valor, Referência, Coleta, Sentido do cálculo e Janela retroativa obrigatórios (aria-required) e Comentários; sem campo de situação nem ação de editar (RF-29)', () => {
       renderizar()
 
       for (const campo of [nome, tipo, origem, tipoValor, referencia, coleta, sentido, janela]) {
         expect(campo()).toHaveAttribute('aria-required', 'true')
       }
+      expect(comentarios().tagName).toBe('TEXTAREA')
+      // O dado não é editável depois de salvo (RF-29).
+      expect(screen.queryByLabelText(/situa/i)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /editar/i })).not.toBeInTheDocument()
     })
 
-    it('Tipo oferece "Selecione" e os tipos recebidos, na ordem', () => {
+    it('as listas oferecem "Selecione" e as opções do requisito, na ordem (Tipo com os tipos recebidos; Referência com todas habilitadas)', () => {
       renderizar()
 
       expect(textos(tipo())).toEqual(['Selecione', 'Comercial', 'Financeiro', 'Recursos Humanos', 'Tecnologia da Informação'])
       expect(tipo()).toHaveValue('')
-    })
-
-    it('Sistema de origem oferece Senior ERP (Sapiens), Senior HCM, Bitrix24 e Outro sistema', () => {
-      renderizar()
-
       expect(textos(origem())).toEqual(['Selecione', 'Senior ERP (Sapiens)', 'Senior HCM', 'Bitrix24', 'Outro sistema'])
-    })
-
-    it('Tipo de valor oferece Porcentagem, Numeral e Booleano', () => {
-      renderizar()
-
       expect(textos(tipoValor())).toEqual(['Selecione', 'Porcentagem', 'Numeral', 'Booleano'])
-    })
-
-    it('Referência oferece Filial, Colaborador e Zona de venda, todas habilitadas', () => {
-      renderizar()
-
       expect(textos(referencia())).toEqual(['Selecione', 'Filial', 'Colaborador', 'Zona de venda'])
       for (const rotulo of ['Filial', 'Colaborador', 'Zona de venda']) {
         expect(within(referencia()).getByRole('option', { name: rotulo })).toBeEnabled()
       }
-    })
-
-    it('Coleta oferece Diária e Data específica do mês', () => {
-      renderizar()
-
       expect(textos(coleta())).toEqual(['Selecione', 'Diária', 'Data específica do mês'])
-    })
-
-    it('Sentido do cálculo oferece Somar, Fazer a média e Usar só o último valor', () => {
-      renderizar()
-
       expect(textos(sentido())).toEqual(['Selecione', 'Somar', 'Fazer a média', 'Usar só o último valor'])
-    })
-
-    it('Janela retroativa oferece Somente o mês, 2, 3, 6, 12 e 24 meses', () => {
-      renderizar()
-
       expect(textos(janela())).toEqual(['Selecione', 'Somente o mês', '2 meses', '3 meses', '6 meses', '12 meses', '24 meses'])
     })
 
@@ -135,13 +101,6 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
 
       expect(onCancelar).toHaveBeenCalledTimes(1)
       expect(onSalvar).not.toHaveBeenCalled()
-    })
-
-    it('não tem campo de situação nem ação de editar (o dado não é editável depois de salvo — RF-29)', () => {
-      renderizar()
-
-      expect(screen.queryByLabelText(/situa/i)).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /editar/i })).not.toBeInTheDocument()
     })
   })
 
@@ -219,17 +178,24 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
       expect(onSalvar).not.toHaveBeenCalled()
     })
 
-    it.each(['', '0', '32', '1.5'])('coleta "Data específica do mês" com dia "%s" mostra "Informe o dia da coleta, de 1 a 31."', async (valor) => {
+    it.each([
+      ['vazio ou 0', ['', '0']],
+      ['32 ou 1.5', ['32', '1.5']],
+    ] as const)('coleta "Data específica do mês" com dia %s mostra "Informe o dia da coleta, de 1 a 31."', async (_caso, valores) => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
       await preencherValido(user)
       await escolher(user, coleta(), 'Data específica do mês')
-      if (valor !== '') await user.type(dia(), valor)
 
-      await user.click(salvar())
+      for (const valor of valores) {
+        await user.clear(dia())
+        if (valor !== '') await user.type(dia(), valor)
 
-      expect(screen.getByText('Informe o dia da coleta, de 1 a 31.')).toBeInTheDocument()
-      expect(dia()).toHaveAttribute('aria-invalid', 'true')
+        await user.click(salvar())
+
+        expect(screen.getByText('Informe o dia da coleta, de 1 a 31.')).toBeInTheDocument()
+        expect(dia()).toHaveAttribute('aria-invalid', 'true')
+      }
       expect(onSalvar).not.toHaveBeenCalled()
     })
 
@@ -247,17 +213,6 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
       expect(onSalvar).not.toHaveBeenCalled()
     })
 
-    it('com sentido "Usar só o último valor", a janela não é exigida', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await preencherValido(user)
-      await escolher(user, sentido(), 'Usar só o último valor')
-
-      await user.click(salvar())
-
-      expect(screen.queryByText('Selecione a janela retroativa.')).not.toBeInTheDocument()
-      expect(onSalvar).toHaveBeenCalledTimes(1)
-    })
   })
 
   describe('envio (onSalvar recebe NovoDadoExterno)', () => {
@@ -285,7 +240,7 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
       )
     })
 
-    it('coleta no dia 31 envia coleta "dia do mes" e diaDaColeta 31; dia 1 também é aceito', async () => {
+    it('coleta no dia 31 envia coleta "dia do mes" e diaDaColeta 31', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
       await preencherValido(user)
@@ -294,27 +249,23 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
 
       await user.click(salvar())
       expect(onSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ coleta: 'dia do mes', diaDaColeta: 31 }))
-
-      await user.clear(dia())
-      await user.type(dia(), '1')
-      await user.click(salvar())
-      expect(onSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ coleta: 'dia do mes', diaDaColeta: 1 }))
     })
 
-    it('voltar a coleta para "Diária" envia diaDaColeta null', async () => {
+    it('coleta no dia 1 também é aceita; voltar para "Diária" envia diaDaColeta null', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
       await preencherValido(user)
       await escolher(user, coleta(), 'Data específica do mês')
-      await user.type(dia(), '10')
-      await escolher(user, coleta(), 'Diária')
-
+      await user.type(dia(), '1')
       await user.click(salvar())
+      expect(onSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ coleta: 'dia do mes', diaDaColeta: 1 }))
 
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ coleta: 'diaria', diaDaColeta: null }))
+      await escolher(user, coleta(), 'Diária')
+      await user.click(salvar())
+      expect(onSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ coleta: 'diaria', diaDaColeta: null }))
     })
 
-    it('sentido "Usar só o último valor" envia sentidoCalculo "ultimo" e janelaRetroativa null', async () => {
+    it('sentido "Usar só o último valor" não exige a janela e envia sentidoCalculo "ultimo" e janelaRetroativa null', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
       await preencherValido(user)
@@ -322,19 +273,19 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
 
       await user.click(salvar())
 
+      expect(screen.queryByText('Selecione a janela retroativa.')).not.toBeInTheDocument()
+      expect(onSalvar).toHaveBeenCalledTimes(1)
       expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ sentidoCalculo: 'ultimo', janelaRetroativa: null }))
     })
 
-    it('"Somente o mês" envia janelaRetroativa 1 e "Fazer a média" envia "media"', async () => {
+    it('comentários opcionais em outra origem são enviados', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
       await preencherValido(user)
-      await escolher(user, sentido(), 'Fazer a média')
-      await escolher(user, janela(), 'Somente o mês')
+      await colar(user, comentarios(), 'Relatório de vendas por filial')
 
       await user.click(salvar())
-
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ sentidoCalculo: 'media', janelaRetroativa: 1 }))
+      expect(onSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ comentarios: 'Relatório de vendas por filial' }))
     })
 
     it('"Outro sistema" com comentários envia sistemaOrigem "outro" e o comentário sem espaços nas pontas', async () => {
@@ -343,51 +294,43 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
       await preencherValido(user)
       await escolher(user, origem(), 'Outro sistema')
       await colar(user, comentarios(), '  Sistema GLPI  ')
-
       await user.click(salvar())
-
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ sistemaOrigem: 'outro', comentarios: 'Sistema GLPI' }))
+      expect(onSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ sistemaOrigem: 'outro', comentarios: 'Sistema GLPI' }))
     })
 
-    it('comentários opcionais preenchidos em outra origem também são enviados', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await preencherValido(user)
-      await colar(user, comentarios(), 'Relatório de vendas por filial')
-
-      await user.click(salvar())
-
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ comentarios: 'Relatório de vendas por filial' }))
-    })
-
-    it.each([
-      ['Colaborador', 'colaborador'],
-      ['Zona de venda', 'zona'],
-    ])('referência "%s" é enviada como "%s" (a liberação é decidida pela API)', async (rotulo, valor) => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await preencherValido(user)
-      await escolher(user, referencia(), rotulo)
-
-      await user.click(salvar())
-
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ referencia: valor }))
-    })
-
-    it('Senior HCM, Bitrix24, Porcentagem e Booleano são enviados com os valores da API', async () => {
+    it('Bitrix24, Booleano e a referência Colaborador são enviados com os valores da API (a liberação da referência é decidida pela API)', async () => {
       const user = usuarioRapido()
       const { onSalvar } = renderizar()
       await preencherValido(user)
       await escolher(user, origem(), 'Bitrix24')
       await escolher(user, tipoValor(), 'Booleano')
+      await escolher(user, referencia(), 'Colaborador')
 
       await user.click(salvar())
-      expect(onSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ sistemaOrigem: 'bitrix24', tipoValor: 'booleano' }))
+      expect(onSalvar).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sistemaOrigem: 'bitrix24', tipoValor: 'booleano', referencia: 'colaborador' }),
+      )
+    })
 
+    it('Senior HCM, Porcentagem, "Fazer a média", "Somente o mês" e a referência Zona de venda são enviados com os valores da API (a liberação da referência é decidida pela API)', async () => {
+      const user = usuarioRapido()
+      const { onSalvar } = renderizar()
+      await preencherValido(user)
       await escolher(user, origem(), 'Senior HCM')
       await escolher(user, tipoValor(), 'Porcentagem')
+      await escolher(user, referencia(), 'Zona de venda')
+      await escolher(user, sentido(), 'Fazer a média')
+      await escolher(user, janela(), 'Somente o mês')
       await user.click(salvar())
-      expect(onSalvar).toHaveBeenLastCalledWith(expect.objectContaining({ sistemaOrigem: 'senior_hcm', tipoValor: 'porcentagem' }))
+      expect(onSalvar).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sistemaOrigem: 'senior_hcm',
+          tipoValor: 'porcentagem',
+          referencia: 'zona',
+          sentidoCalculo: 'media',
+          janelaRetroativa: 1,
+        }),
+      )
     })
   })
 

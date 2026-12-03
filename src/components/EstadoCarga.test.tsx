@@ -9,7 +9,7 @@ describe('F1.13 — EstadoCarga (carregando / erro de carga com "Tentar novament
     const utils = render(
       <EstadoCarga
         carregando={props.carregando ?? false}
-        mensagemCarregando={props.mensagemCarregando ?? 'Carregando apontamentos...'}
+        mensagemCarregando={props.mensagemCarregando ?? 'Carregando apontamentos…'}
         erro={props.erro ?? null}
         onTentarNovamente={onTentarNovamente}
       />,
@@ -20,7 +20,7 @@ describe('F1.13 — EstadoCarga (carregando / erro de carga com "Tentar novament
   it('carregando sem erro: anuncia a mensagem em uma região de status (RegiaoStatus) e não mostra alerta nem botão', () => {
     renderizar({ carregando: true })
 
-    const mensagem = screen.getByText('Carregando apontamentos...')
+    const mensagem = screen.getByText('Carregando apontamentos…')
     const regiao = mensagem.closest('[role="status"]')
     expect(regiao).not.toBeNull()
     expect(regiao).toHaveClass('regiao-status')
@@ -30,22 +30,23 @@ describe('F1.13 — EstadoCarga (carregando / erro de carga com "Tentar novament
   })
 
   it('usa a mensagem recebida em mensagemCarregando', () => {
-    renderizar({ carregando: true, mensagemCarregando: 'Carregando tipos...' })
+    renderizar({ carregando: true, mensagemCarregando: 'Carregando tipos…' })
 
-    expect(screen.getByText('Carregando tipos...').closest('[role="status"]')).not.toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Carregando tipos…')
   })
 
   it('sem carga e sem erro: a região de status continua no DOM, vazia, e não há alerta nem botão', () => {
     renderizar()
 
     expect(screen.getByRole('status')).toHaveTextContent('')
-    expect(screen.queryByText('Carregando apontamentos...')).not.toBeInTheDocument()
+    expect(screen.queryByText('Carregando apontamentos…')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('com erro: mostra a mensagem em um Aviso de erro (role alert) e o botão "Tentar novamente" habilitado', () => {
-    renderizar({ erro: 'Falha ao consultar os apontamentos.' })
+  it('com erro: mostra a mensagem em um Aviso de erro (role alert) e o botão "Tentar novamente" habilitado, que chama onTentarNovamente uma vez por clique', async () => {
+    const user = usuarioRapido()
+    const { onTentarNovamente } = renderizar({ erro: 'Falha ao consultar os apontamentos.' })
 
     const alerta = screen.getByRole('alert')
     expect(alerta).toHaveTextContent('Falha ao consultar os apontamentos.')
@@ -54,14 +55,8 @@ describe('F1.13 — EstadoCarga (carregando / erro de carga com "Tentar novament
     expect(botao).toBeEnabled()
     expect(botao).toHaveClass('botao', 'botao--contorno')
     expect(botao).toHaveAttribute('type', 'button')
-  })
 
-  it('"Tentar novamente" chama onTentarNovamente uma vez por clique', async () => {
-    const user = usuarioRapido()
-    const { onTentarNovamente } = renderizar({ erro: 'Falha temporária.' })
-
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-
+    await user.click(botao)
     expect(onTentarNovamente).toHaveBeenCalledTimes(1)
   })
 
@@ -72,7 +67,7 @@ describe('F1.13 — EstadoCarga (carregando / erro de carga com "Tentar novament
     expect(screen.getByRole('alert')).toHaveTextContent('Falha temporária.')
     const botao = screen.getByRole('button', { name: 'Tentar novamente' })
     expect(botao).toBeDisabled()
-    expect(screen.getByText('Carregando apontamentos...').closest('[role="status"]')).not.toBeNull()
+    expect(screen.getByText('Carregando apontamentos…').closest('[role="status"]')).not.toBeNull()
 
     await user.click(botao)
     expect(onTentarNovamente).not.toHaveBeenCalled()
@@ -81,7 +76,7 @@ describe('F1.13 — EstadoCarga (carregando / erro de carga com "Tentar novament
   it('ao sair do erro (erro null), o alerta e o botão desaparecem', () => {
     const { rerender } = renderizar({ erro: 'Falha temporária.' })
 
-    rerender(<EstadoCarga carregando={false} mensagemCarregando="Carregando apontamentos..." erro={null} onTentarNovamente={() => {}} />)
+    rerender(<EstadoCarga carregando={false} mensagemCarregando="Carregando apontamentos…" erro={null} onTentarNovamente={() => {}} />)
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument()

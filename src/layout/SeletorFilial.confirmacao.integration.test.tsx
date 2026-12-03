@@ -83,54 +83,34 @@ describe('F12.9 — Seletor de filial: troca só ao confirmar (integração: cab
     carregarPagina.mockClear()
   }
 
-  it('as setas destacam a filial no cabeçalho sem trocar a filial de trabalho nem recarregar a página', async () => {
+  it('Admin: as setas só destacam (sem trocar nem recarregar), Escape cancela, Enter confirma com uma recarga e o clique na lista troca na hora', async () => {
+    const user = usuarioRapido()
     await abrirComoAdmin()
 
     seta('ArrowDown', '100')
     seta('ArrowDown', '101')
     seta('ArrowDown', '102')
-
     expect(seletor()).toHaveValue('102')
     expect(screen.getByText('Filial de trabalho: Todas as filiais')).toBeInTheDocument()
     expect(carregarPagina).not.toHaveBeenCalled()
-  })
 
-  it('Enter confirma: a filial de trabalho passa a ser a destacada e a página recarrega uma única vez', async () => {
-    const user = usuarioRapido()
-    await abrirComoAdmin()
+    await user.keyboard('{Escape}')
+    expect(seletor()).toHaveValue('todas')
+    expect(screen.getByText('Filial de trabalho: Todas as filiais')).toBeInTheDocument()
+    expect(carregarPagina).not.toHaveBeenCalled()
 
     seta('ArrowDown', '100')
     seta('ArrowDown', '101')
     await user.keyboard('{Enter}')
-
     expect(await screen.findByText('Filial de trabalho: 101 - CAMPO GRANDE')).toBeInTheDocument()
     expect(seletor()).toHaveValue('101')
     await waitFor(() => expect(carregarPagina).toHaveBeenLastCalledWith('101 - CAMPO GRANDE'))
     expect(carregarPagina).toHaveBeenCalledTimes(1)
-    expect(carregarPagina).toHaveBeenCalledWith('101 - CAMPO GRANDE')
-  })
-
-  it('Escape cancela: o cabeçalho volta a mostrar a filial de trabalho, que não muda', async () => {
-    const user = usuarioRapido()
-    await abrirComoAdmin()
-
-    seta('ArrowDown', '100')
-    seta('ArrowDown', '101')
-    await user.keyboard('{Escape}')
-
-    expect(seletor()).toHaveValue('todas')
-    expect(screen.getByText('Filial de trabalho: Todas as filiais')).toBeInTheDocument()
-    expect(carregarPagina).not.toHaveBeenCalled()
-  })
-
-  it('clique na lista continua trocando a filial na hora', async () => {
-    const user = usuarioRapido()
-    await abrirComoAdmin()
 
     await user.selectOptions(seletor(), '102')
-
-    expect(screen.getByText('Filial de trabalho: 102 - DOURADOS')).toBeInTheDocument()
-    expect(carregarPagina).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Filial de trabalho: 102 - DOURADOS')).toBeInTheDocument()
+    await waitFor(() => expect(carregarPagina).toHaveBeenLastCalledWith('102 - DOURADOS'))
+    expect(carregarPagina).toHaveBeenCalledTimes(2)
   })
 
   it('Preenchedor com várias filiais: as setas só destacam e o Enter confirma', async () => {

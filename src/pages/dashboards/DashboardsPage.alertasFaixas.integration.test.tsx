@@ -50,8 +50,15 @@ describe('F7.14 — Alertas de faixas na aba Dashboards (integração: /dashboar
     })
   }
 
-  it('Admin: alertas na linha de cada dashboard ativo e aviso geral "2 dashboards com alertas de faixas", além do aviso de indicadores', async () => {
-    simularSessao('admin', dashboardsComAlertasDeFaixasApi)
+  const gets = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)
+  const opcaoSituacao = (rotulo: string) =>
+    within(screen.getByRole('listbox', { name: 'Situação' }))
+      .getAllByRole('option')
+      .find((opcao) => opcao.textContent === rotulo)!
+
+  it('Admin: alertas na linha de cada dashboard ativo e aviso geral "2 dashboards com alertas de faixas", além do aviso de indicadores; o filtro "Com problemas de faixa" envia situacao=problemas_faixa e lista só os ativos com alertas de faixas; "Com problemas" não os inclui', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao('admin', dashboardsComAlertasDeFaixasApi)
     renderizarApp('/dashboards')
 
     const tabela = await screen.findByRole('table', { name: 'Dashboards' })
@@ -65,6 +72,23 @@ describe('F7.14 — Alertas de faixas na aba Dashboards (integração: /dashboar
 
     expect(screen.getByText(`2 dashboards com alertas de faixas. ${COMPLEMENTO_FAIXAS}`)).toBeInTheDocument()
     expect(screen.getByText(AVISO_INDICADORES)).toBeInTheDocument()
+
+    await user.click(opcaoSituacao('Com problemas de faixa'))
+
+    await waitFor(() => expect(gets(chamadas).at(-1)!.url.searchParams.get('situacao')).toBe('problemas_faixa'))
+    await waitFor(() => expect(within(tabela).queryByText('PED Logística')).not.toBeInTheDocument())
+    expect(within(tabela).getByText('PED Comercial')).toBeInTheDocument()
+    expect(within(tabela).getByText('PED Gerentes')).toBeInTheDocument()
+    expect(within(tabela).queryByText('PED Supervisores')).not.toBeInTheDocument()
+    expect(within(tabela).queryByText('PED Financeiro')).not.toBeInTheDocument()
+    expect(opcaoSituacao('Com problemas de faixa')).toHaveAttribute('aria-selected', 'true')
+
+    // "Com problemas" (situacao=problemas) não inclui os dashboards que só têm alertas de faixas.
+    await user.click(opcaoSituacao('Com problemas'))
+
+    await waitFor(() => expect(gets(chamadas).at(-1)!.url.searchParams.get('situacao')).toBe('problemas'))
+    await waitFor(() => expect(within(tabela).queryByText('PED Comercial')).not.toBeInTheDocument())
+    expect(within(tabela).getByText('PED Gerentes')).toBeInTheDocument()
   })
 
   it('um único dashboard ativo com alerta de faixas: aviso no singular', async () => {
@@ -75,44 +99,6 @@ describe('F7.14 — Alertas de faixas na aba Dashboards (integração: /dashboar
 
     expect(screen.getByText(`1 dashboard com alerta de faixas. ${COMPLEMENTO_FAIXAS}`)).toBeInTheDocument()
     expect(screen.getByText('duas faixas gerais ativas')).toBeInTheDocument()
-  })
-
-  describe('filtro "Com problemas de faixa" (situacao=problemas_faixa)', () => {
-    const gets = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)
-    const opcaoSituacao = (rotulo: string) =>
-      within(screen.getByRole('listbox', { name: 'Situação' }))
-        .getAllByRole('option')
-        .find((opcao) => opcao.textContent === rotulo)!
-
-    it('envia situacao=problemas_faixa e lista só os dashboards ativos com alertas de faixas', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao('admin', dashboardsComAlertasDeFaixasApi)
-      renderizarApp('/dashboards')
-      const tabela = await screen.findByRole('table', { name: 'Dashboards' })
-
-      await user.click(opcaoSituacao('Com problemas de faixa'))
-
-      await waitFor(() => expect(gets(chamadas).at(-1)!.url.searchParams.get('situacao')).toBe('problemas_faixa'))
-      await waitFor(() => expect(within(tabela).queryByText('PED Logística')).not.toBeInTheDocument())
-      expect(within(tabela).getByText('PED Comercial')).toBeInTheDocument()
-      expect(within(tabela).getByText('PED Gerentes')).toBeInTheDocument()
-      expect(within(tabela).queryByText('PED Supervisores')).not.toBeInTheDocument()
-      expect(within(tabela).queryByText('PED Financeiro')).not.toBeInTheDocument()
-      expect(opcaoSituacao('Com problemas de faixa')).toHaveAttribute('aria-selected', 'true')
-    })
-
-    it('"Com problemas" (situacao=problemas) não inclui os dashboards que só têm alertas de faixas', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao('validador', dashboardsComAlertasDeFaixasApi)
-      renderizarApp('/dashboards')
-      const tabela = await screen.findByRole('table', { name: 'Dashboards' })
-
-      await user.click(opcaoSituacao('Com problemas'))
-
-      await waitFor(() => expect(gets(chamadas).at(-1)!.url.searchParams.get('situacao')).toBe('problemas'))
-      await waitFor(() => expect(within(tabela).queryByText('PED Comercial')).not.toBeInTheDocument())
-      expect(within(tabela).getByText('PED Gerentes')).toBeInTheDocument()
-    })
   })
 
   it('sem "alertas de faixas" (formato atual da API): sem aviso de faixas; o aviso de indicadores continua', async () => {

@@ -46,33 +46,17 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
     if (comCampoCalculo) await colar(user, campoCalculo(), 'Soma do valor líquido das notas de venda.')
   }
 
-  it('tem o campo "Identificador da consulta", obrigatório', () => {
+  it('tem "Identificador da consulta" e "Campo ou cálculo" (área de texto) obrigatórios, sem "Observação para a TI" nem o aviso de tarefa (o Admin cadastra já ativo, sem tarefa)', () => {
     renderizar()
 
-    expect(identificador()).toBeInTheDocument()
     expect(identificador()).toHaveAttribute('aria-required', 'true')
-  })
-
-  it('tem o campo "Campo ou cálculo" (área de texto, obrigatório)', () => {
-    renderizar()
-
     expect(campoCalculo().tagName).toBe('TEXTAREA')
     expect(campoCalculo()).toHaveAttribute('aria-required', 'true')
-  })
-
-  it('não tem "Observação para a TI" (própria do pedido de construção)', () => {
-    renderizar()
-
     expect(screen.queryByLabelText('Observação para a TI')).not.toBeInTheDocument()
-  })
-
-  it('não mostra o aviso de tarefa para a TI (o Admin cadastra já ativo, sem tarefa)', () => {
-    renderizar()
-
     expect(screen.queryByText('Ao salvar, será aberta uma tarefa para a equipe de TI.')).not.toBeInTheDocument()
   })
 
-  it('sem campo ou cálculo mostra "Descreva o campo a buscar ou o cálculo a fazer." e não salva', async () => {
+  it('sem campo ou cálculo (vazio ou só com espaços) mostra "Descreva o campo a buscar ou o cálculo a fazer." e não salva', async () => {
     const user = usuarioRapido()
     const { onSalvar } = renderizar()
     await preencherComuns(user, { comCampoCalculo: false })
@@ -82,16 +66,8 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
 
     expect(screen.getByText('Descreva o campo a buscar ou o cálculo a fazer.')).toBeInTheDocument()
     expect(campoCalculo()).toHaveAttribute('aria-invalid', 'true')
-    expect(onSalvar).not.toHaveBeenCalled()
-  })
 
-  it('campo ou cálculo só com espaços conta como vazio', async () => {
-    const user = usuarioRapido()
-    const { onSalvar } = renderizar()
-    await preencherComuns(user, { comCampoCalculo: false })
-    await user.type(identificador(), 'FATURAMENTO')
     await user.type(campoCalculo(), '   ')
-
     await user.click(salvar())
 
     expect(screen.getByText('Descreva o campo a buscar ou o cálculo a fazer.')).toBeInTheDocument()
@@ -99,7 +75,7 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
     expect(onSalvar).not.toHaveBeenCalled()
   })
 
-  it('sem identificador e sem campo ou cálculo mostra as duas mensagens', async () => {
+  it('sem identificador e sem campo ou cálculo mostra as duas mensagens e marca o identificador como inválido', async () => {
     const user = usuarioRapido()
     const { onSalvar } = renderizar()
     await preencherComuns(user, { comCampoCalculo: false })
@@ -108,68 +84,53 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
 
     expect(screen.getByText('Informe o identificador da consulta.')).toBeInTheDocument()
     expect(screen.getByText('Descreva o campo a buscar ou o cálculo a fazer.')).toBeInTheDocument()
-    expect(onSalvar).not.toHaveBeenCalled()
-  })
-
-  it('sem identificador mostra "Informe o identificador da consulta." e não salva', async () => {
-    const user = usuarioRapido()
-    const { onSalvar } = renderizar()
-    await preencherComuns(user)
-
-    await user.click(salvar())
-
-    expect(screen.getByText('Informe o identificador da consulta.')).toBeInTheDocument()
     expect(identificador()).toHaveAttribute('aria-invalid', 'true')
     expect(onSalvar).not.toHaveBeenCalled()
   })
 
-  it.each(['   ', 'çã !/@'])('identificador só com espaços ou caracteres inválidos ("%s") fica vazio e conta como vazio', async (texto) => {
+  it('identificador só com espaços ou só com caracteres inválidos fica vazio e conta como vazio ("Informe o identificador da consulta.")', async () => {
     const user = usuarioRapido()
     const { onSalvar } = renderizar()
     await preencherComuns(user)
-    await user.type(identificador(), texto)
-    expect(identificador()).toHaveValue('')
 
-    await user.click(salvar())
+    for (const texto of ['   ', 'çã !/@']) {
+      await user.type(identificador(), texto)
+      expect(identificador()).toHaveValue('')
 
-    expect(screen.getByText('Informe o identificador da consulta.')).toBeInTheDocument()
+      await user.click(salvar())
+
+      expect(screen.getByText('Informe o identificador da consulta.')).toBeInTheDocument()
+    }
     expect(onSalvar).not.toHaveBeenCalled()
   })
 
-  it('o texto digitado é convertido para maiúsculas no próprio campo, mantendo "_", "-" e "." e descartando o que não é A–Z, 0–9, "_", "-" ou "."', async () => {
-    const user = usuarioRapido()
-    renderizar()
-
-    await user.type(identificador(), 'fat_liq.filial-1 ç/!')
-
-    expect(identificador()).toHaveValue('FAT_LIQ.FILIAL-1')
-  })
-
   describe('caracteres inválidos são descartados na hora (acentos, espaço e caracteres especiais)', () => {
-    it.each([
+    const CASOS: Array<[string, string]> = [
       ['ação ok', 'AOOK'],
       ['NOVOS-CLIENTES 2', 'NOVOS-CLIENTES2'],
       ['novos_clientes', 'NOVOS_CLIENTES'],
-    ])('ao digitar "%s" o campo mostra "%s"', async (texto, esperado) => {
+    ]
+
+    it('ao digitar, o texto vai para maiúsculas no próprio campo, mantendo "_", "-" e "." e descartando o que não é A–Z, 0–9, "_", "-" ou "."', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      await user.type(identificador(), texto)
-
-      expect(identificador()).toHaveValue(esperado)
+      for (const [texto, esperado] of [...CASOS, ['fat_liq.filial-1 ç/!', 'FAT_LIQ.FILIAL-1'] as [string, string]]) {
+        await user.clear(identificador())
+        await user.type(identificador(), texto)
+        expect(identificador()).toHaveValue(esperado)
+      }
     })
 
-    it.each([
-      ['ação ok', 'AOOK'],
-      ['NOVOS-CLIENTES 2', 'NOVOS-CLIENTES2'],
-      ['novos_clientes', 'NOVOS_CLIENTES'],
-    ])('ao colar "%s" o campo mostra "%s"', async (texto, esperado) => {
+    it('ao colar, o campo mostra o texto em maiúsculas e sem os caracteres inválidos', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      await colar(user, identificador(), texto)
-
-      expect(identificador()).toHaveValue(esperado)
+      for (const [texto, esperado] of [...CASOS, ['Novos-Clientes Ação 2', 'NOVOS-CLIENTESAO2'] as [string, string]]) {
+        await user.clear(identificador())
+        await colar(user, identificador(), texto)
+        expect(identificador()).toHaveValue(esperado)
+      }
     })
 
     it('o campo nunca mostra caractere inválido, mesmo digitando no meio de um identificador válido', async () => {
@@ -183,18 +144,6 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
 
       expect(identificador()).toHaveValue('ABC-_9.')
       expect(identificador().value).toMatch(/^[A-Z0-9_\-.]*$/)
-    })
-
-    it('envia o identificador já limpo', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await preencherComuns(user)
-      await colar(user, identificador(), 'Novos-Clientes Ação 2')
-
-      await user.click(salvar())
-
-      expect(onSalvar).toHaveBeenCalledTimes(1)
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ identificador: 'NOVOS-CLIENTESAO2' }))
     })
   })
 
@@ -226,39 +175,24 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
   })
 
   describe('sugestões a partir da lista de identificadores', () => {
-    it('mostra cada identificador existente em maiúsculas com quantos dados o usam', () => {
+    it('mostra cada identificador existente em maiúsculas com quantos dados o usam; o texto digitado filtra as sugestões, sem diferenciar maiúsculas; clicar em uma preenche o campo', async () => {
+      const user = usuarioRapido()
       renderizar()
 
-      const grupo = sugestoes()!
-      expect(within(grupo).getAllByRole('button').map((botao) => botao.textContent)).toEqual([
+      expect(within(sugestoes()!).getAllByRole('button').map((botao) => botao.textContent)).toEqual([
         'FATURAMENTO — usado por 1 dado',
         'COBERTURA — usado por 1 dado',
         'VOLUME_VENDAS — usado por 2 dados',
         'NOVOS_CLIENTES — usado por 0 dados',
       ])
-    })
-
-    it('filtra as sugestões pelo texto digitado, sem diferenciar maiúsculas', async () => {
-      const user = usuarioRapido()
-      renderizar()
 
       await user.type(identificador(), 'vol')
 
       expect(within(sugestoes()!).getAllByRole('button').map((botao) => botao.textContent)).toEqual([
         'VOLUME_VENDAS — usado por 2 dados',
       ])
-    })
-
-    it('clicar em uma sugestão preenche o campo com o identificador em maiúsculas', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar()
-      await preencherComuns(user)
-
-      await user.click(within(sugestoes()!).getByRole('button', { name: 'NOVOS_CLIENTES — usado por 0 dados' }))
-      expect(identificador()).toHaveValue('NOVOS_CLIENTES')
-
-      await user.click(salvar())
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ identificador: 'NOVOS_CLIENTES' }))
+      await user.click(within(sugestoes()!).getByRole('button', { name: 'VOLUME_VENDAS — usado por 2 dados' }))
+      expect(identificador()).toHaveValue('VOLUME_VENDAS')
     })
 
     it('escolher uma sugestão com caracteres inválidos preenche o campo com o identificador limpo, que é o enviado', async () => {

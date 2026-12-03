@@ -102,8 +102,15 @@ describe('F5.6 — Pedido de construção de dado externo (Validador/Preenchedor
     await colar(user, within(dialogo).getByRole('textbox', { name: 'Observação para a TI' }), 'Prioridade alta.')
   }
 
+  /*
+   * A conversão da tarefa da resposta (formato anterior com "id", "id bitrix" em texto, status "enviada" sem
+   * número, tarefa sem id/status ou fora do formato) fica no serviço (dadosExternosService.test.ts) e o
+   * POST 2xx sem o dado, com ou sem tarefa, no hook (useDadosExternos.cadastro.test.tsx). Aqui ficam os dois
+   * caminhos da frase do pedido (com número e "em instantes") e o título montado quando não há tarefa.
+   */
+
   it.each<Perfil>(['validador', 'preenchedor'])(
-    '%s vê a variante de solicitação (Campo ou cálculo e Observação para a TI, sem identificador) e não consulta os identificadores',
+    '%s vê a variante de solicitação (Campo ou cálculo e Observação para a TI, sem identificador), o aviso "Ao salvar, será aberta uma tarefa para a equipe de TI." e não consulta os identificadores',
     async (perfil) => {
       const user = usuarioRapido()
       const chamadas = simularSessao(perfil, null)
@@ -112,54 +119,41 @@ describe('F5.6 — Pedido de construção de dado externo (Validador/Preenchedor
       expect(within(dialogo).getByRole('textbox', { name: 'Campo ou cálculo' })).toHaveAttribute('aria-required', 'true')
       expect(within(dialogo).getByRole('textbox', { name: 'Observação para a TI' })).toBeInTheDocument()
       expect(within(dialogo).queryByLabelText('Identificador da consulta')).not.toBeInTheDocument()
+      expect(within(dialogo).getByText(AVISO_TAREFA)).toBeInTheDocument()
       expect(chamadas.some((c) => c.caminho === `${ROTA}/identificadores`)).toBe(false)
     },
   )
 
-  it.each<Perfil>(['validador', 'preenchedor'])(
-    '%s vê no formulário o aviso "Ao salvar, será aberta uma tarefa para a equipe de TI."',
-    async (perfil) => {
-      const user = usuarioRapido()
-      simularSessao(perfil, null)
-      const dialogo = await abrirCadastro(user)
+  it('validador cadastra: POST sem identificador → tarefa já criada no Bitrix (status "enviada", "id bitrix" "1051") → "Tarefa #1051 criada no Bitrix para a equipe de TI." com o título e a descrição', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao('validador', tarefaBitrixCriadaApi('[PED] Construir dado externo: Bonificações', '1051', DESCRICAO_TAREFA))
+    const dialogo = await abrirCadastro(user)
+    await preencher(user, dialogo)
 
-      expect(within(dialogo).getByText(AVISO_TAREFA)).toBeInTheDocument()
-    },
-  )
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
 
-  it.each<Perfil>(['validador', 'preenchedor'])(
-    '%s cadastra: POST sem identificador → tarefa já criada no Bitrix (status "enviada", "id bitrix" "1051") → "Tarefa #1051 criada no Bitrix para a equipe de TI." com o título e a descrição',
-    async (perfil) => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao(perfil, tarefaBitrixCriadaApi('[PED] Construir dado externo: Bonificações', '1051', DESCRICAO_TAREFA))
-      const dialogo = await abrirCadastro(user)
-      await preencher(user, dialogo)
+    const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
+    expect(screen.queryByRole('dialog', { name: 'Novo dado externo' })).not.toBeInTheDocument()
+    expect(within(resultado).getByText(fraseTarefaCriada(1051))).toBeInTheDocument()
+    expect(within(resultado).getByText('[PED] Construir dado externo: Bonificações')).toBeInTheDocument()
+    expect(within(resultado).getByText(DESCRICAO_TAREFA)).toBeInTheDocument()
+    expect(within(resultado).queryByText(FRASE_TAREFA_NA_FILA)).not.toBeInTheDocument()
+    expect(within(resultado).queryByText('Pedido de construção enviado à TI.')).not.toBeInTheDocument()
+    expect(within(resultado).queryByText(/Tarefa nº/)).not.toBeInTheDocument()
+    expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({
+      nome: 'Bonificações',
+      identificador: null,
+      'campo calculo': 'Soma das bonificações por filial.',
+      observacao: 'Prioridade alta.',
+    })
 
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-      const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
-      expect(screen.queryByRole('dialog', { name: 'Novo dado externo' })).not.toBeInTheDocument()
-      expect(within(resultado).getByText(fraseTarefaCriada(1051))).toBeInTheDocument()
-      expect(within(resultado).getByText('[PED] Construir dado externo: Bonificações')).toBeInTheDocument()
-      expect(within(resultado).getByText(DESCRICAO_TAREFA)).toBeInTheDocument()
-      expect(within(resultado).queryByText(FRASE_TAREFA_NA_FILA)).not.toBeInTheDocument()
-      expect(within(resultado).queryByText('Pedido de construção enviado à TI.')).not.toBeInTheDocument()
-      expect(within(resultado).queryByText(/Tarefa nº/)).not.toBeInTheDocument()
-      expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({
-        nome: 'Bonificações',
-        identificador: null,
-        'campo calculo': 'Soma das bonificações por filial.',
-        observacao: 'Prioridade alta.',
-      })
-
-      await user.click(within(resultado).getByRole('button', { name: 'Entendi' }))
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      const linha = (await screen.findByText('Bonificações')).closest('tr')!
-      expect(within(linha).getByText('Em construção (TI)')).toBeInTheDocument()
-      expect(within(linha).getByText('a definir pela TI')).toBeInTheDocument()
-      expect(within(linha).getByText('#1051')).toBeInTheDocument()
-    },
-  )
+    await user.click(within(resultado).getByRole('button', { name: 'Entendi' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const linha = (await screen.findByText('Bonificações')).closest('tr')!
+    expect(within(linha).getByText('Em construção (TI)')).toBeInTheDocument()
+    expect(within(linha).getByText('a definir pela TI')).toBeInTheDocument()
+    expect(within(linha).getByText('#1051')).toBeInTheDocument()
+  })
 
   it('tarefa na fila (status "aguardando_envio", "id bitrix" null): "Salvo. A tarefa para a TI será criada no Bitrix em instantes." com o título e a descrição, sem número; a linha mostra "Aguardando envio ao Bitrix"', async () => {
     const user = usuarioRapido()
@@ -180,129 +174,28 @@ describe('F5.6 — Pedido de construção de dado externo (Validador/Preenchedor
     expect(within(linha).getByText('Aguardando envio ao Bitrix')).toBeInTheDocument()
   })
 
-  it('status "enviada" sem número: usa a frase sem número ("em instantes")', async () => {
+  it('POST 2xx só com { mensagem } (sem dado nem tarefa): pedido enviado com o título "[PED] Construir dado externo: {nome}" montado com o nome digitado, sem alerta de erro nem a notificação do cadastro do Admin, e o novo dado aparece na lista recarregada', async () => {
     const user = usuarioRapido()
-    simularSessao('validador', { ...tarefaBitrixCriadaApi('[PED] Construir dado externo: Bonificações', null, DESCRICAO_TAREFA), status: 'enviada' })
+    const chamadas = simularSessao('preenchedor', null, () => respostaJson({ mensagem: 'dado externo cadastrado' }, 201))
     const dialogo = await abrirCadastro(user)
     await preencher(user, dialogo)
 
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
 
     const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
-    expect(within(resultado).getByText(FRASE_TAREFA_NA_FILA)).toBeInTheDocument()
-    expect(within(resultado).queryByText(/Tarefa #/)).not.toBeInTheDocument()
-  })
-
-  it('formato anterior da tarefa ("id" sem "id bitrix", status "enviada"): continua mostrando "Tarefa #{id} criada no Bitrix para a equipe de TI."', async () => {
-    const user = usuarioRapido()
-    simularSessao('validador', { id: 1051, status: 'enviada', titulo: '[PED] Construir dado externo: Bonificações', descricao: DESCRICAO_TAREFA })
-    const dialogo = await abrirCadastro(user)
-    await preencher(user, dialogo)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
-    expect(within(resultado).getByText(fraseTarefaCriada(1051))).toBeInTheDocument()
-  })
-
-  it('tarefa sem id e sem status: mostra o título e a frase sem número', async () => {
-    const user = usuarioRapido()
-    simularSessao('validador', { titulo: '[PED] Construir dado externo: Bonificações', descricao: DESCRICAO_TAREFA })
-    const dialogo = await abrirCadastro(user)
-    await preencher(user, dialogo)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
-    expect(within(resultado).getByText('[PED] Construir dado externo: Bonificações')).toBeInTheDocument()
-    expect(within(resultado).getByText(FRASE_TAREFA_NA_FILA)).toBeInTheDocument()
-    expect(within(resultado).queryByText(/Tarefa #/)).not.toBeInTheDocument()
-  })
-
-  it('API sem a tarefa na resposta: mostra o título "[PED] Construir dado externo: {nome}" montado com o nome do dado', async () => {
-    const user = usuarioRapido()
-    simularSessao('preenchedor', null)
-    const dialogo = await abrirCadastro(user)
-    await preencher(user, dialogo)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
+    expect(screen.queryByRole('dialog', { name: 'Novo dado externo' })).not.toBeInTheDocument()
     expect(within(resultado).getByText(FRASE_TAREFA_NA_FILA)).toBeInTheDocument()
     expect(within(resultado).getByText('[PED] Construir dado externo: Bonificações')).toBeInTheDocument()
-    expect(within(resultado).queryByText(/Tarefa #/)).not.toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText('Bonificações')).toBeInTheDocument())
-  })
-
-  it.each<Perfil>(['preenchedor', 'validador'])(
-    '%s: POST 2xx só com { mensagem: "dado externo cadastrado" } → pedido enviado com o título montado com o nome digitado, sem alerta de erro, e o novo dado aparece na lista recarregada',
-    async (perfil) => {
-      const user = usuarioRapido()
-      const chamadas = simularSessao(perfil, null, () => respostaJson({ mensagem: 'dado externo cadastrado' }, 201))
-      const dialogo = await abrirCadastro(user)
-      await preencher(user, dialogo)
-
-      await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-      const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
-      expect(screen.queryByRole('dialog', { name: 'Novo dado externo' })).not.toBeInTheDocument()
-      expect(within(resultado).getByText(FRASE_TAREFA_NA_FILA)).toBeInTheDocument()
-      expect(within(resultado).getByText('[PED] Construir dado externo: Bonificações')).toBeInTheDocument()
-      expect(within(resultado).queryByText(/Tarefa #/)).not.toBeInTheDocument()
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(posts(chamadas)).toHaveLength(1)
-      await waitFor(() => expect(getsLista(chamadas)).toHaveLength(2))
-
-      await user.click(within(resultado).getByRole('button', { name: 'Entendi' }))
-      const linha = (await screen.findByText('Bonificações')).closest('tr')!
-      expect(within(linha).getByText('Em construção (TI)')).toBeInTheDocument()
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-      expect(screen.queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
-    },
-  )
-
-  it('POST 2xx com { mensagem, tarefa } sem o dado (formato documentado): o pedido mostra o título, a descrição e a frase com o número da tarefa da resposta', async () => {
-    const user = usuarioRapido()
-    const tarefa = tarefaBitrixCriadaApi('Construção TI: Bonificações', '1051', DESCRICAO_TAREFA)
-    const chamadas = simularSessao('preenchedor', null, () => respostaJson({ mensagem: 'dado externo cadastrado', tarefa }, 201))
-    const dialogo = await abrirCadastro(user)
-    await preencher(user, dialogo)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
-    expect(within(resultado).getByText('Construção TI: Bonificações')).toBeInTheDocument()
-    expect(within(resultado).queryByText('[PED] Construir dado externo: Bonificações')).not.toBeInTheDocument()
-    expect(within(resultado).getByText(DESCRICAO_TAREFA)).toBeInTheDocument()
-    expect(within(resultado).getByText(fraseTarefaCriada(1051))).toBeInTheDocument()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    await waitFor(() => expect(getsLista(chamadas)).toHaveLength(2))
-  })
-
-  it('POST 2xx com tarefa fora do formato e sem o dado: o pedido usa o título montado com o nome digitado, sem erro', async () => {
-    const user = usuarioRapido()
-    simularSessao('validador', null, () => respostaJson({ mensagem: 'ok', tarefa: { id: 'x', codigo: 9 } }, 201))
-    const dialogo = await abrirCadastro(user)
-    await preencher(user, dialogo)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    const resultado = await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
-    expect(within(resultado).getByText('[PED] Construir dado externo: Bonificações')).toBeInTheDocument()
-    expect(within(resultado).getByText(FRASE_TAREFA_NA_FILA)).toBeInTheDocument()
     expect(within(resultado).queryByText(/Tarefa #/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('o pedido não mostra a notificação do cadastro do Admin', async () => {
-    const user = usuarioRapido()
-    simularSessao('validador', null)
-    const dialogo = await abrirCadastro(user)
-    await preencher(user, dialogo)
-
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    await screen.findByRole('dialog', { name: 'Pedido enviado à TI' })
     expect(screen.queryByText('Dado externo cadastrado.')).not.toBeInTheDocument()
+    expect(posts(chamadas)).toHaveLength(1)
+    await waitFor(() => expect(getsLista(chamadas)).toHaveLength(2))
+
+    await user.click(within(resultado).getByRole('button', { name: 'Entendi' }))
+    const linha = (await screen.findByText('Bonificações')).closest('tr')!
+    expect(within(linha).getByText('Em construção (TI)')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Resposta inválida do servidor.')).not.toBeInTheDocument()
   })
 })

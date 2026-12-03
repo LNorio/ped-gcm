@@ -10,21 +10,15 @@ const opcoesTipoValor = [
 ]
 
 describe('F1.6 — Componentes base: Select', () => {
-  it('associa o rótulo ao select (combobox)', () => {
+  it('associa o rótulo ao select (combobox) e, sem placeholder, renderiza só as opções informadas (valor e rótulo)', () => {
     render(<Select rotulo="Tipo de valor" opcoes={opcoesTipoValor} defaultValue="numeral" />)
 
     const select = screen.getByLabelText('Tipo de valor')
     expect(select.tagName).toBe('SELECT')
     expect(screen.getByRole('combobox', { name: 'Tipo de valor' })).toBe(select)
-  })
-
-  it('renderiza uma option por item com valor e rótulo', () => {
-    render(<Select rotulo="Tipo de valor" opcoes={opcoesTipoValor} defaultValue="numeral" />)
-
-    const select = screen.getByRole('combobox', { name: 'Tipo de valor' })
-    const opcoes = within(select).getAllByRole('option')
+    const opcoes = within(select).getAllByRole('option') as HTMLOptionElement[]
     expect(opcoes.map((opcao) => opcao.textContent)).toEqual(['Porcentagem', 'Numeral', 'Booleano'])
-    expect(opcoes.map((opcao) => (opcao as HTMLOptionElement).value)).toEqual(['porcentagem', 'numeral', 'booleano'])
+    expect(opcoes.map((opcao) => opcao.value)).toEqual(['porcentagem', 'numeral', 'booleano'])
   })
 
   it('exibe o placeholder como primeira opção desabilitada com valor vazio', () => {
@@ -36,15 +30,6 @@ describe('F1.6 — Componentes base: Select', () => {
     expect(primeira.value).toBe('')
     expect(primeira).toBeDisabled()
     expect(select).toHaveValue('')
-  })
-
-  it('sem placeholder, não acrescenta opção vazia: só as opções informadas', () => {
-    render(<Select rotulo="Tipo" opcoes={opcoesTipoValor} defaultValue="numeral" />)
-
-    const select = screen.getByRole('combobox', { name: 'Tipo' })
-    const opcoes = within(select).getAllByRole('option') as HTMLOptionElement[]
-    expect(opcoes).toHaveLength(3)
-    expect(opcoes.some((opcao) => opcao.value === '')).toBe(false)
   })
 
   it('chama onChange e atualiza o valor ao escolher uma opção', async () => {
@@ -67,21 +52,18 @@ describe('F1.6 — Componentes base: Select', () => {
     expect(select).toHaveAccessibleDescription('Selecione o tipo')
   })
 
-  it('opções podem ser desabilitadas individualmente', () => {
+  it('o select e as opções podem ser desabilitados', () => {
     render(
       <Select
         rotulo="Tipo"
         opcoes={[...opcoesTipoValor, { valor: 'x', rotulo: 'Indisponível', desabilitado: true }]}
+        disabled
         defaultValue="numeral"
       />,
     )
 
-    expect(screen.getByRole('option', { name: 'Indisponível' })).toBeDisabled()
-  })
-
-  it('pode ser desabilitado', () => {
-    render(<Select rotulo="Tipo" opcoes={opcoesTipoValor} disabled defaultValue="numeral" />)
-
     expect(screen.getByRole('combobox', { name: 'Tipo' })).toBeDisabled()
+    expect(screen.getByRole('option', { name: 'Indisponível' })).toBeDisabled()
+    expect(screen.getByRole('option', { name: 'Numeral' })).not.toHaveAttribute('disabled')
   })
 })

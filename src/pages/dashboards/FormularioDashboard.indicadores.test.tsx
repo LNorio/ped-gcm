@@ -20,6 +20,8 @@ const LISTAS: ListasFormularioDashboard = {
 }
 
 const SOMA_DIFERENTE = 'A soma dos pontos base dos indicadores deve ser exatamente igual à pontuação base máxima (100 pts). Total atual: 90 pts.'
+/** Erro que o envio do formulário vazio mostra; a ausência dele indica que não houve envio. */
+const ERRO_NOME = 'Informe o nome do dashboard.'
 const ERRO_PONTOS_COBERTURA = 'Informe os pontos base do indicador “Cobertura de visitas” neste dashboard.'
 
 describe('F7.6 — FormularioDashboard: indicadores com pontos base no formulário (RF-51, RF-52, RF-53, RN-15, protótipo dashModal)', () => {
@@ -134,5 +136,33 @@ describe('F7.6 — FormularioDashboard: indicadores com pontos base no formulár
     await escolherTipo(user, 'Colaboradores específicos')
 
     expect(pontos('Cobertura de visitas')).toHaveValue('40')
+  })
+
+  /**
+   * F1.18 — defeito do Enter (revisão de qualidade de 06/11/2026): Enter na busca "Buscar indicador" (SeletorBusca
+   * de "Indicadores vinculados") enviava o formulário (envio implícito). Enter na busca não envia: não chama
+   * onSalvar nem mostra os erros de validação do envio.
+   */
+  it('F1.18: Enter na busca "Buscar indicador", com texto ou vazia, não envia; depois, "Salvar e criar tarefa no Bitrix" continua enviando', async () => {
+    const user = usuarioRapido()
+    const { onSalvar } = renderizar()
+    const busca = () => within(grupo()).getByRole('searchbox', { name: 'Buscar indicador' })
+    await user.click(within(grupo()).getByRole('button', { name: 'Selecionar indicador' }))
+
+    await user.type(busca(), 'cobertura{Enter}')
+
+    expect(onSalvar).not.toHaveBeenCalled()
+    expect(screen.queryByText(ERRO_NOME)).not.toBeInTheDocument()
+    expect(busca()).toHaveValue('cobertura')
+
+    await user.clear(busca())
+    await user.keyboard('{Enter}')
+
+    expect(onSalvar).not.toHaveBeenCalled()
+    expect(screen.queryByText(ERRO_NOME)).not.toBeInTheDocument()
+
+    await user.click(enviar())
+
+    expect(screen.getByText(ERRO_NOME)).toBeInTheDocument()
   })
 })

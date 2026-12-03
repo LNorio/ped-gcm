@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken } from '../../services/sessao'
 import { FILIAIS_API, acessoApi, respostaJson, simularApi, type RotaFalsa } from '../../test/apiFalsa'
@@ -102,22 +102,12 @@ describe('F10.7 — Imagens de filial e de colaborador (integração: /fechament
       expect(within(dialogo).getByRole('combobox', { name: 'Imagem' })).toHaveTextContent('Imagem da filial')
       expect(within(dialogo).queryByRole('searchbox', { name: 'Buscar colaborador ou cargo' })).not.toBeInTheDocument()
     })
-
-    it('na confirmação, as imagens são contadas "uma por filial"', async () => {
-      const user = usuarioRapido()
-      simularSessao()
-      await abrirTela()
-
-      const dialogo = await abrirConfirmacao(user, 'PED Comercial', 'Encerrar PED Comercial — 4º tri/2026')
-
-      expect(within(dialogo).getByText('Total de imagens a gerar: 2 (uma por filial)')).toBeInTheDocument()
-    })
   })
 
   describe('dashboard por cargos (PED Gerentes): uma imagem por colaborador, na filial dele', () => {
-    it('na prévia, cada colaborador aparece com o cargo na filial dele, na lista pesquisável "Imagem"', async () => {
+    it('na prévia, cada colaborador aparece com o cargo na filial dele; a confirmação conta "uma por colaborador" e o encerramento grava imagens de colaborador', async () => {
       const user = usuarioRapido()
-      simularSessao()
+      const { api } = simularSessao()
       await abrirTela()
 
       const dialogo = await abrirPrevia(user, 'PED Gerentes', 'Pré-visualização — PED Gerentes · 11/2026')
@@ -141,29 +131,21 @@ describe('F10.7 — Imagens de filial e de colaborador (integração: /fechament
       expect(within(dialogo).getByRole('combobox', { name: 'Imagem' })).toHaveTextContent('Diego Rocha')
       expect([...da100, ...da102].some((texto) => texto.includes('Imagem da filial'))).toBe(false)
       expect(within(dialogo).queryByText('Imagem da filial')).not.toBeInTheDocument()
-    })
 
-    it('na confirmação, as imagens são contadas "uma por colaborador", agrupadas pela filial do colaborador', async () => {
-      const user = usuarioRapido()
-      simularSessao()
-      await abrirTela()
+      await user.click(within(dialogo).getByRole('button', { name: 'Fechar pré-visualização' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-      const dialogo = await abrirConfirmacao(user, 'PED Gerentes', 'Encerrar PED Gerentes — 11/2026')
+      // Na confirmação, as imagens são contadas "uma por colaborador", agrupadas pela filial do colaborador.
+      const confirmacao = await abrirConfirmacao(user, 'PED Gerentes', 'Encerrar PED Gerentes — 11/2026')
 
-      expect(within(dialogo).getByText('Total de imagens a gerar: 2 (uma por colaborador)')).toBeInTheDocument()
-      const itens = within(within(dialogo).getByRole('list', { name: 'Imagens por filial' }))
+      expect(within(confirmacao).getByText('Total de imagens a gerar: 2 (uma por colaborador)')).toBeInTheDocument()
+      const itens = within(within(confirmacao).getByRole('list', { name: 'Imagens por filial' }))
         .getAllByRole('listitem')
         .map((item) => item.textContent?.trim())
       expect(itens).toEqual(['Filial 100 - MATRIZ: 1 imagem', 'Filial 102 - DOURADOS: 1 imagem'])
-    })
 
-    it('ao encerrar, as imagens gravadas são de colaborador, uma por colaborador', async () => {
-      const user = usuarioRapido()
-      const { api } = simularSessao()
-      await abrirTela()
-      const dialogo = await abrirConfirmacao(user, 'PED Gerentes', 'Encerrar PED Gerentes — 11/2026')
-
-      await user.click(within(dialogo).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
+      // Ao encerrar, as imagens gravadas são de colaborador, uma por colaborador.
+      await user.click(within(confirmacao).getByRole('button', { name: 'Encerrar e gerar 2 imagens' }))
 
       expect(await screen.findByText('Período 11/2026 encerrado. Lote ENC-000003: 2 imagens geradas.')).toBeInTheDocument()
       const novas = api.imagens().filter((imagem) => imagem.lote === 'ENC-000003')

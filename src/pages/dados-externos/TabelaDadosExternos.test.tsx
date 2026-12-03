@@ -96,35 +96,21 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
   }
 
   describe('estrutura', () => {
-    it('tabela com legenda "Dados externos" e só as colunas Nome, Situação, Origem, Identificador, Cadastro e Ações, nesta ordem', () => {
+    it('tabela com legenda "Dados externos" e só as colunas Nome, Situação, Origem, Identificador, Cadastro e Ações, nesta ordem (Campo/cálculo, Referência, Coleta, Janela retroativa e Tipo de valor não são colunas); os dados na ordem recebida, com os detalhes recolhidos e sem botão de expandir (a expansão fica no menu de ações)', () => {
       renderizar()
 
       const cabecalhos = within(tabela()).getAllByRole('columnheader').map((c) => c.textContent)
       expect(cabecalhos).toEqual(COLUNAS)
-    })
-
-    it('Campo/cálculo, Referência, Coleta, Janela retroativa e Tipo de valor não são colunas da tabela', () => {
-      renderizar()
-
       for (const titulo of ['Campo/cálculo', 'Referência', 'Coleta', 'Janela retroativa', 'Tipo de valor']) {
         expect(within(tabela()).queryByRole('columnheader', { name: titulo })).not.toBeInTheDocument()
       }
       expect(within(linha('Faturamento líquido')).getAllByRole('cell')).toHaveLength(COLUNAS.length)
-    })
-
-    it('lista os dados na ordem recebida, com os detalhes recolhidos', () => {
-      renderizar()
 
       expect(linhasDeDados()).toHaveLength(NOMES_DADOS_EXTERNOS.length)
       for (const [indice, nome] of NOMES_DADOS_EXTERNOS.entries()) {
         expect(within(within(linhasDeDados()[indice]).getAllByRole('cell')[COL.nome]).getByText(nome)).toBeInTheDocument()
         expect(detalhesDe(nome)).toBeNull()
       }
-    })
-
-    it('não há botão de expandir da tabela (a expansão fica no menu de ações)', () => {
-      renderizar()
-
       expect(screen.queryByRole('button', { name: /^(Expandir|Recolher) detalhes$/ })).not.toBeInTheDocument()
     })
 
@@ -148,14 +134,30 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
   })
 
   describe('colunas', () => {
-    it('Nome mostra o nome e, abaixo, o tipo de apontamento', () => {
+    it('Nome com o tipo de apontamento abaixo; Origem com o rótulo do sistema; Identificador ou "a definir pela TI" quando é null; Cadastro com a data/hora formatada e "por {autor}"; Ações com o menu "Ações do dado externo {nome}" em todas as linhas', () => {
       renderizar()
 
       expect(within(celula('Faturamento líquido', COL.nome)).getByText('Comercial')).toBeInTheDocument()
       expect(within(celula('Prazo médio de recebimento', COL.nome)).getByText('Financeiro')).toBeInTheDocument()
+
+      expect(celula('Faturamento líquido', COL.origem)).toHaveTextContent('Senior ERP (Sapiens)')
+      expect(celula('Chamados atendidos no prazo', COL.origem)).toHaveTextContent('Outro sistema')
+
+      expect(celula('Faturamento líquido', COL.identificador)).toHaveTextContent('FATURAMENTO')
+      expect(celula('Devoluções de venda', COL.identificador)).toHaveTextContent('a definir pela TI')
+      expect(celula('Prazo médio de recebimento', COL.identificador)).toHaveTextContent('a definir pela TI')
+
+      const cadastro = celula('Faturamento líquido', COL.cadastro)
+      expect(within(cadastro).getByText('05/10/2026 09:00')).toBeInTheDocument()
+      expect(within(cadastro).getByText('por Maria Souza')).toBeInTheDocument()
+
+      for (const nome of NOMES_DADOS_EXTERNOS) {
+        const gatilho = within(celula(nome, COL.acoes)).getByRole('button', { name: rotuloAcoesDadoExterno(nome) })
+        expect(gatilho).toHaveAttribute('aria-haspopup', 'menu')
+      }
     })
 
-    it('Situação: Ativo (sucesso), Inativo (neutro) e "Em construção (TI)" (info)', () => {
+    it('Situação: Ativo (sucesso), Inativo (neutro) e "Em construção (TI)" (info); o número da tarefa enviada como "#{id}" e nada quando não há tarefa', () => {
       renderizar()
 
       expect(within(celula('Faturamento líquido', COL.situacao)).getByText('Ativo')).toHaveClass('etiqueta', 'etiqueta--sucesso')
@@ -164,10 +166,6 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
         'etiqueta',
         'etiqueta--info',
       )
-    })
-
-    it('Situação mostra o número da tarefa enviada como "#{id}" e nada quando não há tarefa', () => {
-      renderizar()
 
       expect(within(celula('Devoluções de venda', COL.situacao)).getByText('#1044')).toBeInTheDocument()
       expect(within(celula('Devoluções de venda', COL.situacao)).queryByText(/Tarefa nº/)).not.toBeInTheDocument()
@@ -178,12 +176,20 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
       expect(within(celula('Faturamento líquido', COL.situacao)).queryByText('Aguardando envio ao Bitrix')).not.toBeInTheDocument()
     })
 
-    it('tarefa enviada com o número em texto ("328440") aparece como "#328440"', () => {
-      renderizar({ dados: [...DADOS, paraDadoExterno(DADO_TAREFA_ENVIADA_API)] })
+    it('tarefa enviada com o número em texto ("328440") aparece como "#328440"; tarefa sem número (id null) mostra "Em construção (TI)" e "Aguardando envio ao Bitrix", sem número, e o restante da linha aparece', () => {
+      renderizar({ dados: [...DADOS, paraDadoExterno(DADO_TAREFA_ENVIADA_API), paraDadoExterno(DADO_TAREFA_SEM_NUMERO_API)] })
 
-      const situacao = celula('Comissões pagas', COL.situacao)
-      expect(within(situacao).getByText('#328440')).toBeInTheDocument()
-      expect(within(situacao).queryByText('Aguardando envio ao Bitrix')).not.toBeInTheDocument()
+      const enviada = celula('Comissões pagas', COL.situacao)
+      expect(within(enviada).getByText('#328440')).toBeInTheDocument()
+      expect(within(enviada).queryByText('Aguardando envio ao Bitrix')).not.toBeInTheDocument()
+
+      const semNumero = celula('Bonificações pagas', COL.situacao)
+      expect(within(semNumero).getByText('Em construção (TI)')).toBeInTheDocument()
+      expect(within(semNumero).getByText('Aguardando envio ao Bitrix')).toBeInTheDocument()
+      expect(within(semNumero).queryByText(/^#/)).not.toBeInTheDocument()
+      expect(within(semNumero).queryByText(/null/)).not.toBeInTheDocument()
+      expect(celula('Bonificações pagas', COL.origem)).toHaveTextContent('Senior HCM')
+      expect(celula('Bonificações pagas', COL.identificador)).toHaveTextContent('a definir pela TI')
     })
 
     it('tarefa com número e status "aguardando_envio": Situação mostra "Aguardando envio ao Bitrix" no lugar do número', () => {
@@ -201,25 +207,6 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
       expect(within(situacao).queryByText('#1044')).not.toBeInTheDocument()
     })
 
-    it('tarefa sem número (id null): Situação mostra "Em construção (TI)" e "Aguardando envio ao Bitrix", sem número; o restante da linha aparece', () => {
-      renderizar({ dados: [...DADOS, paraDadoExterno(DADO_TAREFA_SEM_NUMERO_API)] })
-
-      const situacao = celula('Bonificações pagas', COL.situacao)
-      expect(within(situacao).getByText('Em construção (TI)')).toBeInTheDocument()
-      expect(within(situacao).getByText('Aguardando envio ao Bitrix')).toBeInTheDocument()
-      expect(within(situacao).queryByText(/^#/)).not.toBeInTheDocument()
-      expect(within(situacao).queryByText(/null/)).not.toBeInTheDocument()
-      expect(celula('Bonificações pagas', COL.origem)).toHaveTextContent('Senior HCM')
-      expect(celula('Bonificações pagas', COL.identificador)).toHaveTextContent('a definir pela TI')
-    })
-
-    it('Origem mostra o rótulo do sistema de origem', () => {
-      renderizar()
-
-      expect(celula('Faturamento líquido', COL.origem)).toHaveTextContent('Senior ERP (Sapiens)')
-      expect(celula('Chamados atendidos no prazo', COL.origem)).toHaveTextContent('Outro sistema')
-    })
-
     it('Origem usa os rótulos de Senior HCM e Bitrix24', () => {
       renderizar({
         dados: [
@@ -232,30 +219,6 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
       expect(celula('Dado Bitrix', COL.origem)).toHaveTextContent('Bitrix24')
     })
 
-    it('Identificador mostra o identificador ou "a definir pela TI" quando é null', () => {
-      renderizar()
-
-      expect(celula('Faturamento líquido', COL.identificador)).toHaveTextContent('FATURAMENTO')
-      expect(celula('Devoluções de venda', COL.identificador)).toHaveTextContent('a definir pela TI')
-      expect(celula('Prazo médio de recebimento', COL.identificador)).toHaveTextContent('a definir pela TI')
-    })
-
-    it('Cadastro mostra a data/hora formatada e "por {autor}"', () => {
-      renderizar()
-
-      const cadastro = celula('Faturamento líquido', COL.cadastro)
-      expect(within(cadastro).getByText('05/10/2026 09:00')).toBeInTheDocument()
-      expect(within(cadastro).getByText('por Maria Souza')).toBeInTheDocument()
-    })
-
-    it('a coluna Ações tem o menu "Ações do dado externo {nome}" em todas as linhas', () => {
-      renderizar()
-
-      for (const nome of NOMES_DADOS_EXTERNOS) {
-        const gatilho = within(celula(nome, COL.acoes)).getByRole('button', { name: rotuloAcoesDadoExterno(nome) })
-        expect(gatilho).toHaveAttribute('aria-haspopup', 'menu')
-      }
-    })
   })
 
   describe('detalhes da linha ("Ver detalhes" no menu de ações)', () => {
@@ -309,13 +272,14 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
       expect(detalhesDe('Cobertura de clientes')).not.toBeNull()
     })
 
-    it('toda linha tem detalhes, inclusive sem comentários e sem situação alterada', async () => {
+    it('toda linha tem detalhes, inclusive sem comentários e sem situação alterada; Campo/cálculo mostra "—" quando vazio', async () => {
       const user = usuarioRapido()
       renderizar()
 
       const detalhes = await verDetalhes(user, 'Faturamento líquido')
 
       expect(valorDetalhe(detalhes, 'Tipo de valor')).toHaveTextContent('Numeral')
+      expect(valorDetalhe(detalhes, 'Campo/cálculo')).toHaveTextContent(/^—$/)
       expect(within(detalhes).queryByText(/^Comentários:/)).not.toBeInTheDocument()
       expect(within(detalhes).queryByText(/^Situação alterada em/)).not.toBeInTheDocument()
     })
@@ -333,15 +297,6 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
       expect(valorDetalhe(detalhes, 'Coleta')).toHaveTextContent('Diária')
       expect(valorDetalhe(detalhes, 'Janela retroativa')).toHaveTextContent('Somente o mês')
       expect(valorDetalhe(detalhes, 'Tipo de valor')).toHaveTextContent('Numeral')
-    })
-
-    it('Campo/cálculo mostra "—" quando vazio', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      const detalhes = await verDetalhes(user, 'Faturamento líquido')
-
-      expect(valorDetalhe(detalhes, 'Campo/cálculo')).toHaveTextContent(/^—$/)
     })
 
     it('Referência mostra Filial, Colaborador ou Zona de venda', async () => {
@@ -381,74 +336,33 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
       expect(valorDetalhe(await verDetalhes(user, 'Chamados atendidos no prazo'), 'Janela retroativa')).toHaveTextContent(/^—$/)
     })
 
-    it('Tipo de valor mostra o rótulo (Numeral, Porcentagem)', async () => {
+    it('dado com comentários mostra também "Comentários: {texto}" e dado com situação alterada mostra "Situação alterada em {data hora} por {nome}" (RNF-01); Tipo de valor com o rótulo (Porcentagem)', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      expect(valorDetalhe(await verDetalhes(user, 'Faturamento líquido'), 'Tipo de valor')).toHaveTextContent('Numeral')
-      expect(valorDetalhe(await verDetalhes(user, 'Cobertura de clientes'), 'Tipo de valor')).toHaveTextContent('Porcentagem')
-    })
+      const chamados = await verDetalhes(user, 'Chamados atendidos no prazo')
+      expect(within(chamados).getByText('Comentários: Sistema GLPI, relatório de SLA mensal.')).toBeInTheDocument()
+      expect(valorDetalhe(chamados, 'Tipo de valor')).toHaveTextContent('Porcentagem')
 
-    it('dado com comentários: os detalhes mostram também "Comentários: {texto}" (RNF-01)', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      const detalhes = await verDetalhes(user, 'Chamados atendidos no prazo')
-
-      expect(within(detalhes).getByText('Comentários: Sistema GLPI, relatório de SLA mensal.')).toBeInTheDocument()
-      expect(valorDetalhe(detalhes, 'Tipo de valor')).toHaveTextContent('Porcentagem')
-    })
-
-    it('dado com situação alterada: os detalhes mostram também "Situação alterada em {data hora} por {nome}" (RNF-01)', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      const detalhes = await verDetalhes(user, 'Cobertura de clientes')
-
-      expect(within(detalhes).getByText('Situação alterada em 20/10/2026 11:05 por Ana Costa')).toBeInTheDocument()
-      expect(valorDetalhe(detalhes, 'Referência')).toHaveTextContent('Filial')
+      const cobertura = await verDetalhes(user, 'Cobertura de clientes')
+      expect(within(cobertura).getByText('Situação alterada em 20/10/2026 11:05 por Ana Costa')).toBeInTheDocument()
+      expect(valorDetalhe(cobertura, 'Referência')).toHaveTextContent('Filial')
+      expect(valorDetalhe(cobertura, 'Tipo de valor')).toHaveTextContent('Porcentagem')
     })
   })
 
   describe('menu de ações por linha', () => {
-    it('dado em construção (todas as permissões): Ver detalhes, Concluir construção e Excluir, nesta ordem', async () => {
+    it('com todas as permissões: em construção Ver detalhes, Concluir construção e Excluir; ativo Ver detalhes, Desativar e Excluir; inativo Ver detalhes, Ativar e Excluir, nesta ordem; "Excluir" é o item de perigo e os demais não', async () => {
       const user = usuarioRapido()
       renderizar()
 
-      expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno('Devoluções de venda'))).toEqual([
-        'Ver detalhes',
-        'Concluir construção',
-        'Excluir',
-      ])
-      expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno('Prazo médio de recebimento'))).toEqual([
-        'Ver detalhes',
-        'Concluir construção',
-        'Excluir',
-      ])
-    })
-
-    it('dado ativo: Ver detalhes, Desativar e Excluir; inativo: Ver detalhes, Ativar e Excluir (sem Concluir construção)', async () => {
-      const user = usuarioRapido()
-      renderizar()
-
-      expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno('Faturamento líquido'))).toEqual([
-        'Ver detalhes',
-        'Desativar',
-        'Excluir',
-      ])
-      expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno('Cobertura de clientes'))).toEqual([
-        'Ver detalhes',
-        'Ativar',
-        'Excluir',
-      ])
-    })
-
-    it('"Excluir" é o item de perigo; os demais não', async () => {
-      const user = usuarioRapido()
-      renderizar()
+      for (const nome of ['Devoluções de venda', 'Prazo médio de recebimento']) {
+        expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno(nome))).toEqual(['Ver detalhes', 'Concluir construção', 'Excluir'])
+      }
+      expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno('Faturamento líquido'))).toEqual(['Ver detalhes', 'Desativar', 'Excluir'])
+      expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno('Cobertura de clientes'))).toEqual(['Ver detalhes', 'Ativar', 'Excluir'])
 
       const menu = await abrirMenuAcoes(user, rotuloAcoesDadoExterno('Faturamento líquido'))
-
       expect(within(menu).getByRole('menuitem', { name: 'Excluir' })).toHaveClass('menu-acoes__item--perigo')
       expect(within(menu).getByRole('menuitem', { name: 'Desativar' })).not.toHaveClass('menu-acoes__item--perigo')
       expect(within(menu).getByRole('menuitem', { name: 'Ver detalhes' })).not.toHaveClass('menu-acoes__item--perigo')
@@ -461,9 +375,15 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
       expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno('Devoluções de venda'))).toEqual(['Ver detalhes', 'Excluir'])
     })
 
-    it('"Concluir construção" chama onConcluir com o dado da linha', async () => {
+    it('"Ver detalhes" não chama nenhum callback; "Concluir construção" chama onConcluir com o dado da linha e fecha o menu', async () => {
       const user = usuarioRapido()
       const { onConcluir, onAlterarSituacao, onExcluir } = renderizar()
+
+      await verDetalhes(user, 'Devoluções de venda')
+
+      expect(onConcluir).not.toHaveBeenCalled()
+      expect(onAlterarSituacao).not.toHaveBeenCalled()
+      expect(onExcluir).not.toHaveBeenCalled()
 
       await escolherAcao(user, rotuloAcoesDadoExterno('Devoluções de venda'), 'Concluir construção')
 
@@ -531,17 +451,6 @@ describe('F5.2 — TabelaDadosExternos (listagem de dados externos — RF-23)', 
       for (const nome of ['Faturamento líquido', 'Prazo médio de recebimento', 'Chamados atendidos no prazo']) {
         expect(await itensDoMenuAcoes(user, rotuloAcoesDadoExterno(nome), celula(nome, COL.acoes))).toEqual(['Ver detalhes'])
       }
-    })
-
-    it('"Ver detalhes" não chama nenhum callback', async () => {
-      const user = usuarioRapido()
-      const { onConcluir, onAlterarSituacao, onExcluir } = renderizar()
-
-      await verDetalhes(user, 'Devoluções de venda')
-
-      expect(onConcluir).not.toHaveBeenCalled()
-      expect(onAlterarSituacao).not.toHaveBeenCalled()
-      expect(onExcluir).not.toHaveBeenCalled()
     })
   })
 })

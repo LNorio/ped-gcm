@@ -129,29 +129,36 @@ describe('F5.17 — Alerta de integração pendente (integração: /dados-extern
   }
 
   describe('aviso no topo da lista e sinal na aba', () => {
-    it('Admin: consulta os pendentes ao carregar (com o token) e mostra "2 dados externos com integração pendente (TI)." com "Ver pendentes"', async () => {
+    /*
+     * A quantidade vem da API (não da contagem da lista): coberto no serviço
+     * (dadosExternosService.pendentes.test.ts). O singular "1 dado externo…" aparece depois de salvar um
+     * pendente, em "atualização depois de salvar a integração".
+     */
+    it('Admin: consulta os pendentes ao carregar (com o token), mostra "2 dados externos com integração pendente (TI)." e a etiqueta só nas linhas pendentes; "Ver pendentes" aplica o filtro "Integração pendente (TI)" (situacao=integracao_pendente) e mostra só os pendentes', async () => {
+      const user = usuarioRapido()
       const chamadas = simular()
       await abrirTela()
 
       const aviso = await screen.findByText(AVISO_DOIS)
       expect(aviso.closest('[role="note"]')).not.toBeNull()
-      expect(screen.getByRole('button', { name: 'Ver pendentes' })).toBeInTheDocument()
       expect(pendentesGets(chamadas)).toHaveLength(1)
       expect(cabecalhoDaChamada(pendentesGets(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
-    })
+      expect(within(linha('Cobertura de clientes')).getByText(ETIQUETA)).toBeInTheDocument()
+      expect(within(linha('Chamados atendidos no prazo')).getByText(ETIQUETA)).toBeInTheDocument()
+      for (const nome of ['Faturamento líquido', 'Devoluções de venda', 'Prazo médio de recebimento', 'Volume de vendas']) {
+        expect(within(linha(nome)).queryByText(ETIQUETA)).not.toBeInTheDocument()
+      }
 
-    it('com 1 pendente, o texto fica no singular: "1 dado externo com integração pendente (TI)."', async () => {
-      simular({ aoListarPendentes: () => respostaJson({ quantidade: 1, dados: [{ id: 2, nome: 'Cobertura de clientes', identificador: 'COBERTURA', situacao: 'inativo' }] }) })
-      await abrirTela()
+      await user.click(screen.getByRole('button', { name: 'Ver pendentes' }))
 
-      expect(await screen.findByText(AVISO_UM)).toBeInTheDocument()
-    })
-
-    it('o aviso usa a quantidade informada pela API', async () => {
-      simular({ aoListarPendentes: () => respostaJson({ quantidade: 11, dados: [] }) })
-      await abrirTela()
-
-      expect(await screen.findByText('11 dados externos com integração pendente (TI).')).toBeInTheDocument()
+      await waitFor(() => expect(listaGets(chamadas).at(-1)?.url.searchParams.get('situacao')).toBe('integracao_pendente'))
+      await waitFor(() => expect(within(tabela()).queryByText('Faturamento líquido')).not.toBeInTheDocument())
+      expect(within(tabela()).getByText('Cobertura de clientes')).toBeInTheDocument()
+      expect(within(tabela()).getByText('Chamados atendidos no prazo')).toBeInTheDocument()
+      const opcao = within(screen.getByRole('listbox', { name: 'Situação' }))
+        .getAllByRole('option')
+        .find((o) => within(o).queryByText(ETIQUETA) !== null)!
+      expect(opcao).toHaveAttribute('aria-selected', 'true')
     })
 
     it('com pendentes, a aba "Dados Externos" do menu ganha o marcador "Com alertas", que permanece ao mudar de aba', async () => {
@@ -187,36 +194,8 @@ describe('F5.17 — Alerta de integração pendente (integração: /dados-extern
     })
   })
 
-  it('"Ver pendentes" aplica o filtro "Integração pendente (TI)": consulta com situacao=integracao_pendente e mostra só os pendentes', async () => {
-    const user = usuarioRapido()
-    const chamadas = simular()
-    await abrirTela()
-
-    await user.click(await screen.findByRole('button', { name: 'Ver pendentes' }))
-
-    await waitFor(() => expect(listaGets(chamadas).at(-1)?.url.searchParams.get('situacao')).toBe('integracao_pendente'))
-    await waitFor(() => expect(within(tabela()).queryByText('Faturamento líquido')).not.toBeInTheDocument())
-    expect(within(tabela()).getByText('Cobertura de clientes')).toBeInTheDocument()
-    expect(within(tabela()).getByText('Chamados atendidos no prazo')).toBeInTheDocument()
-    const opcao = within(screen.getByRole('listbox', { name: 'Situação' }))
-      .getAllByRole('option')
-      .find((o) => within(o).queryByText(ETIQUETA) !== null)!
-    expect(opcao).toHaveAttribute('aria-selected', 'true')
-  })
-
-  it('etiqueta "Integração pendente (TI)" só nas linhas pendentes', async () => {
-    simular()
-    await abrirTela()
-
-    expect(within(linha('Cobertura de clientes')).getByText(ETIQUETA)).toBeInTheDocument()
-    expect(within(linha('Chamados atendidos no prazo')).getByText(ETIQUETA)).toBeInTheDocument()
-    for (const nome of ['Faturamento líquido', 'Devoluções de venda', 'Prazo médio de recebimento', 'Volume de vendas']) {
-      expect(within(linha(nome)).queryByText(ETIQUETA)).not.toBeInTheDocument()
-    }
-  })
-
   describe('atualização depois de salvar a integração', () => {
-    it('salvar a integração de um pendente consulta os pendentes de novo: o aviso passa a "1 dado externo ..."', async () => {
+    it('salvar a integração de um pendente consulta os pendentes de novo: o aviso passa ao singular "1 dado externo…" e a etiqueta sai da linha', async () => {
       const user = usuarioRapido()
       const chamadas = simular()
       await abrirTela()
@@ -229,14 +208,14 @@ describe('F5.17 — Alerta de integração pendente (integração: /dados-extern
       expect(within(linha('Chamados atendidos no prazo')).queryByText(ETIQUETA)).not.toBeInTheDocument()
     })
 
-    it('salvar o último pendente faz o aviso e o marcador da aba sumirem', async () => {
+    it('salvar a integração do último pendente faz o aviso e o marcador da aba sumirem', async () => {
       const user = usuarioRapido()
-      simular()
+      // Só "Cobertura de clientes" (id 2) pendente: "Chamados atendidos no prazo" (id 5) já tem a integração.
+      simular({ lista: dadosExternosAdminApi().map((d) => (d.id === 5 ? { ...d, 'integracao pendente': false } : d)) })
       await abrirTela()
-      await screen.findByText(AVISO_DOIS)
-
-      await preencherIntegracao(user, 'Chamados atendidos no prazo')
       await screen.findByText(AVISO_UM)
+      await waitFor(() => expect(marcador()).not.toBeNull())
+
       await preencherIntegracao(user, 'Cobertura de clientes')
 
       await waitFor(() => expect(screen.queryByText(/com integração pendente \(TI\)\./)).not.toBeInTheDocument())
@@ -264,7 +243,8 @@ describe('F5.17 — Alerta de integração pendente (integração: /dados-extern
     })
   })
 
-  describe.each(['validador', 'preenchedor'] as const)('%s', (perfil) => {
+  // A permissão por perfil (só o Admin) está em permissoes.integracao.test.ts; aqui, um perfil não Admin na tela.
+  describe.each(['validador'] as const)('%s', (perfil) => {
     it('não consulta os pendentes, não vê o aviso nem o marcador e não tem a opção "Integração pendente (TI)" no filtro', async () => {
       const chamadas = simular({ perfil })
       await abrirTela()

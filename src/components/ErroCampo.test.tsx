@@ -3,18 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { ErroCampo } from './ErroCampo'
 
 describe('F1.6 — Componentes base: ErroCampo', () => {
-  it('exibe a mensagem de erro anunciada como alerta', () => {
-    render(<ErroCampo mensagem="Informe o nome" />)
+  it('exibe a mensagem de erro anunciada como alerta, com o id informado (para aria-describedby)', () => {
+    render(<ErroCampo id="erro-nome" mensagem="Informe o nome" />)
 
     const erro = screen.getByRole('alert')
     expect(erro).toHaveTextContent('Informe o nome')
     expect(erro).toHaveClass('erro-campo')
-  })
-
-  it('usa o id informado para poder ser referenciado por aria-describedby', () => {
-    render(<ErroCampo id="erro-nome" mensagem="Informe o nome" />)
-
-    expect(screen.getByRole('alert')).toHaveAttribute('id', 'erro-nome')
+    expect(erro).toHaveAttribute('id', 'erro-nome')
   })
 
   it('não renderiza nada quando a mensagem está vazia, nula ou indefinida', () => {

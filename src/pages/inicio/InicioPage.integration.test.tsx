@@ -9,12 +9,36 @@
  *
  * A rota é carregada sob demanda: os testes esperam a tela com `findBy*`/`waitFor` (timeout padrão do
  * projeto, `src/test/setup.ts`), sem depender de tempos curtos.
+ *
+ * `?filial=` para todos os perfis, dentro do escopo — D6 da resposta do back-end de 25/11/2026
+ * (`docs/backend/FRONT-resposta-verificacao-swagger-2026-11-25.md`): todos os perfis podem pedir uma filial
+ * dentro do próprio escopo (Admin e Validador: todas; os demais: a própria mais a abrangência). O front não
+ * restringe o envio por perfil: a filial do cabeçalho vai em `?filial={código}`; "Todas as filiais" (ou
+ * nenhuma filial) não envia o parâmetro. Os dois `403` do escopo aparecem como a mensagem da API em
+ * `role="alert"`, com "Tentar novamente" ("voce nao tem acesso a esta filial" e "usuario sem filial definida").
  */
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { limparToken, obterToken } from '../../services/sessao'
-import { cabecalhoDaChamada, respostaErro, respostaJson, simularApi, type ChamadaRegistrada } from '../../test/apiFalsa'
-import { MENSAGEM_FILIAL_INEXISTENTE, adiado, inicioAdminApi, rotasDoInicio } from '../../test/inicioFalsos'
+import {
+  FILIAIS_API,
+  acessoApi,
+  cabecalhoDaChamada,
+  respostaErro,
+  respostaJson,
+  simularApi,
+  type ChamadaRegistrada,
+} from '../../test/apiFalsa'
+import {
+  MENSAGEM_FILIAL_FORA_DO_ESCOPO,
+  MENSAGEM_FILIAL_INEXISTENTE,
+  MENSAGEM_SEM_FILIAL_DEFINIDA,
+  adiado,
+  inicioAdminApi,
+  inicioPreenchedorApi,
+  inicioValidadorApi,
+  rotasDoInicio,
+} from '../../test/inicioFalsos'
 import { renderizarApp } from '../../test/renderizarApp'
 import { usuarioRapido } from '../../test/usuario'
 
@@ -40,14 +64,20 @@ describe('F11.1 — Tela Início (integração: GET /api/ped/inicio pela filial 
 
   const getsInicio = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)
   const seletorFilial = () => within(screen.getByRole('banner')).getByRole('combobox', { name: 'Filial' })
+  const parametros = (chamada: ChamadaRegistrada) => [...chamada.url.searchParams.entries()]
 
   async function abrirInicio() {
     renderizarApp('/')
     return await screen.findByRole('heading', { level: 1, name: 'Início' })
   }
 
-  describe('Admin', () => {
-    it('com "Todas as filiais": título "Início" e um único GET /api/ped/inicio sem filial, com o Bearer', async () => {
+  /** Preenchedor com abrangência: a própria filial (101) e a 102. */
+  const acessoPreenchedorComAbrangencia = () =>
+    acessoApi({ perfil: 'preenchedor', 'todas as filiais': false, filiais: [FILIAIS_API[1], FILIAIS_API[2]] })
+
+  describe('filial do cabeçalho por perfil', () => {
+    it('Admin: um GET sem filial com o Bearer; a 101 consulta ?filial=101, "Todas" volta sem filial e a 102 recusada (404) mostra a mensagem e "Tentar novamente"', async () => {
+      const user = usuarioRapido()
       const chamadas = simularApi(fetchFalso, rotasDoInicio('admin'))
 
       await abrirInicio()
@@ -58,59 +88,73 @@ describe('F11.1 — Tela Início (integração: GET /api/ped/inicio pela filial 
       expect(getsInicio(chamadas)[0].url.search).toBe('')
       expect(cabecalhoDaChamada(getsInicio(chamadas)[0], 'Authorization')).toBe('Bearer token-salvo')
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    })
-
-    it('escolher a filial 101 no cabeçalho consulta de novo com ?filial=101; voltar a "Todas" consulta sem filial', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularApi(fetchFalso, rotasDoInicio('admin'))
-      await abrirInicio()
-      await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(1))
 
       await user.selectOptions(seletorFilial(), '101')
-
       await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(2))
-      expect([...getsInicio(chamadas)[1].url.searchParams.entries()]).toEqual([['filial', '101']])
+      expect(parametros(getsInicio(chamadas)[1])).toEqual([['filial', '101']])
 
       await user.selectOptions(seletorFilial(), 'todas')
-
       await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(3))
       expect(getsInicio(chamadas)[2].url.search).toBe('')
-    })
-
-    it('filial recusada pela API (404): mostra a mensagem da API e "Tentar novamente", mantendo o título', async () => {
-      const user = usuarioRapido()
-      const chamadas = simularApi(fetchFalso, rotasDoInicio('admin'))
-      await abrirInicio()
-      await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(1))
 
       await user.selectOptions(seletorFilial(), '102')
-
       expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_FILIAL_INEXISTENTE)
       expect(getsInicio(chamadas).at(-1)!.url.searchParams.get('filial')).toBe('102')
       expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
     })
-  })
 
-  describe('Validador', () => {
-    it('com "Todas as filiais" (A-03): um GET /api/ped/inicio sem filial', async () => {
-      const chamadas = simularApi(fetchFalso, rotasDoInicio('validador'))
-
+    it('Validador com "Todas as filiais" (A-03): GET sem filial; a filial escolhida vai em ?filial= e a API responde pelo escopo', async () => {
+      const user = usuarioRapido()
+      const chamadas = simularApi(fetchFalso, { ...rotasDoInicio('validador'), [`GET ${ROTA}`]: () => respostaJson(inicioValidadorApi()) })
       await abrirInicio()
-
       await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(1))
       expect(getsInicio(chamadas)[0].url.search).toBe('')
-    })
-  })
 
-  describe('Preenchedor', () => {
-    it('consulta com a própria filial do cabeçalho (?filial=101)', async () => {
-      const chamadas = simularApi(fetchFalso, rotasDoInicio('preenchedor'))
+      await user.selectOptions(seletorFilial(), '101')
+      await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(2))
+      expect(parametros(getsInicio(chamadas)[1])).toEqual([['filial', '101']])
+
+      await user.selectOptions(seletorFilial(), '102')
+      await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(3))
+      expect(getsInicio(chamadas)[2].url.searchParams.get('filial')).toBe('102')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('Preenchedor com abrangência: começa com a própria filial (?filial=101); a 102 vai em ?filial=102 e o 403 fora do escopo mostra a mensagem e "Tentar novamente"', async () => {
+      const user = usuarioRapido()
+      const chamadas = simularApi(fetchFalso, {
+        ...rotasDoInicio('preenchedor'),
+        'GET /api/ped/acesso': () => respostaJson(acessoPreenchedorComAbrangencia()),
+        [`GET ${ROTA}`]: (_init, url) =>
+          url.searchParams.get('filial') === '102'
+            ? respostaErro(403, MENSAGEM_FILIAL_FORA_DO_ESCOPO)
+            : respostaJson(inicioPreenchedorApi()),
+      })
+      await abrirInicio()
+      await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(1))
+      expect(parametros(getsInicio(chamadas)[0])).toEqual([['filial', '101']])
+
+      await user.selectOptions(seletorFilial(), '102')
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_FILIAL_FORA_DO_ESCOPO)
+      expect(parametros(getsInicio(chamadas).at(-1)!)).toEqual([['filial', '102']])
+      expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
+    })
+
+    it('sem filial e sem abrangência (403 "usuario sem filial definida"): consulta sem ?filial e mostra a mensagem da API', async () => {
+      const chamadas = simularApi(fetchFalso, {
+        ...rotasDoInicio('preenchedor'),
+        'GET /api/ped/acesso': () => respostaJson(acessoApi({ perfil: 'preenchedor', 'todas as filiais': false, filiais: [] })),
+        [`GET ${ROTA}`]: () => respostaErro(403, MENSAGEM_SEM_FILIAL_DEFINIDA),
+      })
 
       await abrirInicio()
 
-      await waitFor(() => expect(getsInicio(chamadas)).toHaveLength(1))
-      expect([...getsInicio(chamadas)[0].url.searchParams.entries()]).toEqual([['filial', '101']])
+      expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGEM_SEM_FILIAL_DEFINIDA)
+      expect(getsInicio(chamadas)[0].url.search).toBe('')
+      expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
     })
   })
 

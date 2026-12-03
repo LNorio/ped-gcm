@@ -65,7 +65,7 @@ describe('F8.2 — Aba Faixas (integração: /faixas com Admin, Validador e Pree
       .getAllByRole('button', { name: /^Ações da tabela de faixas / })
       .map((botao) => botao.getAttribute('aria-label')?.replace('Ações da tabela de faixas ', ''))
 
-  it('Admin com "Todas as filiais": título "Faixas", GET /api/ped/faixas sem filial, só com situacao=ativas (filtro padrão — F8.7), com o Bearer, e todas as tabelas', async () => {
+  it('Admin com "Todas as filiais": título "Faixas", GET sem filial só com situacao=ativas e o Bearer, todas as tabelas e "Nova tabela de faixas"', async () => {
     const chamadas = simularSessao('admin')
 
     const tabela = await abrirTela()
@@ -79,9 +79,27 @@ describe('F8.2 — Aba Faixas (integração: /faixas com Admin, Validador e Pree
     const comercial = within(tabela).getByRole('button', { name: rotuloAcoesTabelaFaixas('PED Comercial · Filial 101') }).closest('tr')!
     expect(within(comercial).getByText('v2')).toBeInTheDocument()
     expect(within(comercial).getByText('20/10/2026 15:30 por Ana Costa')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nova tabela de faixas' })).toBeInTheDocument()
   })
 
-  it('escolher uma filial no cabeçalho consulta GET ?filial={código} e mostra só as tabelas dela; voltar a "Todas" consulta sem filial (mantendo situacao=ativas)', async () => {
+  it('Admin com "Todas as filiais": menu completo; "Ver faixas" em reais e % (pt-BR)', async () => {
+    const user = usuarioRapido()
+    simularSessao('admin')
+    await abrirTela()
+
+    expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas('PED Gerentes · Filial 100'))).toEqual(MENU_COMPLETO)
+
+    await escolherAcao(user, rotuloAcoesTabelaFaixas('PED Comercial · Filial 101'), 'Ver faixas')
+
+    const faixas = screen.getByRole('table', { name: 'Faixas vigentes de PED Comercial · Filial 101' })
+    expect(within(faixas).getAllByRole('row').slice(1).map((l) => within(l).getAllByRole('cell').map((c) => c.textContent))).toEqual([
+      [formatarMoeda(0), formatarMoeda(1000), formatarPercentual(0)],
+      [formatarMoeda(1000.01), formatarMoeda(2000), formatarPercentual(1.5)],
+      [formatarMoeda(2000.01), formatarMoeda(5000), formatarPercentual(3)],
+    ])
+  })
+
+  it('Admin com "Todas as filiais": filial no cabeçalho filtra (?filial) e "Todas" volta', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao('admin')
     await abrirTela()
@@ -101,33 +119,13 @@ describe('F8.2 — Aba Faixas (integração: /faixas com Admin, Validador e Pree
     await waitFor(() => expect(nomesNaTabela(screen.getByRole('table', { name: 'Tabelas de faixas' }))).toHaveLength(4))
   })
 
-  it('"Ver faixas" mostra as linhas De/Até em reais e a Alíquota em %, no padrão pt-BR', async () => {
+  it('Validador vê a aba "Faixas" ativa, todas as filiais, "Nova tabela de faixas" e o mesmo menu (P-04); em outra filial a consulta envia ?filial e o 403 da API (A-04) aparece na tela', async () => {
     const user = usuarioRapido()
-    simularSessao('admin')
-    await abrirTela()
-
-    await escolherAcao(user, rotuloAcoesTabelaFaixas('PED Comercial · Filial 101'), 'Ver faixas')
-
-    const faixas = screen.getByRole('table', { name: 'Faixas vigentes de PED Comercial · Filial 101' })
-    expect(within(faixas).getAllByRole('row').slice(1).map((l) => within(l).getAllByRole('cell').map((c) => c.textContent))).toEqual([
-      [formatarMoeda(0), formatarMoeda(1000), formatarPercentual(0)],
-      [formatarMoeda(1000.01), formatarMoeda(2000), formatarPercentual(1.5)],
-      [formatarMoeda(2000.01), formatarMoeda(5000), formatarPercentual(3)],
-    ])
-  })
-
-  it('Admin vê "Nova tabela de faixas" e o menu completo em cada tabela', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin')
-    await abrirTela()
-
-    expect(screen.getByRole('button', { name: 'Nova tabela de faixas' })).toBeInTheDocument()
-    expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas('PED Gerentes · Filial 100'))).toEqual(MENU_COMPLETO)
-  })
-
-  it('Validador vê a aba "Faixas" ativa, todas as filiais, "Nova tabela de faixas" e o mesmo menu (documento prevalece — P-04)', async () => {
-    const user = usuarioRapido()
-    simularSessao('validador')
+    const listarFaixas = criarApiFaixasFalsa().rotas[`GET ${ROTA}`]
+    const chamadas = simularSessao('validador', {
+      [`GET ${ROTA}`]: (init, url) =>
+        url.searchParams.get('filial') === '102' ? respostaErro(403, 'Acesso negado às faixas desta filial.') : listarFaixas(init, url),
+    })
 
     const tabela = await abrirTela()
 
@@ -136,17 +134,6 @@ describe('F8.2 — Aba Faixas (integração: /faixas com Admin, Validador e Pree
     expect(nomesNaTabela(tabela)).toEqual([...NOMES_TABELAS_FAIXAS])
     expect(screen.getByRole('button', { name: 'Nova tabela de faixas' })).toBeInTheDocument()
     expect(await itensDoMenuAcoes(user, rotuloAcoesTabelaFaixas('PED Comercial · Filial 102'))).toEqual(MENU_COMPLETO)
-  })
-
-  it('Validador em outra filial: a consulta envia ?filial e, se a API recusar (403 — A-04), a tela mostra a mensagem da API', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao('validador', {
-      [`GET ${ROTA}`]: (_init, url) =>
-        url.searchParams.get('filial') === '102'
-          ? respostaErro(403, 'Acesso negado às faixas desta filial.')
-          : respostaJson([]),
-    })
-    await abrirTela()
 
     await user.selectOptions(seletorFilial(), '102')
 
@@ -155,28 +142,7 @@ describe('F8.2 — Aba Faixas (integração: /faixas com Admin, Validador e Pree
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument()
   })
 
-  it('sem tabelas: "Nenhuma tabela de faixas cadastrada." com "Todas as filiais" e "Nenhuma tabela de faixas para a filial {código}." com uma filial', async () => {
-    const user = usuarioRapido()
-    simularSessao('admin', { [`GET ${ROTA}`]: () => respostaJson([]) })
-    renderizarApp('/faixas')
-
-    expect(await screen.findByText('Nenhuma tabela de faixas cadastrada.')).toBeInTheDocument()
-
-    await user.selectOptions(seletorFilial(), '102')
-
-    expect(await screen.findByText('Nenhuma tabela de faixas para a filial 102.')).toBeInTheDocument()
-  })
-
-  it('Preenchedor não vê a aba Faixas e, ao abrir /faixas, volta ao Início sem consultar as faixas', async () => {
-    const chamadas = simularSessao('preenchedor')
-    renderizarApp('/faixas')
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
-    expect(within(screen.getByRole('navigation', { name: 'Abas' })).queryByRole('link', { name: /Faixas/ })).not.toBeInTheDocument()
-    expect(chamadas.filter((c) => c.caminho.startsWith(ROTA))).toHaveLength(0)
-  })
-
-  it('500 na listagem: Aviso de erro com a mensagem da API e "Tentar novamente", sem a tabela; tentar de novo consulta outra vez', async () => {
+  it('500 na listagem: Aviso de erro e "Tentar novamente", sem a tabela; tentar de novo consulta outra vez e, sem tabelas, mostra "Nenhuma tabela de faixas cadastrada." ou "… para a filial {código}." com uma filial', async () => {
     const user = usuarioRapido()
     let falhar = true
     const chamadas = simularSessao('admin', {
@@ -192,6 +158,19 @@ describe('F8.2 — Aba Faixas (integração: /faixas com Admin, Validador e Pree
 
     expect(await screen.findByText('Nenhuma tabela de faixas cadastrada.')).toBeInTheDocument()
     expect(getsFaixas(chamadas)).toHaveLength(2)
+
+    await user.selectOptions(seletorFilial(), '102')
+
+    expect(await screen.findByText('Nenhuma tabela de faixas para a filial 102.')).toBeInTheDocument()
+  })
+
+  it('Preenchedor não vê a aba Faixas e, ao abrir /faixas, volta ao Início sem consultar as faixas', async () => {
+    const chamadas = simularSessao('preenchedor')
+    renderizarApp('/faixas')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Abas' })).queryByRole('link', { name: /Faixas/ })).not.toBeInTheDocument()
+    expect(chamadas.filter((c) => c.caminho.startsWith(ROTA))).toHaveLength(0)
   })
 
   it('401 na listagem encerra a sessão e volta ao login com "Sua sessão expirou. Entre novamente."', async () => {

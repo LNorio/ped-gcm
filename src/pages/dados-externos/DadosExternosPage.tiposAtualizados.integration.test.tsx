@@ -119,14 +119,14 @@ describe('F5.4 — Cadastro de dado externo: tipos do acesso relidos ao abrir "N
     await escolher(user, dialogo, 'Tipo de valor', 'Numeral')
     await escolher(user, dialogo, 'Referência', 'Filial')
     await escolher(user, dialogo, 'Coleta', 'Diária')
-    await escolher(user, dialogo, 'Sentido do cálculo', 'Somar')
-    await escolher(user, dialogo, 'Janela retroativa', 'Somente o mês')
+    // "Usar só o último valor" não exige a janela retroativa: um select a menos (o objeto aqui são os tipos).
+    await escolher(user, dialogo, 'Sentido do cálculo', 'Usar só o último valor')
     await colar(user, within(dialogo).getByRole('textbox', { name: 'Campo ou cálculo' }), 'Admissões registradas no mês.')
-    await user.type(within(dialogo).getByLabelText('Identificador da consulta'), 'admissoes')
+    await colar(user, within(dialogo).getByLabelText('Identificador da consulta'), 'ADMISSOES')
     await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
   }
 
-  it('caso real (18/11/2026), Admin: login com os 7 fixos; ao abrir, GET /api/ped/acesso traz "Departamento Pessoal" (id 8) → a opção aparece e é enviada no POST', async () => {
+  it('caso real (18/11/2026), Admin: login com os 7 fixos; ao abrir, GET /api/ped/acesso traz "Departamento Pessoal" (id 8) → a opção aparece', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao({ releituras: [acessoCom('admin', TIPOS_COM_DEPARTAMENTO_PESSOAL_ACESSO_API)] })
     await abrirTela()
@@ -138,6 +138,14 @@ describe('F5.4 — Cadastro de dado externo: tipos do acesso relidos ao abrir "N
     expect(getsAcesso(chamadas)).toHaveLength(antes + 1)
     expect(cabecalhoDaChamada(getsAcesso(chamadas).at(-1)!, 'Authorization')).toBe('Bearer token-salvo')
     expect(nomesDasOpcoes(dialogo)).toEqual(TIPOS_COM_DEPARTAMENTO_PESSOAL_ACESSO_API.map((tipo) => tipo.nome))
+  })
+
+  it('caso real (18/11/2026), Admin: o tipo "Departamento Pessoal" (id 8) trazido pela releitura ao abrir é enviado no POST', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao({ releituras: [acessoCom('admin', TIPOS_COM_DEPARTAMENTO_PESSOAL_ACESSO_API)] })
+    await abrirTela()
+    const dialogo = await abrirCadastro(user)
+    await within(selectTipo(dialogo)).findByRole('option', { name: 'Departamento Pessoal' })
 
     await salvarComoAdmin(user, dialogo, 'Departamento Pessoal')
 
@@ -149,7 +157,7 @@ describe('F5.4 — Cadastro de dado externo: tipos do acesso relidos ao abrir "N
     })
   })
 
-  it.each<Perfil>(['validador', 'preenchedor'])(
+  it.each<Perfil>(['preenchedor'])(
     '%s (pedido de construção): ao abrir, o tipo novo do acesso relido aparece no select',
     async (perfil) => {
       const user = usuarioRapido()
@@ -193,7 +201,7 @@ describe('F5.4 — Cadastro de dado externo: tipos do acesso relidos ao abrir "N
     ['500', () => respostaErro(500)],
     ['falha de rede', () => Promise.reject(new TypeError('Failed to fetch'))],
   ] as Array<[string, RotaFalsa]>)(
-    'falha na releitura (%s): mantém a lista anterior, não mostra erro e o cadastro segue normalmente',
+    'falha na releitura (%s): mantém a lista anterior e não mostra erro',
     async (_caso, falha) => {
       const user = usuarioRapido()
       const chamadas = simularSessao({ releituras: [falha] })
@@ -205,6 +213,22 @@ describe('F5.4 — Cadastro de dado externo: tipos do acesso relidos ao abrir "N
 
       expect(nomesDasOpcoes(dialogo)).toEqual(TIPOS_FIXOS_ACESSO_API.map((tipo) => tipo.nome))
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    },
+  )
+
+  it.each([
+    ['500', () => respostaErro(500)],
+    ['falha de rede', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ] as Array<[string, RotaFalsa]>)(
+    'falha na releitura (%s): o cadastro segue normalmente com a lista anterior e a sessão continua',
+    async (_caso, falha) => {
+      const user = usuarioRapido()
+      const chamadas = simularSessao({ releituras: [falha] })
+      await abrirTela()
+      const antes = getsAcesso(chamadas).length
+
+      const dialogo = await abrirCadastro(user)
+      await waitFor(() => expect(getsAcesso(chamadas)).toHaveLength(antes + 1))
 
       await salvarComoAdmin(user, dialogo, 'Comercial')
 

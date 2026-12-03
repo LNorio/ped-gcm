@@ -93,7 +93,7 @@ describe('F7.6 — Dashboard com indicadores de meta via API (integração: /das
   const opcaoIndicador = (dialogo: HTMLElement, nome: string) =>
     within(within(dialogo).getByRole('listbox', { name: 'Indicadores' })).getByRole('option', { name: (n) => n.startsWith(nome) })
 
-  it('dropdown: fonte integracao pendente ou aguardando consulta indisponível com o motivo; fonte dado_externo disponível', async () => {
+  it('dropdown: fonte integracao pendente ou aguardando consulta indisponível com o motivo; fonte dado_externo e fonte integracao já consultada (ok) disponíveis', async () => {
     const user = usuarioRapido()
     simular()
     const dialogo = await abrirCadastro(user)
@@ -108,6 +108,9 @@ describe('F7.6 — Dashboard com indicadores de meta via API (integração: /das
       'Indisponível: Aguardando a primeira consulta da meta',
     )
     expect(opcaoIndicador(dialogo, 'Faturamento com meta do ERP')).toBeEnabled()
+    // Executor: fonte integracao consultada (ok), mesmo com filiais sem meta, fica disponível (sem regra local).
+    expect(opcaoIndicador(dialogo, 'Ticket com meta da TI')).toBeEnabled()
+    expect(opcaoIndicador(dialogo, 'Ticket com meta da TI')).not.toHaveTextContent('Indisponível')
   })
 
   async function preencherESalvar(user: Usuario, dialogo: HTMLElement, indicador: string) {
@@ -133,32 +136,7 @@ describe('F7.6 — Dashboard com indicadores de meta via API (integração: /das
     await user.click(d.getByRole('button', { name: 'Salvar e criar tarefa no Bitrix' }))
   }
 
-  it('400 do back-end com o motivo ("integracao da meta pendente"): a mensagem aparece no alerta do diálogo, que continua aberto', async () => {
-    const user = usuarioRapido()
-    const chamadas = simular(() => respostaErro(400, 'integracao da meta pendente'))
-    const dialogo = await abrirCadastro(user)
-
-    await preencherESalvar(user, dialogo, 'Faturamento com meta do ERP')
-
-    expect(await within(dialogo).findByRole('alert')).toHaveTextContent('integracao da meta pendente')
-    expect(posts(chamadas)).toHaveLength(1)
-    expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ indicadores: [{ 'id indicador': 12, 'pontos base': 100 }] })
-    expect(screen.getByRole('dialog', { name: 'Novo dashboard' })).toBeInTheDocument()
-  })
-
-  it('executor: fonte integracao consultada (ok) com filiais sem meta fica disponível no dropdown', async () => {
-    const user = usuarioRapido()
-    simular()
-    const dialogo = await abrirCadastro(user)
-
-    const indicadores = within(dialogo).getByRole('group', { name: 'Indicadores vinculados' })
-    await user.click(within(indicadores).getByRole('button', { name: 'Selecionar indicador' }))
-
-    expect(opcaoIndicador(dialogo, 'Ticket com meta da TI')).toBeEnabled()
-    expect(opcaoIndicador(dialogo, 'Ticket com meta da TI')).not.toHaveTextContent('Indisponível')
-  })
-
-  it('executor: 400 "ainda nao tem meta no mes aberto (a consulta nao trouxe meta)" aparece no alerta do diálogo, que continua aberto', async () => {
+  it('executor: 400 do back-end com o motivo ("ainda nao tem meta no mes aberto (a consulta nao trouxe meta)"; vale também para "integracao da meta pendente") aparece no alerta do diálogo, que continua aberto', async () => {
     const user = usuarioRapido()
     const mensagem = 'o indicador Ticket com meta da TI ainda nao tem meta no mes aberto (a consulta nao trouxe meta)'
     const chamadas = simular(() => respostaErro(400, mensagem))

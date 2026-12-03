@@ -62,24 +62,26 @@ describe('F9.10 — Histórico de ajustes de meta no Preenchimento (integração
 
   async function abrirJanela(user: Usuario) {
     renderizarApp('/preenchimento')
-    await user.click(await screen.findByRole('button', { name: 'Editar metas (2)' }))
+    // Espera maior que o padrão de 1 s só aqui: no primeiro teste do arquivo, sob carga, a primeira renderização
+    // da tela (aquecimento do worker) pode passar de 1 s; o limite do teste continua o mesmo.
+    await user.click(await screen.findByRole('button', { name: 'Editar metas (2)' }, { timeout: 5000 }))
     return janela()
   }
 
-  it('o indicador ajustado oferece "Histórico de {nome}"; o sem ajuste, não', async () => {
-    const user = usuarioRapido()
-    simularSessao()
+  /** Digita a nova meta e o motivo do ajuste de Faturamento (indicador ainda sem histórico). */
+  async function digitarAjusteFaturamento(user: Usuario) {
+    await colar(user, within(janela()).getByRole('textbox', { name: 'Nova meta de Faturamento' }), '520000')
+    await colar(user, within(janela()).getByRole('textbox', { name: 'Motivo do ajuste de Faturamento' }), 'reforma da loja')
+  }
 
+  it('só o indicador ajustado oferece "Histórico de {nome}", filtrado pela filial e pelo mês da tela (data, de, para, usuário e motivo); "Fechar" fecha só o histórico, mantendo "Editar metas" com o que foi digitado', async () => {
+    const user = usuarioRapido()
+    const chamadas = simularSessao()
     await abrirJanela(user)
 
     expect(within(janela()).getByRole('button', { name: 'Histórico de Cobertura de clientes' })).toBeInTheDocument()
     expect(within(janela()).queryByRole('button', { name: 'Histórico de Faturamento' })).not.toBeInTheDocument()
-  })
-
-  it('abre "Histórico de metas" filtrado pela filial e pelo mês da tela, com data, de, para, usuário e motivo', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularSessao()
-    await abrirJanela(user)
+    await digitarAjusteFaturamento(user)
 
     await user.click(within(janela()).getByRole('button', { name: 'Histórico de Cobertura de clientes' }))
 
@@ -88,21 +90,11 @@ describe('F9.10 — Histórico de ajustes de meta no Preenchimento (integração
     expect(within(tabelaHistorico()).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Data', 'De', 'Para', 'Usuário', 'Motivo'])
     expect(celulas(linhasHistorico()[0])).toEqual(['20/10/2026 14:30', '1.800,00', '2.000,25', 'Ana Costa', 'sazonalidade'])
     expect(celulas(linhasHistorico()[1])).toEqual(['05/10/2026 09:00', '1.500,00', '1.800,00', 'Fulano', 'campanha de clientes'])
-
     const consulta = getsHistorico(chamadas, ROTA_HISTORICO_12)
     expect(consulta).toHaveLength(1)
     expect(consulta[0].url.searchParams.get('filial')).toBe('101')
     expect(consulta[0].url.searchParams.get('mes_de_referencia')).toBe('2026-10')
-  })
 
-  it('fechar o histórico volta à janela "Editar metas", que continua aberta com o que foi digitado', async () => {
-    const user = usuarioRapido()
-    simularSessao()
-    await abrirJanela(user)
-    await colar(user, within(janela()).getByRole('textbox', { name: 'Motivo do ajuste de Faturamento' }), 'reforma da loja')
-
-    await user.click(within(janela()).getByRole('button', { name: 'Histórico de Cobertura de clientes' }))
-    await waitFor(() => expect(linhasHistorico()).toHaveLength(2))
     await user.click(within(historico()).getByRole('button', { name: 'Fechar' }))
 
     expect(screen.queryByRole('dialog', { name: 'Histórico de metas' })).not.toBeInTheDocument()
@@ -110,14 +102,13 @@ describe('F9.10 — Histórico de ajustes de meta no Preenchimento (integração
     expect(within(janela()).getByRole('textbox', { name: 'Motivo do ajuste de Faturamento' })).toHaveValue('reforma da loja')
   })
 
-  // Revisão da F9 em 13/11/2026: com os dois diálogos abertos, o Esc fecha só o de cima.
-  it('Esc no "Histórico de metas" fecha só o histórico; "Editar metas" continua aberta com os valores digitados', async () => {
+  it('com os dois diálogos abertos, Esc fecha só o histórico, mantendo "Editar metas" com o que foi digitado', async () => {
     const user = usuarioRapido()
     simularSessao()
     await abrirJanela(user)
-    await user.type(within(janela()).getByRole('textbox', { name: 'Nova meta de Faturamento' }), '520000')
-    await colar(user, within(janela()).getByRole('textbox', { name: 'Motivo do ajuste de Faturamento' }), 'reforma da loja')
+    await digitarAjusteFaturamento(user)
 
+    // Revisão da F9 em 13/11/2026: com os dois diálogos abertos, o Esc fecha só o de cima.
     await user.click(within(janela()).getByRole('button', { name: 'Histórico de Cobertura de clientes' }))
     await waitFor(() => expect(linhasHistorico()).toHaveLength(2))
     await user.keyboard('{Escape}')
@@ -128,16 +119,14 @@ describe('F9.10 — Histórico de ajustes de meta no Preenchimento (integração
     expect(within(janela()).getByRole('textbox', { name: 'Motivo do ajuste de Faturamento' })).toHaveValue('reforma da loja')
   })
 
-  it('depois de ajustar um indicador, ele passa a oferecer o histórico', async () => {
+  it('depois de ajustar, o indicador passa a oferecer o histórico, com o ajuste feito', async () => {
     const user = usuarioRapido()
     const chamadas = simularSessao()
     await abrirJanela(user)
+    await digitarAjusteFaturamento(user)
 
-    await user.type(within(janela()).getByRole('textbox', { name: 'Nova meta de Faturamento' }), '520000')
-    await colar(user, within(janela()).getByRole('textbox', { name: 'Motivo do ajuste de Faturamento' }), 'reforma da loja')
     await user.click(within(janela()).getByRole('button', { name: 'Salvar metas' }))
     await screen.findByText('Metas ajustadas.')
-
     await user.click(await screen.findByRole('button', { name: 'Editar metas (2)' }))
     await user.click(await within(janela()).findByRole('button', { name: 'Histórico de Faturamento' }))
 
