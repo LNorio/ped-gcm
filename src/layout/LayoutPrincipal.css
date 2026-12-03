@@ -62,16 +62,8 @@
   padding: 0.75rem 1.5rem;
 }
 
-.layout-principal__marca .marca__simbolo {
-  width: 2.75rem;
-}
-
-.layout-principal__marca .marca__linha1 {
-  font-size: 0.875rem;
-}
-
-.layout-principal__marca .marca__linha2 {
-  font-size: 1.3125rem;
+.layout-principal__marca {
+  --marca-altura: 2.25rem;
 }
 
 .layout-principal__sistema {
@@ -192,8 +184,8 @@
 }
 
 @media (max-width: 480px) {
-  .layout-principal__marca .marca__texto {
-    display: none;
+  .layout-principal__marca {
+    --marca-altura: 1.75rem;
   }
 
   .layout-principal__aba {

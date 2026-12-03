@@ -17,16 +17,10 @@
   gap: 0.75rem;
 }
 
-.erro-pagina__marca-logo .marca__simbolo {
-  width: 2.5rem;
-}
-
-.erro-pagina__marca-logo .marca__linha1 {
-  font-size: 0.875rem;
-}
-
-.erro-pagina__marca-logo .marca__linha2 {
-  font-size: 1.25rem;
+.erro-pagina__marca-logo {
+  /* Logo colorido (2475:989): 4.5rem de altura ≈ 180px de largura */
+  --marca-altura: 4.5rem;
+  min-width: 0;
 }
 
 .erro-pagina__titulo {

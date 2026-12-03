@@ -4,8 +4,8 @@
  * Lista os dados externos filtrados pela API (busca e situação; a opção "Integração pendente (TI)" só
  * aparece para quem configura a integração — Admin) e reúne as ações conforme a matriz de permissões
  * (`usePermissoes().podeAcao`):
- * - cadastro (todos): o Admin cadastra o dado já ativo, informando o identificador da consulta (com
- *   sugestões dos existentes); Validador/Preenchedor enviam um pedido de construção à TI e veem a
+ * - cadastro (todos): o Admin cadastra o dado já ativo, informando o identificador da consulta (sem a
+ *   lista dos existentes no cadastro); Validador/Preenchedor enviam um pedido de construção à TI e veem a
  *   tarefa criada pelo back-end no Bitrix24 (número ou "será criada em instantes");
  * - concluir construção (Admin): a modal registra a integração (identificador, URL e JSONs) e o PUT
  *   .../concluir leva os quatro campos. Avisa o indicador criado (quando a resposta traz o indicador;
@@ -129,7 +129,7 @@ export function DadosExternosPage() {
   /** Nome do indicador criado automaticamente na última conclusão. */
   const [indicadorCriado, setIndicadorCriado] = useState<string | null>(null)
 
-  /** Identificadores existentes, sugeridos ao Admin no cadastro e na conclusão. */
+  /** Identificadores existentes, sugeridos ao Admin na modal da integração (não no cadastro). */
   const [identificadores, setIdentificadores] = useState<IdentificadorColeta[]>([])
   const consultaIdentificadoresRef = useRef(0)
   const montadoRef = useRef(false)
@@ -219,7 +219,6 @@ export function DadosExternosPage() {
   function abrirCadastro() {
     setErroCadastro(null)
     setCadastroAberto(true)
-    if (podeCadastrarAtivo) carregarIdentificadores()
     // Relê o acesso para o campo Tipo trazer tipos criados ou vinculados depois do login.
     void recarregarAcesso()
   }
@@ -390,7 +389,6 @@ export function DadosExternosPage() {
         <FormularioDadoExterno
           tipos={tiposDoUsuario}
           variante={podeCadastrarAtivo ? 'admin' : 'solicitacao'}
-          identificadores={identificadores}
           salvando={salvando}
           erro={erroCadastro}
           onSalvar={(dados) => void salvar(dados)}

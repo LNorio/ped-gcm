@@ -8,11 +8,15 @@
  * "Campo ou cálculo" é obrigatório nas duas variantes.
  *
  * Variantes:
- * - `admin`: "Identificador da consulta" obrigatório, com sugestões dos existentes. Ao digitar, colar
- *   ou escolher uma sugestão, o texto passa por `limparIdentificador` (só A–Z, 0–9, "_", "-" e
- *   ".", em maiúsculas), pois o identificador aponta para o código da coleta no back-end;
+ * - `admin`: "Identificador da consulta" obrigatório, digitado livremente (desde 03/12/2026 sem a
+ *   lista de identificadores existentes, para não poluir a tela). Ao digitar ou colar, o texto passa
+ *   por `limparIdentificador` (só A–Z, 0–9, "_", "-" e ".", em maiúsculas), pois o identificador
+ *   aponta para o código da coleta no back-end;
  * - `solicitacao` (Validador/Preenchedor): também "Observação para a TI" e o aviso de que, ao salvar,
  *   será aberta uma tarefa para a TI (criada pelo back-end — `FRONT-tarefas-bitrix.md`).
+ *
+ * Nas duas variantes há o campo opcional "Arquivos (opcional)" (F5.23): os arquivos escolhidos vão em
+ * `arquivos` (na ordem; `[]` quando nenhum) e não se perdem num erro de validação de outro campo.
  *
  * O dado não é editável depois de salvo, por isso não há campo de situação. O erro devolvido pela
  * API (`erro`) é exibido dentro do formulário sem apagar o que o usuário digitou.
@@ -21,6 +25,7 @@ import { useState, type FormEvent } from 'react'
 import { AreaTexto } from '../../components/AreaTexto'
 import { Aviso } from '../../components/Aviso'
 import { Botao } from '../../components/Botao'
+import { CampoArquivos } from '../../components/CampoArquivos'
 import { Campo } from '../../components/Campo'
 import { Select, type OpcaoSelect } from '../../components/Select'
 import {
@@ -35,13 +40,11 @@ import {
   SENTIDOS_CALCULO,
   SISTEMAS_ORIGEM,
   TIPOS_VALOR,
-  type IdentificadorColeta,
   type JanelaRetroativa,
   type NovoDadoExterno,
   type ReferenciaNomeada,
 } from '../../types/dominio'
 import { limparIdentificador } from '../../utils/identificador'
-import { SugestoesIdentificador } from './SugestoesIdentificador'
 import './FormularioDadoExterno.css'
 
 /** Aviso da variante de solicitação: a tarefa para a TI é criada pelo back-end ao salvar. */
@@ -54,8 +57,6 @@ export interface FormularioDadoExternoProps {
   tipos: ReferenciaNomeada[]
   /** `admin` informa o identificador; `solicitacao` deixa uma observação para a TI. */
   variante: VarianteFormularioDadoExterno
-  /** Identificadores existentes, sugeridos na variante Admin. */
-  identificadores: IdentificadorColeta[]
   /** Enquanto `true`, o botão Salvar fica desabilitado. */
   salvando: boolean
   /** Mensagem de erro devolvida ao salvar; `null` quando não há. */
@@ -111,7 +112,6 @@ function textoOuNulo(texto: string): string | null {
 export function FormularioDadoExterno({
   tipos,
   variante,
-  identificadores,
   salvando,
   erro,
   onSalvar,
@@ -130,6 +130,7 @@ export function FormularioDadoExterno({
   const [identificador, setIdentificador] = useState('')
   const [campoCalculo, setCampoCalculo] = useState('')
   const [observacao, setObservacao] = useState('')
+  const [arquivos, setArquivos] = useState<File[]>([])
   const [erros, setErros] = useState<ErrosFormulario>({})
 
   const admin = variante === 'admin'
@@ -205,6 +206,7 @@ export function FormularioDadoExterno({
       campoCalculo: textoOuNulo(campoCalculo),
       identificador: admin ? identificadorLimpo : null,
       observacao: admin ? null : textoOuNulo(observacao),
+      arquivos,
     })
   }
 
@@ -330,21 +332,14 @@ export function FormularioDadoExterno({
         ) : null}
       </div>
       {admin ? (
-        <div className="formulario-dado-externo__identificador">
-          <Campo
-            rotulo="Identificador da consulta"
-            obrigatorio
-            value={identificador}
-            erro={erros.identificador}
-            autoComplete="off"
-            onChange={(evento) => alterarIdentificador(evento.target.value)}
-          />
-          <SugestoesIdentificador
-            identificadores={identificadores}
-            filtro={identificador}
-            onEscolher={alterarIdentificador}
-          />
-        </div>
+        <Campo
+          rotulo="Identificador da consulta"
+          obrigatorio
+          value={identificador}
+          erro={erros.identificador}
+          autoComplete="off"
+          onChange={(evento) => alterarIdentificador(evento.target.value)}
+        />
       ) : null}
       <AreaTexto
         rotulo="Campo ou cálculo"
@@ -376,6 +371,7 @@ export function FormularioDadoExterno({
           onChange={(evento) => setObservacao(evento.target.value)}
         />
       )}
+      <CampoArquivos rotulo="Arquivos (opcional)" arquivos={arquivos} onAlterar={setArquivos} />
       {admin ? null : <Aviso tipo="info">{AVISO_TAREFA_TI}</Aviso>}
       <div className="formulario-dado-externo__acoes">
         <Botao variante="contorno" onClick={onCancelar}>

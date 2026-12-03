@@ -1,9 +1,14 @@
-/* Marca "Comercial Mariano" — símbolo em SVG e nome em duas linhas */
+/*
+ * Marca "Comercial Mariano" — logo oficial em SVG inline: branco (public/logo-gcm.svg, proporção 389:80)
+ * no tom claro e colorido (public/logo-gcm-colorido.svg, proporção 2475:989) no tom escuro.
+ * Altura fixa e largura automática; cada contexto ajusta a altura pela variável `--marca-altura`.
+ */
 
 .marca {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
+  max-width: 100%;
+  line-height: 0;
 }
 
 .marca--claro {
@@ -14,25 +19,18 @@
   color: var(--cor-primaria);
 }
 
-.marca__simbolo {
-  width: 3.25rem;
-  height: auto;
+.marca__logo {
+  display: block;
+  /* Padrão no fallback (e não declarado em .marca): a regra de contexto, de mesma especificidade,
+     vence sempre, independente da ordem em que o CSS dos chunks é carregado. */
+  height: var(--marca-altura, 2.5rem);
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 389 / 80;
   flex-shrink: 0;
 }
 
-.marca__texto {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.05;
-  white-space: nowrap;
-}
-
-.marca__linha1 {
-  font-size: 1rem;
-  font-weight: 400;
-}
-
-.marca__linha2 {
-  font-size: 1.5rem;
-  font-weight: 700;
+/* Logo colorido (inclui o slogan): proporcionalmente mais alto que o branco */
+.marca--escuro .marca__logo {
+  aspect-ratio: 2475 / 989;
 }

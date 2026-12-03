@@ -8,16 +8,33 @@
   font-size: 0.875rem;
 }
 
+/* Os filtros adicionais ocupam o espaço restante da linha, ao lado da busca */
+.consulta-imagens .barra-filtros__adicionais {
+  flex: 2 1 400px;
+}
+
+/* Período e tipo lado a lado, ao lado da busca; quebram um abaixo do outro quando não cabem */
 .consulta-imagens__filtros {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: 0.75rem 1rem;
 }
 
 .consulta-imagens__filtros > .campo {
-  flex: 1 1 200px;
+  flex: 1 1 190px;
   min-width: 0;
   margin: 0;
+}
+
+@media (max-width: 600px) {
+  .consulta-imagens .barra-filtros__adicionais {
+    flex-basis: 100%;
+  }
+
+  .consulta-imagens__filtros > .campo {
+    flex-basis: 100%;
+  }
 }
 
 .consulta-imagens__estado:has(.estado-carga__erro) {

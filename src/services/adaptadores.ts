@@ -12,6 +12,7 @@
 
 import {
   type Acesso,
+  type AnexoDadoExterno,
   type AjusteMetas,
   type AlertaDashboard,
   type AlertaFaixasDashboard,
@@ -202,6 +203,23 @@ export interface DadoExternoApi extends AuditoriaApi {
    * mapeamento — `RESPOSTA-FRONT-saida-sem-mapeamento.md`) o front ignora o campo sem rejeitar a listagem.
    */
   'mapeamento da saida'?: unknown
+  /**
+   * F5.23 (contrato proposto em `docs/propostas-backend/PROPOSTA-anexos-dado-externo.md`): lista de
+   * `AnexoDadoExternoApi`. Leitura tolerante (ver `paraAnexosDadoExterno`).
+   */
+  anexos?: unknown
+}
+
+/** Anexo do dado externo na listagem (F5.23). */
+export interface AnexoDadoExternoApi {
+  id: number
+  nome: string
+  /** Tamanho em bytes. */
+  tamanho?: number | null
+  /** Tipo MIME. */
+  tipo?: string | null
+  'enviado em'?: string | null
+  'enviado por'?: string | null
 }
 
 export interface ComponenteIndicadorApi {
@@ -685,7 +703,35 @@ export function paraDadoExterno(dado: DadoExternoApi): DadoExterno {
     forneceMeta: dado['fornece meta'] === true,
     ultimaConsultaEm: textoPreenchidoOuNulo(dado['ultima consulta em']),
     erroUltimaConsulta: textoPreenchidoOuNulo(dado['erro da ultima consulta']),
+    anexos: paraAnexosDadoExterno(dado.anexos),
   }
+}
+
+/**
+ * Anexos do dado externo (F5.23), lidos de forma tolerante, sem rejeitar a listagem: valor que não é lista
+ * → `[]`; item sem `id` numérico ou sem `nome` em texto é descartado; `tamanho` não numérico e
+ * `tipo`/`"enviado em"`/`"enviado por"` não textuais viram `null`. Mantém a ordem da API.
+ */
+export function paraAnexosDadoExterno(valor: unknown): AnexoDadoExterno[] {
+  if (!Array.isArray(valor)) return []
+  const anexos: AnexoDadoExterno[] = []
+  for (const item of valor) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) continue
+    const anexo = item as Record<string, unknown>
+    const id = anexo.id
+    const nome = anexo.nome
+    if (typeof id !== 'number' || !Number.isFinite(id) || typeof nome !== 'string' || nome.trim() === '') continue
+    const tamanho = anexo.tamanho
+    anexos.push({
+      id,
+      nome,
+      tamanho: typeof tamanho === 'number' && Number.isFinite(tamanho) ? tamanho : null,
+      tipo: textoPreenchidoOuNulo(anexo.tipo),
+      enviadoEm: textoPreenchidoOuNulo(anexo['enviado em']),
+      enviadoPor: textoPreenchidoOuNulo(anexo['enviado por']),
+    })
+  }
+  return anexos
 }
 
 /** Texto com conteúdo (após `trim()`), devolvido como veio; qualquer outro valor vira `null`. */

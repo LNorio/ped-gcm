@@ -30,16 +30,8 @@
   padding: 0.75rem 1.25rem;
 }
 
-.backend__marca .marca__simbolo {
-  width: 2.5rem;
-}
-
-.backend__marca .marca__linha1 {
-  font-size: 0.875rem;
-}
-
-.backend__marca .marca__linha2 {
-  font-size: 1.25rem;
+.backend__marca {
+  --marca-altura: 2rem;
 }
 
 /* ---------- Conteúdo ---------- */

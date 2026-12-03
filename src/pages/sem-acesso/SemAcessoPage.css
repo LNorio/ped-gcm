@@ -18,16 +18,10 @@
 }
 
 /* Marca compartilhada (`Marca` tom escuro) em tamanho reduzido para o cartão */
-.sem-acesso__marca-logo .marca__simbolo {
-  width: 2.5rem;
-}
-
-.sem-acesso__marca-logo .marca__linha1 {
-  font-size: 0.875rem;
-}
-
-.sem-acesso__marca-logo .marca__linha2 {
-  font-size: 1.25rem;
+.sem-acesso__marca-logo {
+  /* Logo colorido (2475:989): 4.5rem de altura ≈ 180px de largura */
+  --marca-altura: 4.5rem;
+  min-width: 0;
 }
 
 .sem-acesso__mensagem {

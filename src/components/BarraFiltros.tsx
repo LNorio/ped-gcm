@@ -157,7 +157,7 @@ export function BarraFiltros({
         />
       </div>
 
-      {children !== undefined && children !== null ? <div className="barra-filtros__secao">{children}</div> : null}
+      {children !== undefined && children !== null ? <div className="barra-filtros__adicionais">{children}</div> : null}
 
       {temSituacoes ? (
         <div className="barra-filtros__secao">

@@ -1,19 +1,24 @@
+import { useId } from 'react'
 import './Marca.css'
+import { MARCA_TRACADO } from './marcaTracado'
+import { MARCA_COLORIDA_NOME, MARCA_COLORIDA_SIMBOLO, MARCA_COLORIDA_SLOGAN } from './marcaColoridaTracado'
 
 export type TomMarca = 'claro' | 'escuro'
 
 export interface MarcaProps {
   /**
-   * `claro` (padrão): marca branca, para fundos azuis (login, cabeçalho).
-   * `escuro`: marca na cor primária, para fundos claros (cartões).
+   * `claro` (padrão): logo branco (public/logo-gcm.svg), para fundos azuis (login, cabeçalho).
+   * `escuro`: logo colorido (public/logo-gcm-colorido.svg), para fundos claros (cartões).
    */
   tom?: TomMarca
   className?: string
 }
 
 /**
- * Marca "Comercial Mariano" desenhada em SVG inline (sem imagens externas).
- * Exposta a leitores de tela como uma única imagem nomeada.
+ * Logo oficial "Comercial Mariano" desenhado em SVG inline, sem imagens externas.
+ * - Tom claro: traçado de `marcaTracado.ts` com `currentColor` (segue a cor do contexto).
+ * - Tom escuro: traçados de `marcaColoridaTracado.ts` com as cores originais do logo colorido.
+ * Exposto a leitores de tela como uma única imagem nomeada; o SVG em si fica oculto.
  */
 export function Marca({ tom = 'claro', className }: MarcaProps) {
   const classes = ['marca', `marca--${tom}`]
@@ -21,18 +26,34 @@ export function Marca({ tom = 'claro', className }: MarcaProps) {
 
   return (
     <div className={classes.join(' ')} role="img" aria-label="Comercial Mariano">
-      <svg aria-hidden="true" focusable="false" viewBox="0 0 64 36" className="marca__simbolo">
-        <path
-          d="M22 7.5c-2.4-1.6-5.2-2.5-8.3-2.5C6.1 5 1 10.6 1 18s5.1 13 12.7 13c3.1 0 5.9-.9 8.3-2.5l-3.2-5.3c-1.4 1-3.1 1.6-5 1.6-4.1 0-6.9-2.9-6.9-6.8s2.8-6.8 6.9-6.8c1.9 0 3.6.6 5 1.6L22 7.5Z"
-          fill="currentColor"
-        />
-        <path d="M34 5h9L34 31h-9L34 5Z" fill="currentColor" />
-        <path d="M52 5h9L52 31h-9L52 5Z" fill="currentColor" />
-      </svg>
-      <span className="marca__texto" aria-hidden="true">
-        <span className="marca__linha1">Comercial</span>
-        <span className="marca__linha2">Mariano</span>
-      </span>
+      {tom === 'escuro' ? <LogoColorido /> : <LogoBranco />}
     </div>
+  )
+}
+
+function LogoBranco() {
+  return (
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 389 80" className="marca__logo">
+      <path d={MARCA_TRACADO} fill="currentColor" fillRule="evenodd" />
+    </svg>
+  )
+}
+
+function LogoColorido() {
+  // Id próprio por instância (duas marcas na página não repetem ids); só caracteres seguros em url(#...).
+  const idGradiente = `marca-gradiente-${useId().replace(/[^A-Za-z0-9_-]/g, '-')}`
+
+  return (
+    <svg aria-hidden="true" focusable="false" viewBox="0 0 2475 989" className="marca__logo">
+      <defs>
+        <linearGradient id={idGradiente} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1007" y2="0">
+          <stop offset="0" stopColor="#005786" />
+          <stop offset="1" stopColor="#007CC2" />
+        </linearGradient>
+      </defs>
+      <path d={MARCA_COLORIDA_SIMBOLO} fill={`url(#${idGradiente})`} />
+      <path d={MARCA_COLORIDA_NOME} fill="#696B6D" />
+      <path d={MARCA_COLORIDA_SLOGAN} fill="#808485" />
+    </svg>
   )
 }

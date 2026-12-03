@@ -28,6 +28,38 @@
   max-width: 380px;
 }
 
+/*
+ * Filtros adicionais do pai (`children`): ficam ao lado da busca, na largura do conteúdo, e quebram
+ * de linha juntos em telas estreitas. A página que precisar que ocupem o espaço restante da linha
+ * define o `flex` no próprio CSS (ex.: ConsultaImagens.css). Os campos (`.campo`) dentro da barra
+ * usam o mesmo rótulo em maiúsculas pequenas da busca (`.rotulo-secao`), só no visual.
+ */
+.barra-filtros__adicionais {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.barra-filtros__adicionais > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.barra-filtros .campo {
+  gap: 0.375rem;
+}
+
+.barra-filtros .campo__rotulo {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--cor-texto-rotulo);
+}
+
 /* Campo de busca: é um `.campo__controle` com lupa à esquerda */
 .barra-filtros__campo {
   padding-left: 2.375rem;
@@ -119,7 +151,8 @@
     max-width: none;
   }
 
-  .barra-filtros__secao {
+  .barra-filtros__secao,
+  .barra-filtros__adicionais {
     flex-basis: 100%;
   }
 

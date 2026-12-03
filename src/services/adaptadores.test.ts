@@ -239,6 +239,8 @@ describe('F1.3 — Adaptadores da API (ida: resposta → tipo)', () => {
       // Executor (11/11/2026): "ultima consulta em"/"erro da ultima consulta" ausentes → null.
       ultimaConsultaEm: null,
       erroUltimaConsulta: null,
+      // Anexos (F5.23, 03/12/2026): "anexos" ausente → [].
+      anexos: [],
       // Saída sem mapeamento (11/11/2026): sem `mapeamentoSaida` (toEqual exige a ausência).
     })
   })

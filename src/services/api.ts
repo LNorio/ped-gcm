@@ -42,6 +42,8 @@ const MENSAGENS_POR_STATUS: Readonly<Record<number, string>> = {
   401: 'Sua sessão expirou. Entre novamente.',
   403: 'Você não tem permissão para esta ação.',
   404: 'Registro não encontrado.',
+  // F5.23: limite de envio do PHP/servidor web, que costuma responder em HTML, sem `mensagem`.
+  413: 'Os arquivos enviados passam do limite aceito pelo servidor.',
   429: 'Muitas tentativas. Aguarde alguns instantes e tente novamente.',
   500: 'Erro interno do servidor. Tente novamente mais tarde.',
 }

@@ -2,10 +2,15 @@ import { render, screen, within } from '@testing-library/react'
 import { type Usuario, colar, usuarioRapido } from '../../test/usuario'
 import { describe, expect, it, vi } from 'vitest'
 import { TIPOS_DO_USUARIO_API } from '../../test/apontamentosFalsos'
-import { identificadoresColeta } from '../../test/dadosExternosFalsos'
 import type { NovoDadoExterno } from '../../types/dominio'
 import { FormularioDadoExterno, type FormularioDadoExternoProps } from './FormularioDadoExterno'
 
+/**
+ * Alteração de 03/12/2026: o cadastro do Admin não mostra mais o grupo "Identificadores existentes"
+ * (sugestões "{IDENTIFICADOR} — usado por N dado(s)") e o formulário deixa de receber a prop
+ * `identificadores`. O campo "Identificador da consulta" continua obrigatório e com as mesmas regras.
+ * As sugestões continuam só na janela de conclusão da construção (DialogoConcluirConstrucao, F5.7).
+ */
 describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consulta obrigatório, em maiúsculas e só com A–Z, 0–9, "_", "-" e "." (regra do back-end de 06/11/2026), e campo ou cálculo obrigatório (RF-26)', () => {
   function renderizar(props: Partial<FormularioDadoExternoProps> = {}) {
     const onSalvar = props.onSalvar ?? vi.fn<(dados: NovoDadoExterno) => void>()
@@ -13,7 +18,6 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
       <FormularioDadoExterno
         tipos={TIPOS_DO_USUARIO_API}
         variante="admin"
-        identificadores={props.identificadores ?? identificadoresColeta()}
         salvando={false}
         erro={null}
         onSalvar={onSalvar}
@@ -26,7 +30,6 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
   const identificador = () => screen.getByLabelText('Identificador da consulta') as HTMLInputElement
   const campoCalculo = () => screen.getByRole('textbox', { name: 'Campo ou cálculo' })
   const salvar = () => screen.getByRole('button', { name: 'Salvar' })
-  const sugestoes = () => screen.queryByRole('group', { name: 'Identificadores existentes' })
 
   async function escolher(user: Usuario, nomeCampo: string, rotulo: string) {
     const select = screen.getByRole('combobox', { name: nomeCampo })
@@ -171,52 +174,24 @@ describe('F5.5 — FormularioDadoExterno variante Admin: identificador da consul
       campoCalculo: 'Soma do valor líquido das notas de venda.',
       identificador: 'FATURAMENTO',
       observacao: null,
+      // Arquivos anexos (F5.23, 03/12/2026): nenhum escolhido → [].
+      arquivos: [],
     })
   })
 
-  describe('sugestões a partir da lista de identificadores', () => {
-    it('mostra cada identificador existente em maiúsculas com quantos dados o usam; o texto digitado filtra as sugestões, sem diferenciar maiúsculas; clicar em uma preenche o campo', async () => {
-      const user = usuarioRapido()
-      renderizar()
+  it('não mostra o grupo "Identificadores existentes" nem botões de sugestão ("… — usado por N dado(s)"); o identificador é digitado livremente e enviado', async () => {
+    const user = usuarioRapido()
+    const { onSalvar } = renderizar()
+    await preencherComuns(user)
 
-      expect(within(sugestoes()!).getAllByRole('button').map((botao) => botao.textContent)).toEqual([
-        'FATURAMENTO — usado por 1 dado',
-        'COBERTURA — usado por 1 dado',
-        'VOLUME_VENDAS — usado por 2 dados',
-        'NOVOS_CLIENTES — usado por 0 dados',
-      ])
+    expect(screen.queryByRole('group', { name: 'Identificadores existentes' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Identificadores existentes')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /usado por \d+ dados?$/ })).not.toBeInTheDocument()
 
-      await user.type(identificador(), 'vol')
+    await user.type(identificador(), 'novo_codigo')
+    expect(screen.queryByRole('group', { name: 'Identificadores existentes' })).not.toBeInTheDocument()
+    await user.click(salvar())
 
-      expect(within(sugestoes()!).getAllByRole('button').map((botao) => botao.textContent)).toEqual([
-        'VOLUME_VENDAS — usado por 2 dados',
-      ])
-      await user.click(within(sugestoes()!).getByRole('button', { name: 'VOLUME_VENDAS — usado por 2 dados' }))
-      expect(identificador()).toHaveValue('VOLUME_VENDAS')
-    })
-
-    it('escolher uma sugestão com caracteres inválidos preenche o campo com o identificador limpo, que é o enviado', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar({ identificadores: [{ identificador: 'vendas líq-2', quantidade: 1 }] })
-      await preencherComuns(user)
-
-      await user.click(within(sugestoes()!).getByRole('button', { name: /usado por 1 dado$/ }))
-      expect(identificador()).toHaveValue('VENDASLQ-2')
-
-      await user.click(salvar())
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ identificador: 'VENDASLQ-2' }))
-    })
-
-    it('sem identificadores recebidos não há lista de sugestões e o campo continua livre', async () => {
-      const user = usuarioRapido()
-      const { onSalvar } = renderizar({ identificadores: [] })
-      await preencherComuns(user)
-
-      expect(sugestoes()).not.toBeInTheDocument()
-      await user.type(identificador(), 'novo_codigo')
-      await user.click(salvar())
-
-      expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ identificador: 'NOVO_CODIGO' }))
-    })
+    expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({ identificador: 'NOVO_CODIGO' }))
   })
 })

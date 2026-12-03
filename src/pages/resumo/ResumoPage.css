@@ -29,16 +29,8 @@
   padding: 0.75rem 1.25rem;
 }
 
-.resumo__marca .marca__simbolo {
-  width: 2.5rem;
-}
-
-.resumo__marca .marca__linha1 {
-  font-size: 0.875rem;
-}
-
-.resumo__marca .marca__linha2 {
-  font-size: 1.25rem;
+.resumo__marca {
+  --marca-altura: 2rem;
 }
 
 /* ---------- Conteúdo ---------- */

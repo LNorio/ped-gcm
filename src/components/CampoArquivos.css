@@ -1,0 +1,150 @@
+/*
+ * Área de arquivos (CampoArquivos): .campo > .campo__rotulo + .campo-arquivos__area
+ * (botão "Escolher arquivos" + texto de soltar + input visualmente oculto) + .campo__dica + .erro-campo
+ * + .campo-arquivos__lista
+ *
+ * A área segue o visual dos controles de formulário (.campo__controle em Campo.css): mesma borda, raio,
+ * fundo, altura mínima, realce ao passar o mouse, borda de erro e aparência desabilitada. O input nativo
+ * fica visualmente oculto (mas focável); o foco por teclado aparece como o anel `.foco-anel` no botão
+ * visual e o contorno do campo na área.
+ */
+
+.campo-arquivos__area {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  min-height: 42px;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border: 1px solid var(--cor-borda-controle);
+  border-radius: var(--raio);
+  background-color: var(--cor-superficie);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.campo-arquivos__area:hover:not(.campo-arquivos__area--desabilitada) {
+  border-color: var(--cor-primaria-clara);
+}
+
+/* Foco por teclado no input oculto: contorno do campo na área e anel no botão visual */
+.campo-arquivos__area:has(.campo-arquivos__entrada:focus-visible) {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: -1px;
+  border-color: var(--cor-primaria);
+}
+
+.campo-arquivos__area:has(.campo-arquivos__entrada:focus-visible) .campo-arquivos__botao {
+  box-shadow: var(--anel-foco);
+}
+
+.campo-arquivos__area--invalida,
+.campo-arquivos__area--invalida:hover:not(.campo-arquivos__area--desabilitada) {
+  border-color: var(--cor-perigo);
+}
+
+.campo-arquivos__area--invalida:has(.campo-arquivos__entrada:focus-visible) {
+  outline-color: var(--cor-perigo);
+  border-color: var(--cor-perigo);
+}
+
+/* Destaque enquanto arquivos são arrastados sobre a área (mesmo azul claro do hover do botão contorno) */
+.campo-arquivos__area--arrastando,
+.campo-arquivos__area--arrastando:hover:not(.campo-arquivos__area--desabilitada) {
+  border-color: var(--cor-primaria);
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: -1px;
+  background-color: #f1f6fb;
+}
+
+/* Limite de arquivos atingido: mesma aparência dos controles desabilitados */
+.campo-arquivos__area--desabilitada {
+  background-color: var(--cor-superficie-suave);
+}
+
+.campo-arquivos__area--desabilitada .campo-arquivos__texto {
+  color: var(--cor-texto-suave);
+}
+
+.campo-arquivos__botao {
+  flex: 0 0 auto;
+}
+
+.campo-arquivos__texto {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cor-texto-secundario);
+}
+
+/* Input nativo: visualmente oculto (como .visualmente-oculto), mas focável e anunciado pelo rótulo */
+.campo-arquivos__entrada {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+}
+
+.campo-arquivos__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.campo-arquivos__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background-color: var(--cor-superficie);
+}
+
+.campo-arquivos__nome {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  color: var(--cor-texto);
+}
+
+.campo-arquivos__tamanho {
+  font-size: 0.8125rem;
+  color: var(--cor-texto-suave);
+  white-space: nowrap;
+}
+
+.campo-arquivos__remover {
+  margin-left: auto;
+}
+
+/* Telas estreitas: o botão ocupa a largura da área e o texto de soltar vai para a linha de baixo */
+@media (max-width: 480px) {
+  .campo-arquivos__area {
+    padding: 0.375rem;
+  }
+
+  .campo-arquivos__botao {
+    flex: 1 1 100%;
+  }
+
+  .campo-arquivos__texto {
+    padding: 0 0.25rem 0.125rem;
+    text-align: center;
+  }
+}

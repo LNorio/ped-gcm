@@ -8,6 +8,8 @@
  * - `GET    /api/ped/dados-externos-cadastro/identificadores`       coletas existentes (Admin e Validador)
  * - `GET    /api/ped/dados-externos-cadastro/integracoes-pendentes` ativos/inativos sem integração — Admin
  * - `POST   /api/ped/dados-externos-cadastro`                       cadastro (Admin) ou pedido de construção à TI
+ *   (F5.23: com arquivos anexos, `multipart/form-data` com `dados` + `arquivos[]`; sem arquivos, JSON)
+ * - `GET    /api/ped/dados-externos-cadastro/{id}/anexos/{idAnexo}`  download de um anexo (F5.23)
  * - `PUT    /api/ped/dados-externos-cadastro/{id}/concluir`         integração completa (4 campos) — Admin
  * - `PUT    /api/ped/dados-externos-cadastro/{id}/integracao`       mesmo corpo do concluir (Configurações) — Admin
  * - `PUT    /api/ped/dados-externos-cadastro/{id}/situacao`         `{ ativo }` — Admin e Validador
@@ -85,7 +87,7 @@ import {
   paraDadoExterno,
 } from './adaptadores'
 import { formatarNumero } from '../utils/integracao/expressoes'
-import { ApiError, MENSAGEM_RESPOSTA_INVALIDA, type ValorQuery, apiFetch } from './api'
+import { ApiError, type ArquivoBaixado, MENSAGEM_RESPOSTA_INVALIDA, type ValorQuery, apiFetch, apiFetchArquivo } from './api'
 
 const ROTA_DADOS_EXTERNOS = '/ped/dados-externos-cadastro'
 const ROTA_INTEGRACAO = '/ped/integracao'
@@ -500,13 +502,50 @@ export async function listarIdentificadores(): Promise<IdentificadorColeta[]> {
 export async function criarDadoExterno(dados: NovoDadoExterno): Promise<ResultadoCriacaoDadoExterno> {
   const resposta = await apiFetch<unknown>(ROTA_DADOS_EXTERNOS, {
     method: 'POST',
-    body: paraCorpoNovoDadoExterno(dados),
+    body: corpoDoCadastro(dados),
   })
   if (!ehObjeto(resposta)) return { dadoExterno: null, tarefa: null }
   return {
     dadoExterno: converterDadoExternoOuNulo(resposta) ?? converterDadoExternoOuNulo(resposta['dado externo']),
     tarefa: converterTarefaOuNula(resposta.tarefa),
   }
+}
+
+/**
+ * Corpo do cadastro (F5.23): sem arquivos, o objeto JSON de sempre; com arquivos, `FormData` com `dados`
+ * (o mesmo JSON, em texto) e um `arquivos[]` por arquivo, na ordem. O `Content-Type` do multipart (com o
+ * `boundary`) fica a cargo do `fetch`.
+ */
+function corpoDoCadastro(dados: NovoDadoExterno): ReturnType<typeof paraCorpoNovoDadoExterno> | FormData {
+  const corpo = paraCorpoNovoDadoExterno(dados)
+  const arquivos = dados.arquivos ?? []
+  if (arquivos.length === 0) return corpo
+  const formulario = new FormData()
+  formulario.append('dados', JSON.stringify(corpo))
+  for (const arquivo of arquivos) formulario.append('arquivos[]', arquivo)
+  return formulario
+}
+
+/** Opções de `baixarAnexoDadoExterno`. */
+export interface OpcoesAnexoDadoExterno {
+  /** Nome usado quando a resposta não traz `Content-Disposition` (padrão: `anexo-{idAnexo}`). */
+  nomeReserva?: string
+  signal?: AbortSignal
+}
+
+/**
+ * Baixa um anexo do dado externo (F5.23): `GET /api/ped/dados-externos-cadastro/{idDado}/anexos/{idAnexo}`.
+ * O nome vem do `Content-Disposition` ou, sem ele, de `opcoes.nomeReserva` ou `anexo-{idAnexo}`.
+ * Erros HTTP e de rede chegam como `ApiError`.
+ */
+export function baixarAnexoDadoExterno(
+  idDado: number,
+  idAnexo: number,
+  opcoes: OpcoesAnexoDadoExterno = {},
+): Promise<ArquivoBaixado> {
+  return apiFetchArquivo(`${ROTA_DADOS_EXTERNOS}/${idDado}/anexos/${idAnexo}`, opcoes.nomeReserva ?? `anexo-${idAnexo}`, {
+    signal: opcoes.signal,
+  })
 }
 
 /**

@@ -311,6 +311,23 @@ export interface DadoExterno extends Auditoria {
   ultimaConsultaEm: DataApi | null
   /** Executor (F5.22): erro da última consulta; `null` quando não houve erro (ou não é Admin). */
   erroUltimaConsulta: string | null
+  /**
+   * Arquivos anexos no cadastro (F5.23, contrato proposto em
+   * `docs/propostas-backend/PROPOSTA-anexos-dado-externo.md`); `[]` quando a API não informa.
+   */
+  anexos: AnexoDadoExterno[]
+}
+
+/** Arquivo anexado no cadastro de um dado externo (F5.23). */
+export interface AnexoDadoExterno {
+  id: number
+  nome: string
+  /** Tamanho em bytes; `null` quando a API não informa. */
+  tamanho: number | null
+  /** Tipo MIME (ex.: `application/pdf`); `null` quando a API não informa. */
+  tipo: string | null
+  enviadoEm: DataApi | null
+  enviadoPor: string | null
 }
 
 /**
@@ -724,6 +741,11 @@ export interface NovoDadoExterno {
   identificador: string | null
   /** Só entra na tarefa da TI. */
   observacao: string | null
+  /**
+   * Arquivos anexos (F5.23, opcional): até 5 arquivos JPEG, JPG, PNG ou PDF de até 20 MB cada
+   * (regras em `src/utils/arquivos.ts`). Com arquivos, o cadastro vai em `multipart/form-data`.
+   */
+  arquivos?: File[]
 }
 
 /**

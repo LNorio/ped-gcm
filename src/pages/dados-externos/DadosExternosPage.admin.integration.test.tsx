@@ -5,7 +5,6 @@ import { limparToken } from '../../services/sessao'
 import {
   FILIAIS_API,
   acessoApi,
-  cabecalhoDaChamada,
   corpoDaChamada,
   respostaErro,
   respostaJson,
@@ -45,15 +44,14 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
    * `respostaCriacao`: corpo do POST (padrão: { "dado externo", tarefa: null }). O novo dado é
    * gravado na lista da API falsa em qualquer caso, como faz a API.
    */
-  function simularAdmin(
-    opcoes: { identificadores?: () => Response; respostaCriacao?: (criado: DadoExternoApiFalso) => Response } = {},
-  ) {
+  function simularAdmin(opcoes: { respostaCriacao?: (criado: DadoExternoApiFalso) => Response } = {}) {
     const acesso = acessoApi({ perfil: 'admin', nome: 'Beltrano', tipos: TIPOS_DO_USUARIO_API, 'todas as filiais': true, filiais: FILIAIS_API })
     let lista = dadosExternosApi()
     return simularApi(fetchFalso, {
       'GET /api/ped/acesso': () => respostaJson(acesso),
       [`GET ${ROTA}`]: rotaListarDadosExternos(() => lista),
-      [`GET ${ROTA}/identificadores`]: opcoes.identificadores ?? (() => respostaJson(identificadoresApi())),
+      // Rota mantida só para detectar a chamada: o cadastro não deve mais consultá-la (alteração de 03/12/2026).
+      [`GET ${ROTA}/identificadores`]: () => respostaJson(identificadoresApi()),
       [`POST ${ROTA}`]: (init) => {
         const corpo = JSON.parse(String(init?.body)) as { nome: string; identificador: string; 'campo calculo': string | null }
         const criado: DadoExternoApiFalso = {
@@ -73,6 +71,9 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
 
   const posts = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'POST' && c.caminho === ROTA)
   const getsLista = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'GET' && c.caminho === ROTA)
+  const getsAcesso = (chamadas: ChamadaRegistrada[]) => chamadas.filter((c) => c.metodo === 'GET' && c.caminho === '/api/ped/acesso')
+  const getsIdentificadores = (chamadas: ChamadaRegistrada[]) =>
+    chamadas.filter((c) => c.metodo === 'GET' && c.caminho === `${ROTA}/identificadores`)
 
   async function abrirCadastro(user: Usuario) {
     renderizarApp('/dados-externos')
@@ -103,24 +104,28 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
   }
 
   /*
-   * As validações do formulário (campo ou cálculo vazio, identificador limpo ao colar e ao digitar, sugestão
-   * escolhida e enviada) ficam no unitário FormularioDadoExterno.admin.test.tsx; o POST 2xx sem o dado
+   * As validações do formulário (campo ou cálculo vazio, identificador limpo ao colar e ao digitar) ficam no unitário FormularioDadoExterno.admin.test.tsx; o POST 2xx sem o dado
    * (inclusive 201 vazio), no hook (useDadosExternos.cadastro.test.tsx). Aqui ficam os fluxos com a API.
    */
 
-  it('Admin vê a variante Admin (Identificador da consulta e Campo ou cálculo obrigatórios, sem Observação para a TI nem o aviso de tarefa) com as sugestões de GET .../identificadores', async () => {
+  it('Admin vê a variante Admin (Identificador da consulta e Campo ou cálculo obrigatórios, sem Observação para a TI nem o aviso de tarefa), sem o grupo "Identificadores existentes" e sem consultar GET .../identificadores', async () => {
     const user = usuarioRapido()
     const chamadas = simularAdmin()
-    const dialogo = await abrirCadastro(user)
+    renderizarApp('/dados-externos')
+    await screen.findByRole('table', { name: 'Dados externos' })
+    const acessosAntes = getsAcesso(chamadas).length
+    await user.click(screen.getByRole('button', { name: 'Novo dado externo' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Novo dado externo' })
 
     expect(within(dialogo).getByLabelText('Identificador da consulta')).toHaveAttribute('aria-required', 'true')
     expect(campoCalculo(dialogo)).toHaveAttribute('aria-required', 'true')
     expect(within(dialogo).queryByLabelText('Observação para a TI')).not.toBeInTheDocument()
     expect(within(dialogo).queryByText('Ao salvar, será aberta uma tarefa para a equipe de TI.')).not.toBeInTheDocument()
-    const grupo = await within(dialogo).findByRole('group', { name: 'Identificadores existentes' })
-    expect(within(grupo).getByRole('button', { name: 'VOLUME_VENDAS — usado por 2 dados' })).toBeInTheDocument()
-    const getIdentificadores = chamadas.find((c) => c.metodo === 'GET' && c.caminho === `${ROTA}/identificadores`)!
-    expect(cabecalhoDaChamada(getIdentificadores, 'Authorization')).toBe('Bearer token-salvo')
+    // A releitura do acesso (F5.4) é disparada na mesma abertura: depois dela, a página já teria pedido os identificadores.
+    await waitFor(() => expect(getsAcesso(chamadas).length).toBeGreaterThan(acessosAntes))
+    expect(getsIdentificadores(chamadas)).toHaveLength(0)
+    expect(within(dialogo).queryByRole('group', { name: 'Identificadores existentes' })).not.toBeInTheDocument()
+    expect(within(dialogo).queryByRole('button', { name: /usado por \d+ dados?$/ })).not.toBeInTheDocument()
   })
 
   it('cadastra: POST com identificador em maiúsculas e campo ou cálculo sem espaços nas pontas → diálogo fecha, "Dado externo cadastrado." e o novo dado aparece Ativo', async () => {
@@ -155,6 +160,7 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
     const linha = (await screen.findByText('Novos clientes')).closest('tr')!
     expect(within(linha).getByText('Ativo')).toBeInTheDocument()
     expect(within(linha).getByText('NOVOS_CLIENTES')).toBeInTheDocument()
+    expect(getsIdentificadores(chamadas)).toHaveLength(0)
   })
 
   it('POST 2xx só com { mensagem: "dado externo cadastrado" } (sem o dado): diálogo fecha, "Dado externo cadastrado.", sem alerta de erro e o novo dado aparece na lista recarregada', async () => {
@@ -193,20 +199,5 @@ describe('F5.5 — Cadastro de dado externo pelo Admin (integração: /dados-ext
     expect(within(dialogo).getByLabelText('Identificador da consulta')).toHaveValue('NOVOS.CLIENTES-2')
     expect(within(dialogo).getByRole('button', { name: 'Salvar' })).toBeEnabled()
     expect(screen.queryByText('Dado externo cadastrado.')).not.toBeInTheDocument()
-  })
-
-  it('falha em GET .../identificadores não impede o cadastro (formulário sem sugestões)', async () => {
-    const user = usuarioRapido()
-    const chamadas = simularAdmin({ identificadores: () => respostaErro(500, 'Falha.') })
-    const dialogo = await abrirCadastro(user)
-
-    await waitFor(() => expect(chamadas.some((c) => c.caminho === `${ROTA}/identificadores`)).toBe(true))
-    expect(within(dialogo).queryByRole('group', { name: 'Identificadores existentes' })).not.toBeInTheDocument()
-    await preencherComuns(user, dialogo)
-    await user.type(within(dialogo).getByLabelText('Identificador da consulta'), 'x1')
-    await user.click(within(dialogo).getByRole('button', { name: 'Salvar' }))
-
-    await screen.findByText('Dado externo cadastrado.')
-    expect(corpoDaChamada(posts(chamadas)[0])).toMatchObject({ identificador: 'X1' })
   })
 })

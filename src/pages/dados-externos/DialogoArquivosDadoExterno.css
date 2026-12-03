@@ -1,0 +1,37 @@
+/*
+ * Diálogo de arquivos anexos do dado externo (F5.23): lista de anexos com nome, tamanho e "Baixar".
+ */
+
+.dialogo-arquivos-dado-externo__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dialogo-arquivos-dado-externo__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background-color: var(--cor-superficie);
+}
+
+.dialogo-arquivos-dado-externo__nome {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  color: var(--cor-texto);
+}
+
+.dialogo-arquivos-dado-externo__tamanho {
+  font-size: 0.8125rem;
+  color: var(--cor-texto-suave);
+  white-space: nowrap;
+}

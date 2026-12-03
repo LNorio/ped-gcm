@@ -196,6 +196,8 @@ describe('F5.1 — Serviço de dados externos', () => {
         // Executor (11/11/2026, só Admin): ausentes → null.
         ultimaConsultaEm: null,
         erroUltimaConsulta: null,
+        // Anexos (F5.23, 03/12/2026): "anexos" ausente → [].
+        anexos: [],
         // Saída sem mapeamento (11/11/2026): o dado não tem mais `mapeamentoSaida` (toEqual exige a ausência).
       })
       expect(dados[1].situacao).toBe('em_construcao')
@@ -275,6 +277,8 @@ describe('F5.1 — Serviço de dados externos', () => {
         // Executor (11/11/2026, só Admin): ausentes → null.
         ultimaConsultaEm: null,
         erroUltimaConsulta: null,
+        // Anexos (F5.23, 03/12/2026): "anexos" ausente → [].
+        anexos: [],
         // Saída sem mapeamento (11/11/2026): o dado não tem mais `mapeamentoSaida` (toEqual exige a ausência).
       })
     })

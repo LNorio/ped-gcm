@@ -18,7 +18,6 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
       <FormularioDadoExterno
         tipos={props.tipos ?? TIPOS_DO_USUARIO_API}
         variante={props.variante ?? 'admin'}
-        identificadores={props.identificadores ?? []}
         salvando={props.salvando ?? false}
         erro={props.erro ?? null}
         onSalvar={onSalvar}
@@ -350,7 +349,6 @@ describe('F5.4 — FormularioDadoExterno: campos comuns do cadastro (RF-25, RF-2
         <FormularioDadoExterno
           tipos={TIPOS_DO_USUARIO_API}
           variante="admin"
-          identificadores={[]}
           salvando={false}
           erro="A referência colaborador ainda não está disponível."
           onSalvar={onSalvar}

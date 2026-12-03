@@ -13,6 +13,9 @@
  * Campo/cálculo, Referência, Coleta, Janela retroativa e Tipo de valor e, quando existem, os
  * comentários e quem alterou a situação e quando (RNF-01).
  *
+ * Arquivos anexos (F5.23, todos os perfis): o dado com anexos mostra no menu, logo após "Ver detalhes", o
+ * item "Arquivos ({quantidade})", que abre o `DialogoArquivosDadoExterno` (controlado aqui, sem props novas).
+ *
  * Executor das integrações (F5.22, só Admin): com `erroUltimaConsulta`, a Situação ganha a etiqueta
  * "Erro na última consulta"; nos detalhes, "Última consulta" (data do último sucesso ou "Nenhuma consulta
  * ainda" quando a integração está salva) e "Erro da última consulta" (o texto do back-end). Sem
@@ -35,6 +38,7 @@ import {
 } from '../../types/dominio'
 import { formatarDataHora } from '../../utils/formato'
 import { textoTarefaBitrix } from '../../utils/tarefaBitrix'
+import { DialogoArquivosDadoExterno } from './DialogoArquivosDadoExterno'
 import './TabelaDadosExternos.css'
 
 export interface TabelaDadosExternosProps {
@@ -121,6 +125,7 @@ export function TabelaDadosExternos({
 }: TabelaDadosExternosProps) {
   const [expandidas, setExpandidas] = useState<ReadonlySet<DadoExterno['id']>>(() => new Set())
   const [dadosAnteriores, setDadosAnteriores] = useState(dados)
+  const [dadoArquivos, setDadoArquivos] = useState<DadoExterno | null>(null)
 
   // Ids que saíram da lista (filtro, exclusão) deixam de constar como expandidos.
   if (dados !== dadosAnteriores) {
@@ -205,6 +210,9 @@ export function TabelaDadosExternos({
             onSelecionar: () => alternarDetalhes(dado.id),
           },
         ]
+        if (dado.anexos.length > 0) {
+          itens.push({ rotulo: `Arquivos (${dado.anexos.length})`, onSelecionar: () => setDadoArquivos(dado) })
+        }
         if (podeConfigurarIntegracao && onConfigurarIntegracao && !emConstrucao) {
           itens.push({
             rotulo: dado.integracaoPendente ? 'Preencher integração' : 'Configurações',
@@ -226,15 +234,18 @@ export function TabelaDadosExternos({
   ]
 
   return (
-    <Tabela
-      colunas={colunas}
-      dados={dados}
-      obterChave={(dado) => dado.id}
-      className="tabela-dados-externos"
-      legenda="Dados externos"
-      textoVazio={textoVazio}
-      expandir={detalhes}
-      expandidas={expandidas}
-    />
+    <>
+      <Tabela
+        colunas={colunas}
+        dados={dados}
+        obterChave={(dado) => dado.id}
+        className="tabela-dados-externos"
+        legenda="Dados externos"
+        textoVazio={textoVazio}
+        expandir={detalhes}
+        expandidas={expandidas}
+      />
+      <DialogoArquivosDadoExterno dado={dadoArquivos} onFechar={() => setDadoArquivos(null)} />
+    </>
   )
 }
